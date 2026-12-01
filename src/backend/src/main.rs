@@ -2381,9 +2381,11 @@ async fn run() -> Result<()> {
             configuration.power_supply.baud,
         );
         if configuration.power_supply.shutdown_on_poweroff {
+            // A running install (#148) gets its few seconds first: a
+            // power-off would stop apt in the middle of dpkg.
             tokio::spawn(power_supply::shut_down_on_poweroff(
                 power_supply_hub.clone(),
-                power_supply::power_off,
+                update::install::power_off_after_install,
             ));
         } else {
             info!("power supply: shutting down on POWEROFF is off");

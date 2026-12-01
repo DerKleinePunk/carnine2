@@ -14,6 +14,7 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use anyhow::{bail, ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,12 @@ const STAGING: &str = "staging";
 const MOVING_MPS: f64 = 1.5;
 /// Lines of apt's output kept for the UI when it fails.
 const DETAIL_LINES: usize = 15;
+/// How long a running install may go on when the power supply goes to
+/// POWEROFF (ignition off). The supply cuts the power hard 15 s after it
+/// entered POWEROFF (docs/23); the rest is for the shutdown itself. An
+/// install takes about 10 s on carnine-pc.
+pub const POWEROFF_GRACE: Duration = Duration::from_secs(11);
+const POWEROFF_POLL: Duration = Duration::from_millis(250);
 
 /// What the root helper reports.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +127,61 @@ pub fn report_at_start(
     } else {
         None
     }
+}
+
+/// Whether an install runs now: the report says so and its unit is active.
+/// A report left as "installing" by a power cut does not count.
+pub fn install_running(state_dir: &Path, unit_active: &dyn Fn(&str) -> bool) -> Option<Version> {
+    let report = read_report(state_dir)?;
+    if report.state != ReportState::Installing {
+        return None;
+    }
+    let version: Version = report.version.parse().ok()?;
+    unit_active(&unit_name(version)).then_some(version)
+}
+
+/// Before a power-off on POWEROFF: lets a running install finish, at most
+/// `grace`, so the shutdown does not stop apt in the middle of dpkg. Returns
+/// whether nothing runs any more.
+pub fn wait_for_install_before_poweroff(
+    state_dir: &Path,
+    unit_active: &dyn Fn(&str) -> bool,
+    grace: Duration,
+    poll: Duration,
+) -> bool {
+    let Some(version) = install_running(state_dir, unit_active) else {
+        return true;
+    };
+    warn!(%version, grace_s = grace.as_secs(), "update: ignition off while installing, letting the install finish first");
+    let started = Instant::now();
+    while started.elapsed() < grace {
+        std::thread::sleep(poll);
+        if install_running(state_dir, unit_active).is_none() {
+            info!(%version, waited_ms = started.elapsed().as_millis() as u64, "update: install finished, shutting down");
+            return true;
+        }
+    }
+    error!(%version, "update: install still running when the time ran out, shutting down anyway");
+    false
+}
+
+/// The real check for [`wait_for_install_before_poweroff`].
+pub fn unit_is_active(unit: &str) -> bool {
+    Command::new("systemctl")
+        .args(["is-active", "--quiet", unit])
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// What the backend runs on POWEROFF instead of a plain power-off.
+pub fn power_off_after_install() -> Result<()> {
+    wait_for_install_before_poweroff(
+        Path::new(STATE_DIR),
+        &unit_is_active,
+        POWEROFF_GRACE,
+        POWEROFF_POLL,
+    );
+    crate::power_supply::power_off()
 }
 
 /// Backend side: hands `version` to the root helper. Checks first what it
@@ -543,6 +605,73 @@ mod tests {
         assert!(read_report(&state).is_none());
         std::fs::write(state.join(STATUS_FILE), "{").unwrap();
         assert!(read_report(&state).is_none());
+    }
+
+    fn write_state(state_dir: &Path, version: &str, state: &str) {
+        std::fs::write(
+            state_dir.join(STATUS_FILE),
+            format!("{{\"version\":\"{version}\",\"state\":\"{state}\",\"detail\":\"\"}}"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn ignition_off_waits_for_a_running_install() {
+        use std::cell::Cell;
+        use std::time::Duration;
+        let state = tempfile_dir("poweroff-wait");
+        write_state(&state, "0.25.0", "installing");
+        // The unit is active for three more looks, then apt is done.
+        let looks = Cell::new(0);
+        let active = |unit: &str| {
+            assert_eq!(unit, "carnine-update@0.25.0.service");
+            looks.set(looks.get() + 1);
+            looks.get() <= 3
+        };
+        assert!(super::wait_for_install_before_poweroff(
+            &state,
+            &active,
+            Duration::from_secs(5),
+            Duration::from_millis(1),
+        ));
+        assert_eq!(looks.get(), 4);
+    }
+
+    #[test]
+    fn ignition_off_does_not_wait_forever_or_for_stale_reports() {
+        use std::time::{Duration, Instant};
+        let state = tempfile_dir("poweroff-stale");
+        let always = |_: &str| true;
+        let never = |_: &str| false;
+        // Nothing reported, or a finished install: power off at once.
+        assert!(super::wait_for_install_before_poweroff(
+            &state,
+            &always,
+            Duration::from_secs(5),
+            Duration::from_millis(1)
+        ));
+        write_state(&state, "0.25.0", "installed");
+        assert!(super::install_running(&state, &always).is_none());
+        // "installing" left by a power cut, unit not active: no wait.
+        write_state(&state, "0.25.0", "installing");
+        let started = Instant::now();
+        assert!(super::wait_for_install_before_poweroff(
+            &state,
+            &never,
+            Duration::from_secs(5),
+            Duration::from_millis(1)
+        ));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        // An install that never ends: the grace runs out, then power off.
+        let started = Instant::now();
+        assert!(!super::wait_for_install_before_poweroff(
+            &state,
+            &always,
+            Duration::from_millis(50),
+            Duration::from_millis(5)
+        ));
+        assert!(started.elapsed() >= Duration::from_millis(50));
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     fn position(source: SourceKind, valid: bool, speed: Option<f64>) -> PositionState {
