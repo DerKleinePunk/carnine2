@@ -295,6 +295,20 @@ bool Dig2On()
 void SwitchOff()
 {
     PORTC = PORTC & (255 - 32); // PORTC5 selbst erhalt in weg nehmen (Funktioniert nur wenn vom USB keine 5Volt kommen)
+#ifdef BOARD_MOTHERBOARD
+    // PC0 sees the board's own 5 V there (behind D5), so it reads high
+    // whenever the converter runs and says nothing about USB. Sleeping would
+    // end in a watchdog reset that sets PC5 again before the power is gone,
+    // and the board would never switch off. So wait for the power to go; if
+    // it stays (USB) and the ignition comes back, start over.
+    forever
+    {
+        asm("WDR");
+        if(KL15_Aktiv() == 1) {
+            ResetTheChip();
+        }
+    }
+#endif
     if(USB_Connected() == 1) {
         set_sleep_mode(SLEEP_MODE_PWR_DOWN);
         sleep_enable();
