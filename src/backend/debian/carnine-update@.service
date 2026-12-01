@@ -6,7 +6,10 @@
 [Unit]
 Description=CarNine update to %i
 After=network-online.target
-# Not during a shutdown: an install cut off by the power-off is worse than none.
+# Like every service, a shutdown stops it, also in the middle of apt. The
+# install takes about 10 s and runs only on request while the car stands;
+# ignition off in exactly that time can leave dpkg half done (known limit,
+# #148).
 Conflicts=shutdown.target
 Before=shutdown.target
 

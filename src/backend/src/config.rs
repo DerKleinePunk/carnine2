@@ -66,7 +66,8 @@ pub const UI_DROP_IN: &str = "99-ui.toml";
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct UpdateConfig {
-    /// Check for updates at all. Off by default; the image switches it on.
+    /// Check for updates at all. Off by default; an `[update]` drop-in
+    /// switches it on (the image does not yet, #148).
     pub enabled: bool,
     /// The newest release, as GitHub's API answers it. A test device may
     /// point it at a local server.
