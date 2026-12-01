@@ -51,6 +51,7 @@ mod storage_events;
 mod stream_stop;
 mod system_metrics;
 mod systemd_notify;
+mod update;
 mod voice;
 
 use carnine::get_cover_art_request::Target as CoverArtTarget;

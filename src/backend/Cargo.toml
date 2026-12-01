@@ -94,6 +94,8 @@ argon2 = "0.5"
 gpiocdev = "0.8"
 # Word index of the place names, for a search that tolerates typos (#172).
 fst = { version = "0.4", features = ["levenshtein"] }
+minisign-verify = "0.3"
+sha2 = "0.10"
 
 [dev-dependencies]
 # test-util gives the metrics sampler tests a paused clock, so they cover the
