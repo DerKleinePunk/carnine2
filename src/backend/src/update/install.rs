@@ -165,23 +165,72 @@ pub fn wait_for_install_before_poweroff(
     false
 }
 
+/// Whether a unit state from `systemctl is-active` means the unit runs. A
+/// oneshot unit such as the install helper is "activating" for as long as
+/// its command runs, never "active" (found in the ignition test on
+/// carnine-pc, 2026-12-01).
+pub fn is_running_state(state: &str) -> bool {
+    matches!(
+        state.trim(),
+        "active" | "activating" | "reloading" | "deactivating"
+    )
+}
+
 /// The real check for [`wait_for_install_before_poweroff`].
 pub fn unit_is_active(unit: &str) -> bool {
     Command::new("systemctl")
-        .args(["is-active", "--quiet", unit])
-        .status()
-        .is_ok_and(|status| status.success())
+        .args(["is-active", unit])
+        .output()
+        .is_ok_and(|output| is_running_state(&String::from_utf8_lossy(&output.stdout)))
+}
+
+/// How long the backend keeps asking for the power-off. apt holds a
+/// shutdown inhibitor while it runs ("APT is installing or removing
+/// packages"), and logind refuses the backend's power-off meanwhile; the
+/// supply cuts the power 15 s after POWEROFF anyway.
+const POWEROFF_RETRY_FOR: Duration = Duration::from_secs(13);
+const POWEROFF_RETRY_EVERY: Duration = Duration::from_millis(500);
+
+/// Calls `power_off` until it succeeds or `retry_for` has passed.
+pub fn power_off_with_retry(
+    power_off: &dyn Fn() -> Result<()>,
+    retry_for: Duration,
+    retry_every: Duration,
+) -> Result<()> {
+    let started = Instant::now();
+    let mut attempts = 0u32;
+    loop {
+        attempts += 1;
+        match power_off() {
+            Ok(()) => {
+                if attempts > 1 {
+                    info!(attempts, "power-off accepted after a retry");
+                }
+                return Ok(());
+            }
+            Err(error) if started.elapsed() + retry_every < retry_for => {
+                warn!(attempts, error = %format!("{error:#}"), "power-off refused, trying again");
+                std::thread::sleep(retry_every);
+            }
+            Err(error) => return Err(error.context(format!("power-off refused {attempts} times"))),
+        }
+    }
 }
 
 /// What the backend runs on POWEROFF instead of a plain power-off.
 pub fn power_off_after_install() -> Result<()> {
+    let started = Instant::now();
     wait_for_install_before_poweroff(
         Path::new(STATE_DIR),
         &unit_is_active,
         POWEROFF_GRACE,
         POWEROFF_POLL,
     );
-    crate::power_supply::power_off()
+    power_off_with_retry(
+        &crate::power_supply::power_off,
+        POWEROFF_RETRY_FOR.saturating_sub(started.elapsed()),
+        POWEROFF_RETRY_EVERY,
+    )
 }
 
 /// Backend side: hands `version` to the root helper. Checks first what it
@@ -613,6 +662,48 @@ mod tests {
             format!("{{\"version\":\"{version}\",\"state\":\"{state}\",\"detail\":\"\"}}"),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_oneshot_that_runs_counts_as_running() {
+        for state in ["active", "activating\n", "reloading", "deactivating"] {
+            assert!(super::is_running_state(state), "{state:?}");
+        }
+        for state in ["inactive", "failed", "unknown", ""] {
+            assert!(!super::is_running_state(state), "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_refused_power_off_is_asked_again_until_the_time_is_up() {
+        use std::cell::Cell;
+        use std::time::Duration;
+        // Refused twice while apt holds its inhibitor, then accepted.
+        let calls = Cell::new(0);
+        let inhibited = || {
+            calls.set(calls.get() + 1);
+            if calls.get() <= 2 {
+                anyhow::bail!("Access denied")
+            }
+            Ok(())
+        };
+        super::power_off_with_retry(&inhibited, Duration::from_secs(5), Duration::from_millis(1))
+            .unwrap();
+        assert_eq!(calls.get(), 3);
+        // Refused for good: gives up after the time, with the last error.
+        let calls = Cell::new(0);
+        let never = || {
+            calls.set(calls.get() + 1);
+            anyhow::bail!("Access denied")
+        };
+        let error = super::power_off_with_retry(
+            &never,
+            Duration::from_millis(30),
+            Duration::from_millis(5),
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("Access denied"));
+        assert!(calls.get() >= 2, "{}", calls.get());
     }
 
     #[test]
