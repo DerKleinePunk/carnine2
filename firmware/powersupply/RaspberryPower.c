@@ -97,6 +97,10 @@ uint8_t EEMEM my_eeprom_array[10] = { 0x00, 0x03, 0x02, 118 };
 //   PB2                       the fan, switched with the Pi's power (relay 1)
 // Relay 0 (PB0) drives the USB hub there instead of the display; same timing.
 #ifdef BOARD_MOTHERBOARD
+// KL15 reaches PC4 through R20/R19 and R21/R22: about 0.14 x KL15, 1.65 V
+// at 12 V, below the 168's input-high level at 3.3 V (0.6 x VCC). So it is
+// read on ADC4 (PC4) instead: on from this value up, about 6 V at KL15.
+#define KL15_ADC_ON 256
 #define DIG3_BIT 6
 #define AMPLIFIER_PORT PORTD
 #define AMPLIFIER_MASK 16
@@ -195,7 +199,11 @@ void InitIO()
 #else
     DDRD = 128 + 2;
 #endif
+#ifdef BOARD_MOTHERBOARD
+    PORTC = 32; // self-hold; no pull-up on PC4, it would raise the KL15 reading
+#else
     PORTC = 32 + 16; // Pin für selbst erhalt und KL15 setzen
+#endif
     DDRC = 32;
     PORTB = 0;
     DDRB = 7;
@@ -258,10 +266,14 @@ void ResetTheChip()
 
 uint8_t KL15_Aktiv() // 1 if KL15 is 12V Pin C4
 {
+#ifdef BOARD_MOTHERBOARD
+    return (ADCRes[4] >= KL15_ADC_ON) ? 1 : 0;
+#else
     if((PINC & 0x10) == 0)
         return (0);
     else
         return (1);
+#endif
 }
 
 // KL15 debounced: on at once, off only after KL15_OFF_DEBOUNCE_MS.
