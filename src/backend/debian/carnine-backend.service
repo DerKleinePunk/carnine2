@@ -28,6 +28,10 @@ RuntimeDirectoryMode=0700
 # make it itself.
 LogsDirectory=carnine
 LogsDirectoryMode=0750
+# Downloaded releases for the update on request (#148, [update] cache_dir):
+# /var/cache is root's, so systemd makes /var/cache/carnine for the backend.
+CacheDirectory=carnine
+CacheDirectoryMode=0750
 ExecStart=/usr/bin/carnine-backend
 Environment=CARNINE_CONFIG=/etc/carnine/config.toml
 Restart=on-failure

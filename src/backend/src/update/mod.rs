@@ -290,6 +290,27 @@ mod tests {
         assert!(power.current().service_mode);
     }
 
+    #[test]
+    fn the_backend_unit_provides_the_default_cache() {
+        // The backend runs as carnine and cannot create folders in
+        // /var/cache; systemd's CacheDirectory= must hold the default.
+        let unit = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("debian/carnine-backend.service"),
+        )
+        .unwrap();
+        let cache = unit
+            .lines()
+            .find_map(|line| line.strip_prefix("CacheDirectory="))
+            .expect("carnine-backend.service has no CacheDirectory=");
+        assert!(
+            UpdateConfig::default()
+                .cache_dir
+                .starts_with(std::path::Path::new("/var/cache").join(cache.trim())),
+            "default cache {:?} is not below /var/cache/{cache}",
+            UpdateConfig::default().cache_dir
+        );
+    }
+
     #[tokio::test]
     async fn switched_off_nothing_is_installed() {
         let power = PowerSupplyHub::new(true);
