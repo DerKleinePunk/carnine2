@@ -57,7 +57,14 @@
 /* The switched outputs, to see that something leaves them alone. */
 #define RELAY_STATE() ((uint8_t)((PORTB & 7) | (AMPLIFIER_ON() ? 0x80 : 0)))
 
-enum reset_cause { NO_RESET, RESET_BY_WATCHDOG, RESET_BY_CLI };
+enum reset_cause { NO_RESET, RESET_BY_WATCHDOG, RESET_BY_CLI, RESET_BY_POWER_LOSS };
+
+/* Self-hold released (PC5 low) and the chip only feeding the watchdog: after
+ * this many feeds the converter's capacitors are empty and the chip is off. */
+#define FEEDS_UNTIL_POWER_GONE 10000
+static int feeds_while_released;
+/* Called on each of those feeds, e.g. to bring the ignition back. */
+static void (*while_released)(int feeds);
 
 static jmp_buf chip_reset;
 static bool expect_reset;
@@ -89,6 +96,18 @@ static int checks;
 void host_wdt_reset(void)
 {
     ms_since_wdt = 0;
+    if(PORTC & 32) {
+        feeds_while_released = 0;
+        return;
+    }
+    feeds_while_released++;
+    if(while_released) {
+        while_released(feeds_while_released);
+    }
+    if(feeds_while_released >= FEEDS_UNTIL_POWER_GONE) {
+        feeds_while_released = 0;
+        longjmp(chip_reset, RESET_BY_POWER_LOSS);
+    }
 }
 
 static void receive(uint8_t byte)
@@ -666,6 +685,56 @@ static void the_motherboard_amplifier_is_pd4_not_the_fan(void)
 }
 
 /* Motherboard: the fan goes on and off with the Pi's power. */
+/* Motherboard: PC0 reads high from the board's own 5 V, so it cannot tell
+ * USB. Switching off releases PC5 and waits for the power to go instead of
+ * sleeping into a watchdog reset that would set PC5 again. */
+static void the_motherboard_switches_off_even_with_pc0_high(void)
+{
+    power_up(); /* PINC has PC0 high, as on the motherboard with the converter on */
+    CHECK(PORTC & 32);
+    expect_reset = true;
+    int cause = setjmp(chip_reset);
+    if(cause == NO_RESET) {
+        for(int s = 0; s < 40; s++) {
+            second();
+        }
+    }
+    CHECK(cause == RESET_BY_POWER_LOSS);
+    CHECK(!(PORTC & 32)); /* self-hold released for good */
+    CHECK(ALL_RELAYS_OFF());
+    expect_reset = false;
+}
+
+static bool ignition_came_back;
+
+static void ignition_on_comes_back(int feeds)
+{
+    if(feeds == 100) {
+        PINC |= KL15_PIN;
+        ignition_came_back = true;
+    }
+}
+
+/* Motherboard: kept alive (USB) while waiting, the ignition coming back
+ * starts the chip over instead of leaving it waiting for ever. */
+static void the_motherboard_restarts_when_the_ignition_returns_while_waiting(void)
+{
+    power_up();
+    expect_reset = true;
+    ignition_came_back = false;
+    while_released = ignition_on_comes_back;
+    int cause = setjmp(chip_reset);
+    if(cause == NO_RESET) {
+        for(int s = 0; s < 40; s++) {
+            second();
+        }
+    }
+    while_released = NULL;
+    CHECK(ignition_came_back); /* it waited, with PC5 released */
+    CHECK(cause == RESET_BY_CLI); /* ResetTheChip() */
+    expect_reset = false;
+}
+
 static void the_motherboard_fan_follows_the_pi(void)
 {
     power_up();
@@ -778,13 +847,18 @@ static void ignition_off_lifts_the_lock(void)
     CHECK(systemState == STATE_IDLE);
     ignition(false);
     /* Unlocked and the ignition off, the chip goes to sleep; with USB power
-     * that ends in a watchdog reset, as on the board. */
+     * that ends in a watchdog reset, as on the board. The motherboard
+     * releases its power and waits until it is gone. */
     expect_reset = true;
     int cause = setjmp(chip_reset);
     if(cause == NO_RESET) {
         pass_ms(KL15_OFF_DEBOUNCE_MS + 2100);
     }
+#ifdef BOARD_MOTHERBOARD
+    CHECK(cause == RESET_BY_POWER_LOSS);
+#else
     CHECK(cause == RESET_BY_CLI);
+#endif
     CHECK(!lowVoltageLock);
     expect_reset = false;
     Init();
@@ -935,6 +1009,8 @@ int main(void)
 #ifdef BOARD_MOTHERBOARD
     RUN(the_motherboard_amplifier_is_pd4_not_the_fan);
     RUN(the_motherboard_fan_follows_the_pi);
+    RUN(the_motherboard_switches_off_even_with_pc0_high);
+    RUN(the_motherboard_restarts_when_the_ignition_returns_while_waiting);
 #endif
     RUN(the_version_answers);
     printf("%d checks, %d failed\n", checks, failures);
