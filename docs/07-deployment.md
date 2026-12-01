@@ -6,7 +6,7 @@ The CarPC system is deployed on an embedded Linux device (Raspberry Pi 4) with t
 - **Rust backend service** (headless) – handles business logic, media playback, navigation, the power supply link and data operations (CAN is planned)
 - **Flutter frontend application** – runs in a windowed GUI environment with touchscreen input
 
-The deployment architecture emphasizes reliability and minimal resource consumption. Updates are Debian packages (`deploy_pi.sh`) or a new SD-card image; over-the-air (OTA) updates are planned.
+The deployment architecture emphasizes reliability and minimal resource consumption. Updates are Debian packages (`deploy_pi.sh`) or a new SD-card image; from 0.25.0 the device can also install signed GitHub releases on request ("Updates on request from GitHub releases" below, #148).
 
 ---
 
@@ -1195,6 +1195,109 @@ advance notice where the lanes are clear; `[voice] lane_hints` (default
 `true`) sets the default, the saved switch (schema 16) wins, a change counts
 from the next route. Details, the flow and the
 measurements: [26 – Spoken Turn Announcements](26-turn-announcements.md).
+
+#### Updates on request from GitHub releases
+
+Since #148 (from 0.25.0) the device can update itself from the GitHub
+releases of `DerKleinePunk/carnine2`, **only on request** and never while
+driving. The decision, the keys and what was left out: ADR-027. Map data
+stays with `carnine-install-maps`; kernel, overlays and `config.txt` come
+with apt or a new image.
+
+**What a release carries:** `carnine-backend.deb` and `carnine-frontend.deb`,
+`carnine-valhalla.deb` and `carnine-voice.deb` only when they changed, the
+SBOMs, `SHA256SUMS` and `SHA256SUMS.minisig`. The device downloads only
+`SHA256SUMS`, its signature and the packages listed there. How a release is
+made and signed: "Signed release for the update on the device" in
+[CONTRIBUTING.md](../CONTRIBUTING.md).
+
+**Configuration** (`[update]`, off without the section). The image switches
+it on from 0.25.0, the version of the first signed release (Michael,
+2026-12-01); images before that and devices updated by hand need the
+section:
+
+```toml
+# /etc/carnine/config.d/<name>.toml
+[update]
+enabled = true
+# source = "https://api.github.com/repos/DerKleinePunk/carnine2/releases/latest"
+# keys_dir = "/usr/share/carnine/update-keys"
+# cache_dir = "/var/cache/carnine/update"
+# keep_versions = 2      # releases kept in the cache, the installed one included
+```
+
+`source` may be plain `http://` for a test server: the signature decides
+what is installed, not the transport. `keys_dir` is used only by the
+backend's check; the root helper below always reads the fixed
+`/usr/share/carnine/update-keys`, since `config.d` is writable by `carnine`.
+
+**Flow:**
+
+1. **Check:** once, 60 s after the backend started (time for WLAN or the
+   phone's hotspot), and on `CheckForUpdate`. It asks GitHub's API for the
+   newest release (no token; GitHub allows 60 requests an hour, so never
+   more often). Only a plain `X.Y.Z` that is newer than the running backend
+   counts; an older or the same release is never offered. Without a network
+   the state is "unavailable" with the reason "no network", quietly, not as
+   an error in the log. A certificate that looks expired or not yet
+   valid is reported as "clock wrong" (see "Clock without network").
+2. **Download** (`DownloadUpdate`): into
+   `/var/cache/carnine/update/<version>.partial/`, then the signature check:
+   `SHA256SUMS.minisig` must be valid for the main or the emergency key, its
+   trusted comment must be `carnine2 <version>` of this very release, and
+   every package must match its line. Only then the folder becomes
+   `<version>/`, so a folder named like a version is always complete.
+   Progress comes about every 256 KiB. After a download the cache keeps the
+   installed release and the newest others up to `keep_versions` and
+   removes the rest and any unfinished download.
+3. **Install** (`InstallUpdate`): refused while the GPS receiver reports a
+   valid fix faster than 1.5 m/s (the trade fair tour does not count; without
+   a fix it is allowed, the UI is to ask first, #20). The backend puts the
+   power supply into service mode, so its watchdog does not cut the Pi while
+   the backend is replaced, and starts `carnine-update@<version>.service`.
+   That unit runs `carnine-backend update-install <version>` as root. It
+   copies list, signature and packages into its own folder
+   `/var/lib/carnine-update/staging/`, checks the **copies** again and runs
+   `apt-get install --allow-downgrades -o Dpkg::Options::=--force-confold`
+   on them (local changes to configuration files stay; missing dependencies
+   may come from the network). Then it restarts `carnine-frontend.service`,
+   which its package does not do itself. Progress and result go to
+   `/var/lib/carnine-update/status.json`; the new backend reads it after its
+   restart, reports "installed" or "failed" (with the end of apt's output)
+   and leaves service mode. An install that reports nothing for 30 minutes
+   counts as failed. A shutdown stops the unit like any service, also in
+   the middle of apt. The install takes about 10 s and runs only on request
+   while the car stands; switching the ignition off in exactly that time can
+   leave dpkg half done (known limit).
+4. **Going back:** `InstallUpdate` with a version from `cached_versions`
+   installs an older release from the cache, checked the same way. GitHub is
+   never asked for an older one.
+
+**Rights:** the backend runs as `carnine` and may not run apt. The polkit
+rule `/usr/share/polkit-1/rules.d/60-carnine-update.rules` allows it exactly
+one thing: `start` of `carnine-update@X.Y.Z.service` with a plain version.
+systemd makes `/var/cache/carnine` for the backend (`CacheDirectory=` in its
+unit).
+
+**Keys:** the backend package installs the two public minisign keys:
+`carnine-main.pub` (key ID 90BC623BFA2899BB, signs every release) and
+`carnine-emergency.pub` (5724A787B9B67B0D, only when the main key is lost or
+leaked). The secret keys are only with Michael, never in the repository, an
+issue or a release.
+
+**Try it by hand:** `media_grpc_client` (backend examples) has
+`update-status`, `update-stream`, `update-check`, `update-download` and
+`update-install [version]`.
+
+**While installing** the backend restarts (music that plays stops and comes
+back paused) and so does the frontend.
+
+**Verified** on carnine-pc (2026-12-01, test keys and a test server on the
+Pi): check, download and install of two test releases, back to the first
+from the cache (9–11 s each in the root helper); service mode on during the
+install and off afterwards; a package changed in the cache refused by the
+backend and by the root helper; polkit refused everything for `carnine`
+except `start carnine-update@X.Y.Z`.
 
 #### Operating System
 - **OS**: Debian trixie (arm64) with the Raspberry Pi kernel and firmware from

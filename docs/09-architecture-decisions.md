@@ -1363,6 +1363,99 @@ ADR-019; issue #37 (start under ivi-homescreen)
 
 ---
 
+## ADR-027: Updates on Request - Signed GitHub Releases, minisign, Root Helper
+
+**Status:** Accepted (signing decided 2026-10-15), implemented on
+`feature/ota` (2026-12-01, tested on carnine-pc), first in 0.25.0. The UI is
+#20.
+
+**Context:**
+Until now a new version reached a device as Debian packages over SSH
+(`deploy_pi.sh`) or as a new SD card. A car has no laptop next to it. The
+device should learn by itself that there is a newer version and install it
+when the driver asks. Constraints: the backend runs as `carnine` without
+root (ADR-022); the car may lose power at any time; the network is a phone
+hotspot or nothing; nobody may be able to push software into the car
+without Michael's key.
+
+**Decision:**
+- **Source:** the GitHub releases of the repository, read through the
+  public REST API without a token. Releases are made as drafts (devices do
+  not see them) and published only after they are signed.
+- **Signature:** minisign (Ed25519) over `SHA256SUMS`; the trusted comment
+  names the release (`carnine2 X.Y.Z`). The backend checks it itself with
+  the Rust crate `minisign-verify`; no GPG on the device.
+- **Two keys:** a main key signs every release; an emergency key is used
+  only when the main key is lost or leaked, to sign a release whose backend
+  package brings a new main key. A valid signature of either is enough. The
+  public parts ship in the backend package
+  (`/usr/share/carnine/update-keys/`); the secret parts, each protected by
+  its own password, are only with Michael and backed up in several places.
+- **Only on request, never while driving:** check at start (after 60 s) and
+  on request; download and install only on request; install refused while
+  the GPS receiver reports more than 1.5 m/s.
+- **Root helper:** the backend starts the template unit
+  `carnine-update@<version>.service`, allowed by a polkit rule that permits
+  nothing else. The helper trusts nothing in the backend's cache: it copies
+  the files to its own folder, checks the copies against the keys in the
+  fixed folder and runs apt on them.
+- **Never older from GitHub:** only a newer `X.Y.Z` counts as an update;
+  going back works only from the device's own cache.
+- **Whole packages:** backend and frontend in every release, Valhalla and the
+  voice only when they changed.
+
+**Rationale:**
+- minisign keys and signatures are two short lines; a key can be printed on
+  paper and typed back. The check is a small pure-Rust crate, while GPG
+  would have needed a keyring and an extra program on the device.
+- Signing the list instead of each package means one signature per release
+  and one step for Michael (`release_sign.sh X.Y.Z`).
+- The version in the signed comment keeps an old, validly signed list from
+  being presented as a newer release.
+- A second, offline key avoids the dead end of a lost main key, where every
+  device would need a new image.
+- The helper checks again on copies: `carnine` owns the cache and could
+  otherwise swap a file between the backend's check and apt.
+- During the install the power supply goes into service mode: apt restarts
+  the backend, and the supply's watchdog would otherwise switch the Pi off
+  in the middle of dpkg.
+
+**Alternatives considered:**
+- **GPG**: rejected, see above.
+- **A/B partitions and delta updates** (the earlier plan in §8.8): rejected
+  for now. They would need a new partition layout and boot switching for
+  every image, while the parts that change between versions are a few
+  Debian packages. Kernel and firmware stay with apt or a new image.
+- **Automatic install at ignition off**: rejected. The car may be switched
+  off for good at that moment, and the driver should know that the device
+  changes.
+- **An own update server**: not needed while GitHub serves the releases;
+  `[update] source` can point elsewhere (a test server, for example).
+
+**Consequences:**
+- Every release needs Michael's signature before it is published; an
+  unsigned release is reported on the device as "not signed yet".
+- GitHub allows 60 unauthenticated requests an hour per address; the
+  backend asks only at start and on request.
+- A device with a wrong clock cannot check (TLS); it reports "clock wrong".
+- If both secret keys are lost, devices keep running, but the update on
+  request no longer works until a new image or packages installed by hand
+  bring new keys. An unsigned or older release is never installed, so a lost
+  key cannot break a device.
+- Known limit: a shutdown stops the install like any service, also in the
+  middle of apt. The install takes about 10 s, on request and while the car
+  stands; switching the ignition off in exactly that time can leave dpkg
+  half done.
+- Planned: the image puts its own signed packages into the cache, so the
+  first update already has a way back.
+
+**References:** [07 – Deployment View](07-deployment.md), "Updates on
+request from GitHub releases"; [08 – Cross-cutting Concepts](08-crosscutting.md)
+§8.8; [CONTRIBUTING.md](../CONTRIBUTING.md), "Signed release for the update
+on the device"; ADR-022; issues #148, #20
+
+---
+
 ## Decision Rationale Summary
 
 These decisions collectively create a system that is:
