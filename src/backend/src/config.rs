@@ -1704,6 +1704,31 @@ mod tests {
     }
 
     #[test]
+    fn the_image_switches_updates_on_with_the_stock_source_and_keys() {
+        // Every drop-in the image installs (resources/config/config.d).
+        let path = configuration_in("image-update");
+        let mut names: Vec<_> = std::fs::read_dir("../../resources/config/config.d")
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".toml"))
+            .collect();
+        names.sort();
+        assert!(names.contains(&"30-update.toml".to_owned()), "{names:?}");
+        for name in &names {
+            let content =
+                std::fs::read_to_string(format!("../../resources/config/config.d/{name}")).unwrap();
+            write_drop_in(&path, name, &content);
+        }
+        let config = load_from(&path).expect("the image configuration should load");
+        assert!(config.update.enabled);
+        let stock = super::UpdateConfig::default();
+        assert_eq!(config.update.source, stock.source);
+        assert_eq!(config.update.keys_dir, stock.keys_dir);
+        assert_eq!(config.update.cache_dir, stock.cache_dir);
+    }
+
+    #[test]
     fn the_trade_fair_drop_in_switches_to_its_tour_and_keeps_the_map_setup() {
         let path = configuration_in("messe");
         for (name, source) in [
