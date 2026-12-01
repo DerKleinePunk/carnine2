@@ -1442,10 +1442,11 @@ without Michael's key.
   request no longer works until a new image or packages installed by hand
   bring new keys. An unsigned or older release is never installed, so a lost
   key cannot break a device.
-- Known limit: a shutdown stops the install like any service, also in the
-  middle of apt. The install takes about 10 s, on request and while the car
-  stands; switching the ignition off in exactly that time can leave dpkg
-  half done.
+- On ignition off the backend waits up to 11 s for a running install to
+  finish and only then shuts down; the power supply cuts the power 15 s
+  after ignition off. Known limit: an install that takes longer is cut off
+  and can leave dpkg half done, and only `dpkg --configure -a` by hand
+  repairs it.
 - Planned: the image puts its own signed packages into the cache, so the
   first update already has a way back.
 

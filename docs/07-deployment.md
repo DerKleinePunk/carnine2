@@ -1265,10 +1265,12 @@ backend's check; the root helper below always reads the fixed
    `/var/lib/carnine-update/status.json`; the new backend reads it after its
    restart, reports "installed" or "failed" (with the end of apt's output)
    and leaves service mode. An install that reports nothing for 30 minutes
-   counts as failed. A shutdown stops the unit like any service, also in
-   the middle of apt. The install takes about 10 s and runs only on request
-   while the car stands; switching the ignition off in exactly that time can
-   leave dpkg half done (known limit).
+   counts as failed. On ignition off the backend waits up to 11 s for a
+   running install to finish and only then shuts down (the power supply cuts
+   the power hard 15 s after ignition off, also in service mode). The
+   install takes about 10 s. One that takes longer is cut off, and dpkg can
+   stay half done; the next start does not repair that by itself, it needs
+   `sudo dpkg --configure -a` by hand (known limit).
 4. **Going back:** `InstallUpdate` with a version from `cached_versions`
    installs an older release from the cache, checked the same way. GitHub is
    never asked for an older one.
@@ -1297,7 +1299,9 @@ Pi): check, download and install of two test releases, back to the first
 from the cache (9–11 s each in the root helper); service mode on during the
 install and off afterwards; a package changed in the cache refused by the
 backend and by the root helper; polkit refused everything for `carnine`
-except `start carnine-update@X.Y.Z`.
+except `start carnine-update@X.Y.Z`. Ignition off during an install: the
+backend waited 3.8 s for it, then shut down; after the restart the install
+was "installed" and `dpkg --audit` empty.
 
 #### Operating System
 - **OS**: Debian trixie (arm64) with the Raspberry Pi kernel and firmware from
