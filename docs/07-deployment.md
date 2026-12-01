@@ -1262,7 +1262,10 @@ backend's check; the root helper below always reads the fixed
    `/var/lib/carnine-update/status.json`; the new backend reads it after its
    restart, reports "installed" or "failed" (with the end of apt's output)
    and leaves service mode. An install that reports nothing for 30 minutes
-   counts as failed. The unit does not run during a shutdown.
+   counts as failed. A shutdown stops the unit like any service, also in
+   the middle of apt. The install takes about 10 s and runs only on request
+   while the car stands; switching the ignition off in exactly that time can
+   leave dpkg half done (known limit).
 4. **Going back:** `InstallUpdate` with a version from `cached_versions`
    installs an older release from the cache, checked the same way. GitHub is
    never asked for an older one.
