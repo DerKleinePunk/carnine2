@@ -98,6 +98,11 @@ async fn main() -> Result<()> {
         "power-supply-service" => set_power_supply_service_mode(&endpoint).await?,
         "reverse-gear" => get_reverse_gear(&endpoint).await?,
         "reverse-gear-stream" => stream_reverse_gear(&endpoint).await?,
+        "update-status" => get_update_status(&endpoint).await?,
+        "update-stream" => stream_update_status(&endpoint).await?,
+        "update-check" => check_for_update(&endpoint).await?,
+        "update-download" => download_update(&endpoint).await?,
+        "update-install" => install_update(&endpoint).await?,
         "set-reverse-gear" => set_reverse_gear(&endpoint).await?,
         "ui-ready" => report_ui_ready(&endpoint).await?,
         "thermal" => get_thermal_status(&endpoint).await?,
@@ -1177,6 +1182,79 @@ async fn set_power_supply_service_mode(endpoint: &str) -> Result<()> {
         .await?
         .into_inner();
     print_power_supply_status(&status);
+    Ok(())
+}
+
+fn print_update_status(status: &carnine::UpdateStatus) {
+    let state = carnine::UpdateState::try_from(status.state)
+        .map(|state| state.as_str_name())
+        .unwrap_or("?");
+    let problem = carnine::UpdateProblem::try_from(status.problem)
+        .map(|problem| problem.as_str_name())
+        .unwrap_or("?");
+    println!(
+        "state={state} installed={} available={} size={} downloaded={} problem={problem} cached=[{}]",
+        status.installed_version,
+        if status.available_version.is_empty() { "-" } else { &status.available_version },
+        status.size_bytes,
+        status.downloaded_bytes,
+        status.cached_versions.join(", "),
+    );
+    if !status.detail.is_empty() {
+        println!("detail: {}", status.detail);
+    }
+    if !status.notes.is_empty() {
+        println!("notes:\n{}", status.notes);
+    }
+}
+
+/// `update-status`: where the update stands (#148).
+async fn get_update_status(endpoint: &str) -> Result<()> {
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    print_update_status(&client.get_update_status(Empty {}).await?.into_inner());
+    Ok(())
+}
+
+/// `update-stream [count]`: the current status plus as many changes as
+/// requested (default 20), e.g. to follow a download.
+async fn stream_update_status(endpoint: &str) -> Result<()> {
+    let count = event_count(20)?;
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let mut stream = client
+        .stream_update_status(Empty {})
+        .await?
+        .into_inner()
+        .take(count + 1);
+    while let Some(status) = stream.next().await {
+        print_update_status(&status?);
+    }
+    Ok(())
+}
+
+/// `update-check`: asks the source for the newest release.
+async fn check_for_update(endpoint: &str) -> Result<()> {
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    print_update_status(&client.check_for_update(Empty {}).await?.into_inner());
+    Ok(())
+}
+
+/// `update-download`: starts the download; follow it with `update-stream`.
+async fn download_update(endpoint: &str) -> Result<()> {
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    print_update_status(&client.download_update(Empty {}).await?.into_inner());
+    Ok(())
+}
+
+/// `update-install [version]`: installs the downloaded release, or the given
+/// one from the cache (going back). Backend and UI restart with it.
+async fn install_update(endpoint: &str) -> Result<()> {
+    let version = env::args().nth(3).unwrap_or_default();
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let status = client
+        .install_update(carnine::InstallUpdateRequest { version })
+        .await?
+        .into_inner();
+    print_update_status(&status);
     Ok(())
 }
 

@@ -75,6 +75,14 @@ pub struct NavigationServiceImpl {
 }
 
 impl NavigationServiceImpl {
+    /// The latest position, for others that need it (the update refuses to
+    /// install while the car moves, #148).
+    pub fn subscribe_positions(
+        &self,
+    ) -> tokio::sync::watch::Receiver<super::position::PositionState> {
+        self.positions.subscribe()
+    }
+
     pub fn new(positions: PositionHub, valhalla_url: String, map_region: String) -> Self {
         Self {
             valhalla: Valhalla::new(&valhalla_url),

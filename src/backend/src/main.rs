@@ -87,6 +87,8 @@ pub struct SystemServiceImpl {
     reverse_gear: reverse_gear::ReverseGearHub,
     /// Where GetLicenses reads the licence texts ([`licenses::DOC_DIR`]).
     license_dir: PathBuf,
+    /// Updates from GitHub releases (#148); off without `[update]`.
+    updates: Option<Arc<update::Updates>>,
 }
 
 /// Page names are identifiers like "maps"; anything longer is not one.
@@ -113,6 +115,7 @@ impl SystemServiceImpl {
             controls: None,
             reverse_gear: reverse_gear::ReverseGearHub::default(),
             license_dir: PathBuf::from(licenses::DOC_DIR),
+            updates: None,
         }
     }
 
@@ -161,6 +164,74 @@ impl SystemServiceImpl {
     pub fn with_exit_password(mut self, store: Arc<exit_password::Store>) -> Self {
         self.exit_password = store;
         self
+    }
+
+    pub fn with_updates(mut self, updates: Arc<update::Updates>) -> Self {
+        self.updates = Some(updates);
+        self
+    }
+
+    fn update_status(&self) -> carnine::UpdateStatus {
+        match &self.updates {
+            Some(updates) => update_to_proto(&updates.manager.status()),
+            None => carnine::UpdateStatus {
+                state: carnine::UpdateState::Disabled as i32,
+                installed_version: env!("CARNINE_VERSION").to_owned(),
+                ..Default::default()
+            },
+        }
+    }
+}
+
+fn update_to_proto(status: &update::manager::UpdateStatus) -> carnine::UpdateStatus {
+    use carnine::{UpdateProblem as P, UpdateState as S};
+    use update::manager::{Problem, UpdateState};
+    let state = match status.state {
+        UpdateState::Disabled => S::Disabled,
+        UpdateState::Idle => S::Idle,
+        UpdateState::Checking => S::Checking,
+        UpdateState::UpToDate => S::UpToDate,
+        UpdateState::Available => S::Available,
+        UpdateState::Unavailable => S::Unavailable,
+        UpdateState::Downloading => S::Downloading,
+        UpdateState::Ready => S::Ready,
+        UpdateState::Installing => S::Installing,
+        UpdateState::Installed => S::Installed,
+        UpdateState::Failed => S::Failed,
+    };
+    let problem = match status.problem {
+        Problem::None => P::None,
+        Problem::NoNetwork => P::NoNetwork,
+        Problem::Clock => P::Clock,
+        Problem::NotSigned => P::NotSigned,
+        Problem::BadSignature => P::BadSignature,
+        Problem::Server => P::Server,
+        Problem::NoKeys => P::NoKeys,
+        Problem::Storage => P::Storage,
+        Problem::NotNow => P::NotNow,
+        Problem::Install => P::Install,
+    };
+    carnine::UpdateStatus {
+        state: state as i32,
+        installed_version: status.installed.to_string(),
+        available_version: status
+            .available
+            .map(|version| version.to_string())
+            .unwrap_or_default(),
+        notes: status.notes.clone(),
+        size_bytes: status.size_bytes,
+        downloaded_bytes: status.downloaded_bytes,
+        problem: problem as i32,
+        detail: status.detail.clone(),
+        cached_versions: status.cached.iter().map(ToString::to_string).collect(),
+    }
+}
+
+fn update_refusal(error: update::manager::UpdateError) -> Status {
+    let message = format!("{:?}: {error}", error.problem);
+    match error.problem {
+        update::manager::Problem::Install => Status::internal(message),
+        _ => Status::failed_precondition(message),
     }
 }
 
@@ -229,6 +300,82 @@ fn service_version() -> ServiceVersion {
 
 #[tonic::async_trait]
 impl carnine::system_service_server::SystemService for SystemServiceImpl {
+    type StreamUpdateStatusStream = Pin<
+        Box<
+            dyn tokio_stream::Stream<Item = Result<carnine::UpdateStatus, Status>> + Send + 'static,
+        >,
+    >;
+
+    async fn get_update_status(
+        &self,
+        _request: Request<Empty>,
+    ) -> Result<Response<carnine::UpdateStatus>, Status> {
+        Ok(Response::new(self.update_status()))
+    }
+
+    async fn stream_update_status(
+        &self,
+        _request: Request<Empty>,
+    ) -> Result<Response<Self::StreamUpdateStatusStream>, Status> {
+        info!("update status stream opened");
+        match &self.updates {
+            Some(updates) => {
+                let changes = tokio_stream::wrappers::WatchStream::new(updates.manager.subscribe())
+                    .map(|status| Ok(update_to_proto(&status)));
+                Ok(Response::new(Box::pin(changes)))
+            }
+            None => Ok(Response::new(Box::pin(tokio_stream::once(Ok(
+                self.update_status()
+            ))))),
+        }
+    }
+
+    async fn check_for_update(
+        &self,
+        _request: Request<Empty>,
+    ) -> Result<Response<carnine::UpdateStatus>, Status> {
+        if let Some(updates) = &self.updates {
+            updates.manager.check().await;
+        }
+        Ok(Response::new(self.update_status()))
+    }
+
+    async fn download_update(
+        &self,
+        _request: Request<Empty>,
+    ) -> Result<Response<carnine::UpdateStatus>, Status> {
+        let updates = self
+            .updates
+            .as_ref()
+            .ok_or_else(|| Status::failed_precondition("updates are switched off"))?;
+        updates.manager.start_download().map_err(update_refusal)?;
+        Ok(Response::new(self.update_status()))
+    }
+
+    async fn install_update(
+        &self,
+        request: Request<carnine::InstallUpdateRequest>,
+    ) -> Result<Response<carnine::UpdateStatus>, Status> {
+        let updates = self
+            .updates
+            .as_ref()
+            .ok_or_else(|| Status::failed_precondition("updates are switched off"))?;
+        let requested = request.into_inner().version;
+        let version = match requested.trim() {
+            "" => None,
+            text => Some(
+                text.parse::<update::version::Version>()
+                    .map_err(|error| Status::invalid_argument(format!("{error:#}")))?,
+            ),
+        };
+        info!(version = ?version, "update install requested by a client");
+        let status = updates.install(version).map_err(|error| {
+            warn!(error = %error, problem = ?error.problem, "update install refused");
+            update_refusal(error)
+        })?;
+        Ok(Response::new(update_to_proto(&status)))
+    }
+
     type StreamSystemMetricsStream =
         Pin<Box<dyn tokio_stream::Stream<Item = Result<SystemMetrics, Status>> + Send + 'static>>;
     type StreamPowerSupplyStatusStream = Pin<
@@ -1999,6 +2146,9 @@ Usage:
   carnine-backend            Run the service (how systemd starts it)
   carnine-backend --version  Print the release version and build id
   carnine-backend --help     Print this text
+  carnine-backend update-install <version>
+                             Install a downloaded release from the cache
+                             (root; run by carnine-update@<version>.service)
 
 Configuration: /etc/carnine/config.toml, then every *.toml in
 /etc/carnine/config.d in name order laid over it (a later file wins).
@@ -2021,18 +2171,51 @@ enum Invocation {
     Run,
     ShowVersion,
     ShowHelp,
+    /// The root helper of carnine-update@<version>.service (#148).
+    UpdateInstall(String),
     Unknown(String),
 }
 
 fn parse_invocation(arguments: impl IntoIterator<Item = String>) -> Invocation {
-    match arguments.into_iter().next() {
+    let mut arguments = arguments.into_iter();
+    match arguments.next() {
         None => Invocation::Run,
         Some(argument) => match argument.as_str() {
             "--version" | "-V" => Invocation::ShowVersion,
             "--help" | "-h" => Invocation::ShowHelp,
+            "update-install" => match (arguments.next(), arguments.next()) {
+                (Some(version), None) => Invocation::UpdateInstall(version),
+                _ => Invocation::Unknown("update-install needs exactly one version".to_owned()),
+            },
             other => Invocation::Unknown(other.to_owned()),
         },
     }
+}
+
+/// `carnine-backend update-install <version>`, run as root by
+/// carnine-update@.service. Logs to stderr, which the unit's journal keeps.
+fn run_update_helper(version: &str) -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .init();
+    // The cache may be configured; the keys never are (config.d is
+    // writable by carnine), and everything is checked again anyway.
+    let cache_dir = config::Config::load()
+        .map(|(configuration, _)| configuration.update.cache_dir)
+        .unwrap_or_else(|error| {
+            warn!(error = %format!("{error:#}"), "update helper: configuration not readable, default cache");
+            config::UpdateConfig::default().cache_dir
+        });
+    update::install::run_helper(
+        version,
+        &update::install::HelperPaths {
+            cache_dir,
+            keys_dir: PathBuf::from(update::install::KEYS_DIR),
+            state_dir: PathBuf::from(update::install::STATE_DIR),
+        },
+        &update::install::SystemRunner,
+    )
 }
 
 fn main() -> Result<()> {
@@ -2075,6 +2258,7 @@ async fn run() -> Result<()> {
             print!("{USAGE}");
             return Ok(());
         }
+        Invocation::UpdateInstall(version) => return run_update_helper(&version),
         Invocation::Unknown(argument) => {
             eprintln!("carnine-backend: unknown argument: {argument}");
             eprint!("{USAGE}");
@@ -2322,6 +2506,26 @@ async fn run() -> Result<()> {
         &configuration.media.database_path,
         Arc::clone(&media_player),
     )));
+    // Updates (#148): after navigation, for the position the install checks.
+    // A failure here (no HTTPS client) leaves updates off, the car runs on.
+    let system_service = match update::Updates::start(
+        configuration.update.clone(),
+        power_supply_hub.clone(),
+        Some(navigation_service.subscribe_positions()),
+    ) {
+        Ok(updates) => {
+            info!(
+                enabled = configuration.update.enabled,
+                source = %configuration.update.source,
+                "updates configured"
+            );
+            system_service.with_updates(updates)
+        }
+        Err(error) => {
+            error!(error = %format!("{error:#}"), "updates not available");
+            system_service
+        }
+    };
 
     let socket_mode = configuration.server.socket_permissions()?;
     if socket_mode != config::DEFAULT_SOCKET_MODE {
@@ -2564,6 +2768,21 @@ mod tests {
             parse_invocation(["--nonsense".to_owned()]),
             Invocation::Unknown("--nonsense".to_owned())
         );
+    }
+
+    #[test]
+    fn the_update_helper_takes_exactly_one_version() {
+        let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            parse_invocation(args(&["update-install", "0.25.0"])),
+            Invocation::UpdateInstall("0.25.0".to_owned())
+        );
+        for wrong in [&["update-install"][..], &["update-install", "0.25.0", "x"]] {
+            assert!(matches!(
+                parse_invocation(args(wrong)),
+                Invocation::Unknown(_)
+            ));
+        }
     }
 
     #[test]

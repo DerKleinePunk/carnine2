@@ -400,6 +400,25 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_packaged_keys_are_the_two_release_keys() {
+        // debian/update-keys goes into the backend package; a broken file
+        // there would leave a device that can never be updated.
+        let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("debian/update-keys");
+        let keys = TrustedKeys::load_dir(&directory).unwrap();
+        assert_eq!(keys.len(), 2);
+        for (file, id) in [
+            ("carnine-main.pub", "90BC623BFA2899BB"),
+            ("carnine-emergency.pub", "5724A787B9B67B0D"),
+        ] {
+            let text = std::fs::read_to_string(directory.join(file)).unwrap();
+            assert!(
+                text.starts_with(&format!("untrusted comment: minisign public key {id}")),
+                "{file}"
+            );
+        }
+    }
+
+    #[test]
     fn the_list_takes_only_plain_names() {
         let sum = "a".repeat(64);
         assert!(parse_sums(&format!("{sum}  carnine-backend.deb\n{sum} *b.deb\n\n")).is_ok());

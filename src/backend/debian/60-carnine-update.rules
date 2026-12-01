@@ -1,0 +1,14 @@
+// The backend (user carnine) starts the root helper that installs a
+// downloaded release (#148): exactly "start" of carnine-update@<version>,
+// nothing else. The helper checks signature and checksums itself, so the
+// version string is all the backend hands over.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "carnine" &&
+        action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("verb") == "start") {
+        var unit = action.lookup("unit");
+        if (unit && /^carnine-update@[0-9]+\.[0-9]+\.[0-9]+\.service$/.test(unit)) {
+            return polkit.Result.YES;
+        }
+    }
+});

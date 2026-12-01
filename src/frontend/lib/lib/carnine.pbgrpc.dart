@@ -1308,6 +1308,61 @@ class SystemServiceClient extends $grpc.Client {
     return $createUnaryCall(_$setReverseGear, request, options: options);
   }
 
+  /// Updates from GitHub releases on demand (#148, docs/07). Never automatic:
+  /// the backend checks once after start and on CheckForUpdate, downloads
+  /// only on DownloadUpdate and installs only on InstallUpdate. Off
+  /// ([update] enabled = false) every call answers UPDATE_STATE_DISABLED.
+  $grpc.ResponseFuture<$0.UpdateStatus> getUpdateStatus(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getUpdateStatus, request, options: options);
+  }
+
+  /// Starts with the current status, then pushes one on every change,
+  /// download progress included (about every 256 KiB).
+  $grpc.ResponseStream<$0.UpdateStatus> streamUpdateStatus(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$streamUpdateStatus, $async.Stream.fromIterable([request]),
+        options: options);
+  }
+
+  /// Asks the source for the newest release; answers when the check is done.
+  /// Without a network the state is UNAVAILABLE with UPDATE_PROBLEM_NO_NETWORK,
+  /// not an error.
+  $grpc.ResponseFuture<$0.UpdateStatus> checkForUpdate(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$checkForUpdate, request, options: options);
+  }
+
+  /// Starts downloading the release the last check found (state AVAILABLE)
+  /// and returns at once; the state goes DOWNLOADING, then READY or FAILED.
+  /// FAILED_PRECONDITION without a newer release or while one is running.
+  $grpc.ResponseFuture<$0.UpdateStatus> downloadUpdate(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$downloadUpdate, request, options: options);
+  }
+
+  /// Installs a release from the cache through the root helper: the
+  /// downloaded newer one, or an older one from cached_versions to go back.
+  /// Signature and checksums are checked again. FAILED_PRECONDITION while the
+  /// car moves (UPDATE_PROBLEM_NOT_NOW) or when the version is not cached.
+  /// The state goes INSTALLING; the backend and the UI restart with the new
+  /// packages, so a client reconnects and reads INSTALLED or FAILED.
+  $grpc.ResponseFuture<$0.UpdateStatus> installUpdate(
+    $0.InstallUpdateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$installUpdate, request, options: options);
+  }
+
   // method descriptors
 
   static final _$reportUiReady =
@@ -1398,6 +1453,29 @@ class SystemServiceClient extends $grpc.Client {
           '/carnine.SystemService/SetReverseGear',
           ($0.SetReverseGearRequest value) => value.writeToBuffer(),
           $0.ReverseGearStatus.fromBuffer);
+  static final _$getUpdateStatus =
+      $grpc.ClientMethod<$0.Empty, $0.UpdateStatus>(
+          '/carnine.SystemService/GetUpdateStatus',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.UpdateStatus.fromBuffer);
+  static final _$streamUpdateStatus =
+      $grpc.ClientMethod<$0.Empty, $0.UpdateStatus>(
+          '/carnine.SystemService/StreamUpdateStatus',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.UpdateStatus.fromBuffer);
+  static final _$checkForUpdate = $grpc.ClientMethod<$0.Empty, $0.UpdateStatus>(
+      '/carnine.SystemService/CheckForUpdate',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.UpdateStatus.fromBuffer);
+  static final _$downloadUpdate = $grpc.ClientMethod<$0.Empty, $0.UpdateStatus>(
+      '/carnine.SystemService/DownloadUpdate',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.UpdateStatus.fromBuffer);
+  static final _$installUpdate =
+      $grpc.ClientMethod<$0.InstallUpdateRequest, $0.UpdateStatus>(
+          '/carnine.SystemService/InstallUpdate',
+          ($0.InstallUpdateRequest value) => value.writeToBuffer(),
+          $0.UpdateStatus.fromBuffer);
 }
 
 @$pb.GrpcServiceName('carnine.SystemService')
@@ -1541,6 +1619,42 @@ abstract class SystemServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.SetReverseGearRequest.fromBuffer(value),
             ($0.ReverseGearStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.UpdateStatus>(
+        'GetUpdateStatus',
+        getUpdateStatus_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.UpdateStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.UpdateStatus>(
+        'StreamUpdateStatus',
+        streamUpdateStatus_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.UpdateStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.UpdateStatus>(
+        'CheckForUpdate',
+        checkForUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.UpdateStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.UpdateStatus>(
+        'DownloadUpdate',
+        downloadUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.UpdateStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.InstallUpdateRequest, $0.UpdateStatus>(
+        'InstallUpdate',
+        installUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.InstallUpdateRequest.fromBuffer(value),
+        ($0.UpdateStatus value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CommandResponse> reportUiReady_Pre(
@@ -1690,6 +1804,46 @@ abstract class SystemServiceBase extends $grpc.Service {
 
   $async.Future<$0.ReverseGearStatus> setReverseGear(
       $grpc.ServiceCall call, $0.SetReverseGearRequest request);
+
+  $async.Future<$0.UpdateStatus> getUpdateStatus_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return getUpdateStatus($call, await $request);
+  }
+
+  $async.Future<$0.UpdateStatus> getUpdateStatus(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Stream<$0.UpdateStatus> streamUpdateStatus_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async* {
+    yield* streamUpdateStatus($call, await $request);
+  }
+
+  $async.Stream<$0.UpdateStatus> streamUpdateStatus(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.UpdateStatus> checkForUpdate_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return checkForUpdate($call, await $request);
+  }
+
+  $async.Future<$0.UpdateStatus> checkForUpdate(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.UpdateStatus> downloadUpdate_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return downloadUpdate($call, await $request);
+  }
+
+  $async.Future<$0.UpdateStatus> downloadUpdate(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.UpdateStatus> installUpdate_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.InstallUpdateRequest> $request) async {
+    return installUpdate($call, await $request);
+  }
+
+  $async.Future<$0.UpdateStatus> installUpdate(
+      $grpc.ServiceCall call, $0.InstallUpdateRequest request);
 }
 
 /// Routing, own position and place search for the navigation page (ADR-021).

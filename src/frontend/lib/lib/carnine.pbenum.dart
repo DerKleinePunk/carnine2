@@ -14,6 +14,128 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+class UpdateState extends $pb.ProtobufEnum {
+  static const UpdateState UPDATE_STATE_UNSPECIFIED =
+      UpdateState._(0, _omitEnumNames ? '' : 'UPDATE_STATE_UNSPECIFIED');
+
+  /// [update] enabled is off.
+  static const UpdateState UPDATE_STATE_DISABLED =
+      UpdateState._(1, _omitEnumNames ? '' : 'UPDATE_STATE_DISABLED');
+
+  /// Not checked yet.
+  static const UpdateState UPDATE_STATE_IDLE =
+      UpdateState._(2, _omitEnumNames ? '' : 'UPDATE_STATE_IDLE');
+  static const UpdateState UPDATE_STATE_CHECKING =
+      UpdateState._(3, _omitEnumNames ? '' : 'UPDATE_STATE_CHECKING');
+  static const UpdateState UPDATE_STATE_UP_TO_DATE =
+      UpdateState._(4, _omitEnumNames ? '' : 'UPDATE_STATE_UP_TO_DATE');
+
+  /// available_version can be downloaded.
+  static const UpdateState UPDATE_STATE_AVAILABLE =
+      UpdateState._(5, _omitEnumNames ? '' : 'UPDATE_STATE_AVAILABLE');
+
+  /// Could not check, or the newest release cannot be used; see problem.
+  static const UpdateState UPDATE_STATE_UNAVAILABLE =
+      UpdateState._(6, _omitEnumNames ? '' : 'UPDATE_STATE_UNAVAILABLE');
+  static const UpdateState UPDATE_STATE_DOWNLOADING =
+      UpdateState._(7, _omitEnumNames ? '' : 'UPDATE_STATE_DOWNLOADING');
+
+  /// Downloaded and verified, ready to install.
+  static const UpdateState UPDATE_STATE_READY =
+      UpdateState._(8, _omitEnumNames ? '' : 'UPDATE_STATE_READY');
+  static const UpdateState UPDATE_STATE_INSTALLING =
+      UpdateState._(9, _omitEnumNames ? '' : 'UPDATE_STATE_INSTALLING');
+
+  /// The last install succeeded; installed_version is the new one.
+  static const UpdateState UPDATE_STATE_INSTALLED =
+      UpdateState._(10, _omitEnumNames ? '' : 'UPDATE_STATE_INSTALLED');
+  static const UpdateState UPDATE_STATE_FAILED =
+      UpdateState._(11, _omitEnumNames ? '' : 'UPDATE_STATE_FAILED');
+
+  static const $core.List<UpdateState> values = <UpdateState>[
+    UPDATE_STATE_UNSPECIFIED,
+    UPDATE_STATE_DISABLED,
+    UPDATE_STATE_IDLE,
+    UPDATE_STATE_CHECKING,
+    UPDATE_STATE_UP_TO_DATE,
+    UPDATE_STATE_AVAILABLE,
+    UPDATE_STATE_UNAVAILABLE,
+    UPDATE_STATE_DOWNLOADING,
+    UPDATE_STATE_READY,
+    UPDATE_STATE_INSTALLING,
+    UPDATE_STATE_INSTALLED,
+    UPDATE_STATE_FAILED,
+  ];
+
+  static final $core.List<UpdateState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
+  static UpdateState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const UpdateState._(super.value, super.name);
+}
+
+/// Why something did not work, for a text in the UI's language. detail has
+/// the technical reason in English.
+class UpdateProblem extends $pb.ProtobufEnum {
+  static const UpdateProblem UPDATE_PROBLEM_NONE =
+      UpdateProblem._(0, _omitEnumNames ? '' : 'UPDATE_PROBLEM_NONE');
+  static const UpdateProblem UPDATE_PROBLEM_NO_NETWORK =
+      UpdateProblem._(1, _omitEnumNames ? '' : 'UPDATE_PROBLEM_NO_NETWORK');
+
+  /// The server's certificate looks expired or not yet valid: the clock.
+  static const UpdateProblem UPDATE_PROBLEM_CLOCK =
+      UpdateProblem._(2, _omitEnumNames ? '' : 'UPDATE_PROBLEM_CLOCK');
+
+  /// The newest release is not signed yet.
+  static const UpdateProblem UPDATE_PROBLEM_NOT_SIGNED =
+      UpdateProblem._(3, _omitEnumNames ? '' : 'UPDATE_PROBLEM_NOT_SIGNED');
+
+  /// Signature or checksum wrong; nothing of it is installed.
+  static const UpdateProblem UPDATE_PROBLEM_BAD_SIGNATURE =
+      UpdateProblem._(4, _omitEnumNames ? '' : 'UPDATE_PROBLEM_BAD_SIGNATURE');
+
+  /// The server answered, but not as expected.
+  static const UpdateProblem UPDATE_PROBLEM_SERVER =
+      UpdateProblem._(5, _omitEnumNames ? '' : 'UPDATE_PROBLEM_SERVER');
+
+  /// The device has no update keys.
+  static const UpdateProblem UPDATE_PROBLEM_NO_KEYS =
+      UpdateProblem._(6, _omitEnumNames ? '' : 'UPDATE_PROBLEM_NO_KEYS');
+
+  /// Writing the download failed (disk full).
+  static const UpdateProblem UPDATE_PROBLEM_STORAGE =
+      UpdateProblem._(7, _omitEnumNames ? '' : 'UPDATE_PROBLEM_STORAGE');
+
+  /// Not now: the car moves, or a check or download is running.
+  static const UpdateProblem UPDATE_PROBLEM_NOT_NOW =
+      UpdateProblem._(8, _omitEnumNames ? '' : 'UPDATE_PROBLEM_NOT_NOW');
+
+  /// Installing failed; detail has the end of apt's output.
+  static const UpdateProblem UPDATE_PROBLEM_INSTALL =
+      UpdateProblem._(9, _omitEnumNames ? '' : 'UPDATE_PROBLEM_INSTALL');
+
+  static const $core.List<UpdateProblem> values = <UpdateProblem>[
+    UPDATE_PROBLEM_NONE,
+    UPDATE_PROBLEM_NO_NETWORK,
+    UPDATE_PROBLEM_CLOCK,
+    UPDATE_PROBLEM_NOT_SIGNED,
+    UPDATE_PROBLEM_BAD_SIGNATURE,
+    UPDATE_PROBLEM_SERVER,
+    UPDATE_PROBLEM_NO_KEYS,
+    UPDATE_PROBLEM_STORAGE,
+    UPDATE_PROBLEM_NOT_NOW,
+    UPDATE_PROBLEM_INSTALL,
+  ];
+
+  static final $core.List<UpdateProblem?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
+  static UpdateProblem? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const UpdateProblem._(super.value, super.name);
+}
+
 class ReverseGearSourceKind extends $pb.ProtobufEnum {
   static const ReverseGearSourceKind REVERSE_GEAR_SOURCE_UNSPECIFIED =
       ReverseGearSourceKind._(

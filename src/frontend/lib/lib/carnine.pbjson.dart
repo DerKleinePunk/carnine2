@@ -15,6 +15,61 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use updateStateDescriptor instead')
+const UpdateState$json = {
+  '1': 'UpdateState',
+  '2': [
+    {'1': 'UPDATE_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'UPDATE_STATE_DISABLED', '2': 1},
+    {'1': 'UPDATE_STATE_IDLE', '2': 2},
+    {'1': 'UPDATE_STATE_CHECKING', '2': 3},
+    {'1': 'UPDATE_STATE_UP_TO_DATE', '2': 4},
+    {'1': 'UPDATE_STATE_AVAILABLE', '2': 5},
+    {'1': 'UPDATE_STATE_UNAVAILABLE', '2': 6},
+    {'1': 'UPDATE_STATE_DOWNLOADING', '2': 7},
+    {'1': 'UPDATE_STATE_READY', '2': 8},
+    {'1': 'UPDATE_STATE_INSTALLING', '2': 9},
+    {'1': 'UPDATE_STATE_INSTALLED', '2': 10},
+    {'1': 'UPDATE_STATE_FAILED', '2': 11},
+  ],
+};
+
+/// Descriptor for `UpdateState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List updateStateDescriptor = $convert.base64Decode(
+    'CgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVVUERBVEVfU1'
+    'RBVEVfRElTQUJMRUQQARIVChFVUERBVEVfU1RBVEVfSURMRRACEhkKFVVQREFURV9TVEFURV9D'
+    'SEVDS0lORxADEhsKF1VQREFURV9TVEFURV9VUF9UT19EQVRFEAQSGgoWVVBEQVRFX1NUQVRFX0'
+    'FWQUlMQUJMRRAFEhwKGFVQREFURV9TVEFURV9VTkFWQUlMQUJMRRAGEhwKGFVQREFURV9TVEFU'
+    'RV9ET1dOTE9BRElORxAHEhYKElVQREFURV9TVEFURV9SRUFEWRAIEhsKF1VQREFURV9TVEFURV'
+    '9JTlNUQUxMSU5HEAkSGgoWVVBEQVRFX1NUQVRFX0lOU1RBTExFRBAKEhcKE1VQREFURV9TVEFU'
+    'RV9GQUlMRUQQCw==');
+
+@$core.Deprecated('Use updateProblemDescriptor instead')
+const UpdateProblem$json = {
+  '1': 'UpdateProblem',
+  '2': [
+    {'1': 'UPDATE_PROBLEM_NONE', '2': 0},
+    {'1': 'UPDATE_PROBLEM_NO_NETWORK', '2': 1},
+    {'1': 'UPDATE_PROBLEM_CLOCK', '2': 2},
+    {'1': 'UPDATE_PROBLEM_NOT_SIGNED', '2': 3},
+    {'1': 'UPDATE_PROBLEM_BAD_SIGNATURE', '2': 4},
+    {'1': 'UPDATE_PROBLEM_SERVER', '2': 5},
+    {'1': 'UPDATE_PROBLEM_NO_KEYS', '2': 6},
+    {'1': 'UPDATE_PROBLEM_STORAGE', '2': 7},
+    {'1': 'UPDATE_PROBLEM_NOT_NOW', '2': 8},
+    {'1': 'UPDATE_PROBLEM_INSTALL', '2': 9},
+  ],
+};
+
+/// Descriptor for `UpdateProblem`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List updateProblemDescriptor = $convert.base64Decode(
+    'Cg1VcGRhdGVQcm9ibGVtEhcKE1VQREFURV9QUk9CTEVNX05PTkUQABIdChlVUERBVEVfUFJPQk'
+    'xFTV9OT19ORVRXT1JLEAESGAoUVVBEQVRFX1BST0JMRU1fQ0xPQ0sQAhIdChlVUERBVEVfUFJP'
+    'QkxFTV9OT1RfU0lHTkVEEAMSIAocVVBEQVRFX1BST0JMRU1fQkFEX1NJR05BVFVSRRAEEhkKFV'
+    'VQREFURV9QUk9CTEVNX1NFUlZFUhAFEhoKFlVQREFURV9QUk9CTEVNX05PX0tFWVMQBhIaChZV'
+    'UERBVEVfUFJPQkxFTV9TVE9SQUdFEAcSGgoWVVBEQVRFX1BST0JMRU1fTk9UX05PVxAIEhoKFl'
+    'VQREFURV9QUk9CTEVNX0lOU1RBTEwQCQ==');
+
 @$core.Deprecated('Use reverseGearSourceKindDescriptor instead')
 const ReverseGearSourceKind$json = {
   '1': 'ReverseGearSourceKind',
@@ -341,6 +396,71 @@ final $typed_data.Uint8List audioOutputsDescriptor = $convert.base64Decode(
     'aWd1cmVkX2NhcmRfcHJlc2VudBgDIAEoCFIVY29uZmlndXJlZENhcmRQcmVzZW50Eh0KCm1peG'
     'VyX2NhcmQYBCABKAlSCW1peGVyQ2FyZBIjCg1taXhlcl9jb250cm9sGAUgASgJUgxtaXhlckNv'
     'bnRyb2w=');
+
+@$core.Deprecated('Use updateStatusDescriptor instead')
+const UpdateStatus$json = {
+  '1': 'UpdateStatus',
+  '2': [
+    {
+      '1': 'state',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.UpdateState',
+      '10': 'state'
+    },
+    {
+      '1': 'installed_version',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'installedVersion'
+    },
+    {
+      '1': 'available_version',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'availableVersion'
+    },
+    {'1': 'notes', '3': 4, '4': 1, '5': 9, '10': 'notes'},
+    {'1': 'size_bytes', '3': 5, '4': 1, '5': 4, '10': 'sizeBytes'},
+    {'1': 'downloaded_bytes', '3': 6, '4': 1, '5': 4, '10': 'downloadedBytes'},
+    {
+      '1': 'problem',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.UpdateProblem',
+      '10': 'problem'
+    },
+    {'1': 'detail', '3': 8, '4': 1, '5': 9, '10': 'detail'},
+    {'1': 'cached_versions', '3': 9, '4': 3, '5': 9, '10': 'cachedVersions'},
+  ],
+};
+
+/// Descriptor for `UpdateStatus`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateStatusDescriptor = $convert.base64Decode(
+    'CgxVcGRhdGVTdGF0dXMSKgoFc3RhdGUYASABKA4yFC5jYXJuaW5lLlVwZGF0ZVN0YXRlUgVzdG'
+    'F0ZRIrChFpbnN0YWxsZWRfdmVyc2lvbhgCIAEoCVIQaW5zdGFsbGVkVmVyc2lvbhIrChFhdmFp'
+    'bGFibGVfdmVyc2lvbhgDIAEoCVIQYXZhaWxhYmxlVmVyc2lvbhIUCgVub3RlcxgEIAEoCVIFbm'
+    '90ZXMSHQoKc2l6ZV9ieXRlcxgFIAEoBFIJc2l6ZUJ5dGVzEikKEGRvd25sb2FkZWRfYnl0ZXMY'
+    'BiABKARSD2Rvd25sb2FkZWRCeXRlcxIwCgdwcm9ibGVtGAcgASgOMhYuY2FybmluZS5VcGRhdG'
+    'VQcm9ibGVtUgdwcm9ibGVtEhYKBmRldGFpbBgIIAEoCVIGZGV0YWlsEicKD2NhY2hlZF92ZXJz'
+    'aW9ucxgJIAMoCVIOY2FjaGVkVmVyc2lvbnM=');
+
+@$core.Deprecated('Use installUpdateRequestDescriptor instead')
+const InstallUpdateRequest$json = {
+  '1': 'InstallUpdateRequest',
+  '2': [
+    {'1': 'version', '3': 1, '4': 1, '5': 9, '10': 'version'},
+  ],
+};
+
+/// Descriptor for `InstallUpdateRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List installUpdateRequestDescriptor =
+    $convert.base64Decode(
+        'ChRJbnN0YWxsVXBkYXRlUmVxdWVzdBIYCgd2ZXJzaW9uGAEgASgJUgd2ZXJzaW9u');
 
 @$core.Deprecated('Use reverseGearStatusDescriptor instead')
 const ReverseGearStatus$json = {

@@ -218,6 +218,217 @@ class AudioOutputs extends $pb.GeneratedMessage {
   void clearMixerControl() => $_clearField(5);
 }
 
+class UpdateStatus extends $pb.GeneratedMessage {
+  factory UpdateStatus({
+    UpdateState? state,
+    $core.String? installedVersion,
+    $core.String? availableVersion,
+    $core.String? notes,
+    $fixnum.Int64? sizeBytes,
+    $fixnum.Int64? downloadedBytes,
+    UpdateProblem? problem,
+    $core.String? detail,
+    $core.Iterable<$core.String>? cachedVersions,
+  }) {
+    final result = create();
+    if (state != null) result.state = state;
+    if (installedVersion != null) result.installedVersion = installedVersion;
+    if (availableVersion != null) result.availableVersion = availableVersion;
+    if (notes != null) result.notes = notes;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (downloadedBytes != null) result.downloadedBytes = downloadedBytes;
+    if (problem != null) result.problem = problem;
+    if (detail != null) result.detail = detail;
+    if (cachedVersions != null) result.cachedVersions.addAll(cachedVersions);
+    return result;
+  }
+
+  UpdateStatus._();
+
+  factory UpdateStatus.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory UpdateStatus.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateStatus',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aE<UpdateState>(1, _omitFieldNames ? '' : 'state',
+        enumValues: UpdateState.values)
+    ..aOS(2, _omitFieldNames ? '' : 'installedVersion')
+    ..aOS(3, _omitFieldNames ? '' : 'availableVersion')
+    ..aOS(4, _omitFieldNames ? '' : 'notes')
+    ..a<$fixnum.Int64>(
+        5, _omitFieldNames ? '' : 'sizeBytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(
+        6, _omitFieldNames ? '' : 'downloadedBytes', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aE<UpdateProblem>(7, _omitFieldNames ? '' : 'problem',
+        enumValues: UpdateProblem.values)
+    ..aOS(8, _omitFieldNames ? '' : 'detail')
+    ..pPS(9, _omitFieldNames ? '' : 'cachedVersions')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateStatus clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateStatus copyWith(void Function(UpdateStatus) updates) =>
+      super.copyWith((message) => updates(message as UpdateStatus))
+          as UpdateStatus;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static UpdateStatus create() => UpdateStatus._();
+  @$core.override
+  UpdateStatus createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static UpdateStatus getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateStatus>(create);
+  static UpdateStatus? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  UpdateState get state => $_getN(0);
+  @$pb.TagNumber(1)
+  set state(UpdateState value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasState() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearState() => $_clearField(1);
+
+  /// CARNINE_VERSION of the running backend, e.g. "0.25.0".
+  @$pb.TagNumber(2)
+  $core.String get installedVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set installedVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasInstalledVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearInstalledVersion() => $_clearField(2);
+
+  /// The newer release a check found; empty when none.
+  @$pb.TagNumber(3)
+  $core.String get availableVersion => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set availableVersion($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAvailableVersion() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAvailableVersion() => $_clearField(3);
+
+  /// The release text, shown as change notes.
+  @$pb.TagNumber(4)
+  $core.String get notes => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set notes($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNotes() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNotes() => $_clearField(4);
+
+  /// Download size of the packages.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get sizeBytes => $_getI64(4);
+  @$pb.TagNumber(5)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSizeBytes() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSizeBytes() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get downloadedBytes => $_getI64(5);
+  @$pb.TagNumber(6)
+  set downloadedBytes($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDownloadedBytes() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDownloadedBytes() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  UpdateProblem get problem => $_getN(6);
+  @$pb.TagNumber(7)
+  set problem(UpdateProblem value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProblem() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProblem() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get detail => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set detail($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDetail() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDetail() => $_clearField(8);
+
+  /// Complete releases in the cache, newest first; InstallUpdate takes any
+  /// of them (going back).
+  @$pb.TagNumber(9)
+  $pb.PbList<$core.String> get cachedVersions => $_getList(8);
+}
+
+class InstallUpdateRequest extends $pb.GeneratedMessage {
+  factory InstallUpdateRequest({
+    $core.String? version,
+  }) {
+    final result = create();
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  InstallUpdateRequest._();
+
+  factory InstallUpdateRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory InstallUpdateRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InstallUpdateRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallUpdateRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallUpdateRequest copyWith(void Function(InstallUpdateRequest) updates) =>
+      super.copyWith((message) => updates(message as InstallUpdateRequest))
+          as InstallUpdateRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static InstallUpdateRequest create() => InstallUpdateRequest._();
+  @$core.override
+  InstallUpdateRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static InstallUpdateRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<InstallUpdateRequest>(create);
+  static InstallUpdateRequest? _defaultInstance;
+
+  /// Empty: the downloaded newer release. Otherwise one of cached_versions.
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+}
+
 class ReverseGearStatus extends $pb.GeneratedMessage {
   factory ReverseGearStatus({
     $core.bool? configured,
