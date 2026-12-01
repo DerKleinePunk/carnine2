@@ -184,6 +184,7 @@ static void power_up(void)
     memset((void*)&_rx, 0, sizeof _rx);
     PINC = USB_PIN;
     PIND = DIG3_PIN | DIG2_PIN; /* pull-ups: inputs inactive */
+    ADCRes[4] = 0; /* motherboard: KL15 off on ADC4 */
     Init();
     my_eeprom_array[0] = 0x00; /* no debug output */
     my_eeprom_array[1] = 0x03;
@@ -225,11 +226,17 @@ static void second(void)
 
 static void ignition(bool on)
 {
+#ifdef BOARD_MOTHERBOARD
+    /* The motherboard's divider gives PC4 about 1.65 V at 12 V: the digital
+     * input stays low, only ADC4 sees the ignition. */
+    ADCRes[4] = on ? 513 : 0;
+#else
     if(on) {
         PINC |= KL15_PIN;
     } else {
         PINC &= (uint8_t)~KL15_PIN;
     }
+#endif
 }
 
 /* Ignition on until PIBOOT: display on, the Pi powered, boot timer running. */
@@ -710,7 +717,7 @@ static bool ignition_came_back;
 static void ignition_on_comes_back(int feeds)
 {
     if(feeds == 100) {
-        PINC |= KL15_PIN;
+        ignition(true);
         ignition_came_back = true;
     }
 }
@@ -733,6 +740,22 @@ static void the_motherboard_restarts_when_the_ignition_returns_while_waiting(voi
     CHECK(ignition_came_back); /* it waited, with PC5 released */
     CHECK(cause == RESET_BY_CLI); /* ResetTheChip() */
     expect_reset = false;
+}
+
+/* Motherboard: the ignition is read on ADC4, PC4's input stays low at 12 V
+ * and has no pull-up. About 6 V at KL15 (ADC 256) is the threshold. */
+static void the_motherboard_reads_the_ignition_on_adc4(void)
+{
+    power_up();
+    CHECK(!(PORTC & KL15_PIN)); /* no pull-up on PC4 */
+    CHECK(!(PINC & KL15_PIN));
+    ADCRes[4] = 255; /* just below about 6 V */
+    pass_ms(5);
+    CHECK(systemState == STATE_IDLE);
+    ADCRes[4] = 256;
+    pass_ms(1);
+    CHECK(systemState == STATE_POWERON);
+    CHECK(!(PINC & KL15_PIN)); /* the digital input never saw it */
 }
 
 static void the_motherboard_fan_follows_the_pi(void)
@@ -1009,6 +1032,7 @@ int main(void)
 #ifdef BOARD_MOTHERBOARD
     RUN(the_motherboard_amplifier_is_pd4_not_the_fan);
     RUN(the_motherboard_fan_follows_the_pi);
+    RUN(the_motherboard_reads_the_ignition_on_adc4);
     RUN(the_motherboard_switches_off_even_with_pc0_high);
     RUN(the_motherboard_restarts_when_the_ignition_returns_while_waiting);
 #endif
