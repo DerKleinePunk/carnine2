@@ -3,6 +3,7 @@
 //! package, and install it through a root helper. Never automatic, never an
 //! older release (going back only from the own cache).
 
+pub mod manager;
 pub mod release;
 pub mod signature;
 pub mod version;

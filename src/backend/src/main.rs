@@ -2641,6 +2641,7 @@ mod tests {
             display: Default::default(),
             voice: Default::default(),
             reverse_gear: Default::default(),
+            update: Default::default(),
             ui_drop_in_error: None,
         }
     }
