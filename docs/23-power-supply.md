@@ -32,6 +32,13 @@ Drawings: [board](hardware/power-supply/AuPrV1_1-board.pdf),
 also has a UPS board and a "MicroPower" board; both were experiments that did
 not work out and are not used.
 
+**CarNine motherboard** (MichaelMotherboard_a1, Marcus Borst, 2026-10): the
+board the Pi sits on in the case. It has the same job and the same
+bootloader, but an **ATmega168** that runs at 3.3 V, FETs instead of relays,
+and other controller pins; it needs its own build of the firmware (see
+[On the motherboard](#on-the-motherboard)). It has no fuses and no 9 V
+output (Marcus, 2026-12-01).
+
 ![AuPrV1_1 from above, installed, terminal strip on the right](hardware/power-supply/AuPrV1_1-photo-top.jpg)
 
 The photo (2026-09-27, turned by 180°) shows the installed board with the
@@ -262,9 +269,21 @@ the firmware only looks at Dig3 in POWEROFF, so that does no harm.
 
 [firmware/powersupply/](../firmware/powersupply/README.md), taken over from
 the old project (V2.2.12); V2.3.0 gives the Pi more time to boot (see
-[What carnine2 needs for it](#what-carnine2-needs-for-it)). ATmega88P at 8 MHz. `./build.sh` builds it on
-Linux (with a container when `avr-gcc` is not installed) into
-`build/RaspberryPower.bin`.
+[What carnine2 needs for it](#what-carnine2-needs-for-it)). 8 MHz. `./build.sh` builds it on
+Linux (with a container when `avr-gcc` is not installed), for each board on
+its own (commit 925eadb):
+
+| Board | Chip | Build | Output | CI artifact `powersupply-firmware` |
+|---|---|---|---|---|
+| AuPrV1_1 | ATmega88P | `./build.sh` | `build/RaspberryPower.bin` | `RaspberryPower-auprv1-atmega88p.bin` |
+| Motherboard | ATmega168 | `./build.sh BOARD=motherboard` | `build/motherboard/RaspberryPower.bin` | `RaspberryPower-motherboard-atmega168.bin` |
+
+The CI builds both and puts them, with a `SHA256SUMS`, into the artifact.
+**Flash the file that matches the chip.** The bootloader's `GetInfo` names
+the chip (`ATMega88` or `ATMega168`). A file for the 88 runs on the 168
+until the first interrupt and then hangs: the 168's vector table has 4-byte
+entries (`jmp`), the 88's 2-byte ones (`rjmp`). Seen on 2026-12-01 as
+`Start` → `OK` and then silence.
 
 **V2.4.0** (2026-10-16, commits 3cd9fb0 and b71f6f3) closes gaps that could
 cut the Pi's power without a shutdown, and adds a battery protection:
@@ -336,7 +355,7 @@ switched on afterwards, nothing flashed):
 | Pi sends | Bootloader answers |
 |---|---|
 | an empty line (CR) | `Error`; a line every 0.5 s keeps the bootloader waiting |
-| `GetInfo` | `CarPC Powerunit`, `ATMega88`, `v0.1` (one line each) |
+| `GetInfo` | `CarPC Powerunit`, `ATMega88`, `v0.1` (one line each); the motherboard answers `ATMega168` |
 | `Start` | `OK`; the firmware starts at once and sends its first line 6 ms later |
 
 Flashing uses further commands that only the Windows program sends: one to
@@ -440,7 +459,7 @@ stream; a receiver must skip them.
 
 | State | Entered when | Does | Leaves when |
 |---|---|---|---|
-| IDLE | power-off finished | microcontroller sleeps (not while the battery lock holds) | KL15 on → POWERON; not while the battery lock holds |
+| IDLE | power-off finished | microcontroller sleeps (not while the battery lock holds; with USB the watchdog resets it after ≤125 ms); on the motherboard it releases the self-hold and waits for the power to go | KL15 on → POWERON; not while the battery lock holds |
 | POWERON | KL15 on | relay 0 on (display) | after the power-on delay → PIBOOT; KL15 off → IDLE |
 | PIBOOT | delay over | relay 1 on (Pi power), boot timer 60 s (V2.2.12: 30 s) | two `+` from the Pi (V2.4.1) or timer over → RUN; KL15 off at that point → POWEROFF with 15 s (before V2.4.0: power cut at once) |
 | RUN | Pi booted | watchdog active | KL15 off → POWEROFF (15 s); no alive → POWEROFF (5 s); 60 s below the battery limit → POWEROFF (15 s) and lock |
@@ -462,6 +481,75 @@ stream; a receiver must skip them.
   `config.txt` the Pi signals on GPIO 5 that it has halted. Wired to Dig3,
   the supply switches off at once instead of waiting the full 15 s. Another
   GPIO works too; Dig3 is fixed unless the firmware changes.
+
+### On the motherboard
+
+The build with `BOARD=motherboard` (`BOARD_MOTHERBOARD` in
+`RaspberryPower.c`, commits 925eadb, b40dc83, 76f0149) has the same states,
+commands and telegrams. The pins were read from the schematic
+MichaelMotherboard_a1 (2026-10-08) and are not yet confirmed by
+Marcus:
+
+| What | AuPrV1_1 | Motherboard |
+|---|---|---|
+| Relay 0 (on in POWERON) | PB0, display (hub and HDMI splitter) | PB0, `P_HUB`: terminal 4, hub and splitter |
+| Relay 1 (Pi power) | PB1 | PB1, `P_PIPWR`; **PB2, the fan (`P_FAN`), switches with it** |
+| Relay 2 (amplifier, `3`/`6`) | PB2 | **PD4**, `P_VERSTAERKER` |
+| Dig3 (Pi halted) | PD4 | **PD6** (`DIG3`, through R12 1 kΩ) |
+| KL15 | PC4, digital, pull-up on | **PC4 read as ADC4**, on from 256 (about 6 V at KL15), no pull-up |
+| USB attached (PC0) | read | **not read** |
+| Switching off in IDLE | sleep with USB, otherwise wait for the power to go | always wait for the power to go; KL15 back while it waits (USB keeps the chip alive) → restart |
+| LED (PD7) | blinks | LED2 blinks the same; LED1 is on +5 V |
+
+Why the three last rows differ:
+
+- **KL15:** the divider R20/R19, R21/R22 brings 12 V down to about 1.65 V
+  at PC4 (0.14 × KL15). The ATmega168 at 3.3 V needs 0.6 × VCC ≈ 2.0 V for a
+  high, so the firmware never saw the ignition. ADC4 with AVCC as reference
+  reads it fine. Changing R22 to 22 kΩ would make the pin readable again
+  (12 V → about 2.4 V); the firmware works either way.
+- **PC0:** its divider R1/R2 sits behind D5, on the board's own +5 V, not on
+  the USB socket. It reads high whenever the converter runs, so the firmware
+  took every switch-off for "USB attached", slept, was reset by the watchdog
+  and set the self-hold again: the board never switched off.
+- **12 V reading:** 3.3 V reference and divider 1:11 give 35.4 mV per step;
+  the firmware counts 35. Telegram `0x14` shows 1.3 % too little (12.0 V →
+  `118`), and the battery protection starts at about 11.95 V instead of
+  11.8 V.
+
+Not used by the firmware yet: the NTC R44 on ADC7 (temperature; type and
+B value asked from Marcus), DIG1 (PD2) and AN1–AN3 (PC1–PC3).
+
+**Tested on the bench** (2026-12-01, Michael, firmware from c49ad00, no Pi,
+a USB-TTL adapter at pins 32/33 instead): bootloader `ATMega168`, `v` →
+`V2.4.1`, telegrams every second at 38400 baud (so the clock is 8 MHz);
+12 V read as 11.9–12.0 V; KL15 on → POWERON → PIBOOT after 3 s → RUN after
+two `+`; `3`/`6` switch the amplifier output (measured); KL15 off → POWEROFF
+15 s → the board is off, LED1 dark. A silent adapter (no `+`) gives the
+"hung Pi" POWEROFF of 5 s. Not done yet: the Pi fed by the board, and the
+car.
+
+**Back-feeding over the serial line.** The 220 Ω resistors between the
+controller and the Pi header (R4 to pin 32, R9 to pin 33; R5/R6 to pins
+8/10) are too small when one side has no power:
+
+- A 3.3 V TX that idles high (a USB-TTL adapter, or a Pi on its own USB-C
+  supply) feeds up to about 12 mA through R4 and the protection diode of PD0
+  into the board's 3.3 V rail, and probably back through the regulator IC2
+  onto +5 V. LED1 glows, the controller neither starts nor stops cleanly.
+  With the adapter's TX unplugged LED1 went fully dark (Michael,
+  2026-12-01). Dig3 does the same through R12 (1 kΩ) from a Pi on its own
+  supply.
+- The other way, the controller's TX feeds up to about 12 mA through R9 into
+  a Pi that has no power yet, for the few seconds of POWERON. In the car the
+  Pi only gets power from the board, so only this direction happens there.
+- **On the bench:** connect only RX and GND of the adapter for listening; to
+  send, put a Schottky diode in the adapter's TX (cathode to the adapter,
+  anode to pin 32; the firmware's pull-up on PD0 pulls the line high) or a
+  10 kΩ resistor. Feed a Pi through the board, not from USB-C.
+- **For the next board** (asked from Marcus): 10 kΩ instead of 220 Ω, a
+  Schottky diode with a 10 kΩ pull-up on the receiving side, or a buffer
+  with Ioff (e.g. 74LVC1G125); R12 likewise.
 
 ## What carnine2 needs for it
 
