@@ -33,7 +33,7 @@ This section describes architectural principles, patterns, and technologies that
 - **On-device IPC**: Frontend/backend over Unix domain socket; no user login flow on the device itself
 - **Remote Control Scope**: Remote control is allowed only from the local network (LAN) and is not exposed to the public internet
 - **Remote Access Control**: Any LAN-exposed control endpoint must require authentication (token or mTLS) and authorization checks
-- **OTA Updates** (planned, not implemented): Signed packages with GPG verification
+- **Updates on request** (#148): releases signed with minisign (Ed25519), checked on the device with `minisign-verify`; only a root helper started through a narrow polkit rule runs apt (§8.8, ADR-027)
 - **Network Security**: gRPC over local socket for IPC; firewall defaults deny WAN ingress; SSH access is LAN/VPN-restricted
 
 ### Data Protection
@@ -63,7 +63,7 @@ This section describes architectural principles, patterns, and technologies that
 ### External Interfaces
 - **Map tiles**: read locally from MBTiles, no network needed
 - **Routing**: Valhalla, running locally on the device
-- **HTTP/REST** (planned): OTA updates
+- **HTTPS to GitHub** (#148): the newest release from GitHub's REST API and its files, outbound only, at start and on request (§8.8)
 
 ## 8.6 Configuration Management
 
@@ -98,22 +98,30 @@ This section describes architectural principles, patterns, and technologies that
 - **CAN Simulation** (planned): Virtual CAN interfaces for testing without real vehicle
 
 ### Continuous Integration
-- **Build Pipeline**: GitHub Actions (`.github/workflows/ci.yml`): backend `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`; frontend `flutter analyze` and `flutter test`; shellcheck and tests for the image scripts, the package checksums, the frontend package (start order and boot logo handover, ADR-026) and the trade fair setup; the tests of the demo tools, the ivi-homescreen SBOM script and the speech trial tools (Python); a native arm64 release build; an SBOM of our own dependencies (`Cargo.lock`, `pubspec.lock`) with syft, checked with grype, which fails only on a Critical finding that has a fix (#41, accepted findings in `.grype.yaml`)
+- **Build Pipeline**: GitHub Actions (`.github/workflows/ci.yml`): backend `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`; frontend `flutter analyze` and `flutter test`; shellcheck and tests for the image scripts, the package checksums, the frontend package (start order and boot logo handover, ADR-026), the trade fair setup and the release scripts (#148); the tests of the demo tools, the ivi-homescreen SBOM script and the speech trial tools (Python); a native arm64 release build; an SBOM of our own dependencies (`Cargo.lock`, `pubspec.lock`) with syft, checked with grype, which fails only on a Critical finding that has a fix (#41, accepted findings in `.grype.yaml`)
 - **Code Quality**: Clippy (Rust), Flutter analyze. No pre-commit hooks in the repository
 
 ## 8.8 Deployment and Updates
 
-### Over-the-Air Updates (planned, not implemented)
+### Ways to update
 
-Today updates are Debian packages installed by `deploy_pi.sh` or a new SD-card image (07-deployment.md).
+- **Packages by hand**: `deploy_pi.sh` or `apt install ./*.deb` over SSH
+- **New SD-card image**: for kernel, overlays, `config.txt` and when nothing else helps
+- **Update on request** (#148, from 0.25.0): the backend installs signed GitHub releases (details: 07-deployment.md, "Updates on request from GitHub releases"; decision: ADR-027)
+- **Map data**: `carnine-install-maps`, not through releases (several GB)
 
-- **Mechanism**: Delta updates via HTTP download; A/B partitions for rollback
-- **Validation**: Checksum verification and signature validation
-- **Scheduling**: Updates applied during ignition off; user notification required
+### Update on request
+
+- **Never automatic**: the backend checks once after start and on request; download and install only on request (`SystemService` calls `CheckForUpdate`, `DownloadUpdate`, `InstallUpdate`, status as a stream)
+- **Not while driving**: refused while the GPS receiver reports more than 1.5 m/s
+- **Validation**: `SHA256SUMS` signed with minisign (main or emergency key), the signed comment names the release (`carnine2 X.Y.Z`), every package matches its checksum. Checked after the download by the backend and again by the root helper on its own copies before apt runs
+- **Whole packages**: backend and frontend in every release, Valhalla and the voice only when changed; no delta updates, no A/B partitions
+- **Power**: the power supply goes into service mode during the install, so its watchdog does not switch the Pi off while the backend is replaced
 
 ### Rollback Strategy
-- **Automatic**: Failed updates trigger rollback to previous version
-- **Manual**: SSH access for emergency recovery
+- **From the cache**: the last `keep_versions` releases (default 2, the installed one included) stay in `/var/cache/carnine/update/`; installing one of them goes back. An older release is never taken from GitHub
+- **Failed install**: reported with the end of apt's output. There is no automatic rollback; going back is a request like any install, or by hand
+- **Manual**: SSH access for emergency recovery; a new image when both release keys are lost
 
 ## 8.9 Internationalization (i18n)
 
