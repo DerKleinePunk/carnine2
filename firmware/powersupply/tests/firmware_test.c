@@ -37,12 +37,25 @@
 
 #define KL15_PIN 0x10
 #define USB_PIN 0x01
-#define DIG3_PIN 0x10
 #define DIG2_PIN 0x20
 
 #define RELAY_DISPLAY 1
 #define RELAY_PI 2
-#define RELAY_AMPLIFIER 4
+
+/* Where the board has Dig3 and the amplifier (see BOARD_MOTHERBOARD in
+ * RaspberryPower.c). On the motherboard PB2 is the fan, on with the Pi. */
+#ifdef BOARD_MOTHERBOARD
+#define DIG3_PIN 0x40
+#define AMPLIFIER_ON() ((PORTD & 0x10) != 0)
+#define FAN_ON() ((PORTB & 4) != 0)
+#else
+#define DIG3_PIN 0x10
+#define AMPLIFIER_ON() ((PORTB & 4) != 0)
+#endif
+/* Every switched output off: the Pi, the display/hub, the amplifier (and the fan). */
+#define ALL_RELAYS_OFF() ((PORTB & 7) == 0 && !AMPLIFIER_ON())
+/* The switched outputs, to see that something leaves them alone. */
+#define RELAY_STATE() ((uint8_t)((PORTB & 7) | (AMPLIFIER_ON() ? 0x80 : 0)))
 
 enum reset_cause { NO_RESET, RESET_BY_WATCHDOG, RESET_BY_CLI };
 
@@ -262,7 +275,7 @@ static void ignition_off_in_piboot_gives_the_pi_its_15_s_to_shut_down(void)
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
     CHECK(PORTB & RELAY_PI);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 
     for(int s = 0; s < 13; s++) {
         second();
@@ -274,7 +287,7 @@ static void ignition_off_in_piboot_gives_the_pi_its_15_s_to_shut_down(void)
         second();
     }
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void the_pi_halted_signal_ends_that_poweroff_early(void)
@@ -289,7 +302,7 @@ static void the_pi_halted_signal_ends_that_poweroff_early(void)
     PIND &= (uint8_t)~DIG3_PIN; /* gpio-poweroff: the Pi has halted */
     pass_ms(2);
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void ignition_back_on_before_piboot_ends_goes_to_run(void)
@@ -411,10 +424,10 @@ static void a_lone_star_is_refused_without_a_reset(void)
 {
     power_up();
     boot_to_run();
-    uint8_t relays = PORTB;
+    uint8_t relays = RELAY_STATE();
     CHECK(command('*') == NO_RESET);
     CHECK(last_command_result() == NACK);
-    CHECK(PORTB == relays);
+    CHECK(RELAY_STATE() == relays);
     CHECK(powerOnTime == 3);
     CHECK(my_eeprom_array[1] == 3);
     CHECK(systemState == STATE_RUN);
@@ -459,11 +472,11 @@ static void a_stray_u_while_the_pi_runs_is_refused(void)
         } else {
             boot_to_run();
         }
-        uint8_t relays = PORTB;
+        uint8_t relays = RELAY_STATE();
         CHECK(command('U') == NO_RESET);
         CHECK(command('u') == NO_RESET);
         CHECK(last_command_result() == NACK);
-        CHECK(PORTB == relays);
+        CHECK(RELAY_STATE() == relays);
         CHECK(systemState == states_with_pi_power[i]);
     }
 
@@ -510,7 +523,7 @@ static void a_short_ignition_dip_in_run_is_ignored(void)
         second();
     }
     CHECK(systemState == STATE_RUN);
-    CHECK(PORTB & RELAY_AMPLIFIER);
+    CHECK(AMPLIFIER_ON());
 }
 
 static void ignition_off_for_a_second_in_run_gives_15_s(void)
@@ -525,7 +538,7 @@ static void ignition_off_for_a_second_in_run_gives_15_s(void)
     pass_ms(20);
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 }
 
 static void a_short_ignition_dip_in_poweron_does_not_cancel(void)
@@ -561,7 +574,7 @@ static void a_board_starting_with_the_ignition_off_stays_idle(void)
     power_up();
     pass_ms(1500);
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 /* --- C2: no debug output unless switched on ---------------------------- */
@@ -629,10 +642,42 @@ static void the_amplifier_relay_follows_3_and_6(void)
     power_up();
     boot_to_run();
     CHECK(command('3') == NO_RESET);
-    CHECK(PORTB & RELAY_AMPLIFIER);
+    CHECK(AMPLIFIER_ON());
     CHECK(command('6') == NO_RESET);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 }
+
+#ifdef BOARD_MOTHERBOARD
+/* Motherboard: the amplifier is PD4, PB2 is the fan and leaves it alone. */
+static void the_motherboard_amplifier_is_pd4_not_the_fan(void)
+{
+    power_up();
+    boot_to_run();
+    CHECK(command('6') == NO_RESET);
+    CHECK(!(PORTD & 0x10));
+    CHECK(DDRD & 0x10); /* PD4 is an output there */
+    CHECK(FAN_ON());    /* the Pi runs, so does the fan */
+    CHECK(command('3') == NO_RESET);
+    CHECK(PORTD & 0x10);
+    CHECK(FAN_ON());
+    CHECK(command('6') == NO_RESET);
+    CHECK(!(PORTD & 0x10));
+    CHECK(FAN_ON()); /* the amplifier off does not stop the fan */
+}
+
+/* Motherboard: the fan goes on and off with the Pi's power. */
+static void the_motherboard_fan_follows_the_pi(void)
+{
+    power_up();
+    CHECK(!FAN_ON());
+    boot_to_run();
+    CHECK(PORTB & RELAY_PI);
+    CHECK(FAN_ON());
+    SetRelaisOff(1);
+    CHECK(!(PORTB & RELAY_PI));
+    CHECK(!FAN_ON());
+}
+#endif
 
 static void the_version_answers(void)
 {
@@ -675,7 +720,7 @@ static void sixty_seconds_below_the_limit_shut_the_pi_down(void)
     }
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
     CHECK(PORTB & RELAY_PI);
 }
 
@@ -721,7 +766,7 @@ static void the_lock_keeps_the_pi_off_while_the_ignition_stays_on(void)
         second();
     }
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void ignition_off_lifts_the_lock(void)
@@ -814,10 +859,10 @@ static void a_lone_b_is_refused_without_a_reset(void)
 {
     power_up();
     boot_to_run();
-    uint8_t relays = PORTB;
+    uint8_t relays = RELAY_STATE();
     CHECK(command('B') == NO_RESET);
     CHECK(last_command_result() == NACK);
-    CHECK(PORTB == relays);
+    CHECK(RELAY_STATE() == relays);
     CHECK(my_eeprom_array[3] == 118);
 }
 
@@ -887,6 +932,10 @@ int main(void)
     RUN(the_watchdog_cuts_a_silent_pi_after_its_grace);
     RUN(signs_of_life_keep_run_going);
     RUN(the_amplifier_relay_follows_3_and_6);
+#ifdef BOARD_MOTHERBOARD
+    RUN(the_motherboard_amplifier_is_pd4_not_the_fan);
+    RUN(the_motherboard_fan_follows_the_pi);
+#endif
     RUN(the_version_answers);
     printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

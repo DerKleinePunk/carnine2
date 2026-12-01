@@ -89,6 +89,24 @@ uint8_t EEMEM my_eeprom_array[10] = { 0x00, 0x03, 0x02, 118 };
 
 #define VERSION "V2.4.1"
 
+// The board this is built for. Default: the AuPrV1_1 module (ATmega88P).
+// BOARD_MOTHERBOARD: the CarNine motherboard (MichaelMotherboard_a1,
+// ATmega168), whose controller pins differ in three places:
+//   Dig3 (the Pi has halted)  PD4 -> PD6
+//   amplifier (relay 2)       PB2 -> PD4
+//   PB2                       the fan, switched with the Pi's power (relay 1)
+// Relay 0 (PB0) drives the USB hub there instead of the display; same timing.
+#ifdef BOARD_MOTHERBOARD
+#define DIG3_BIT 6
+#define AMPLIFIER_PORT PORTD
+#define AMPLIFIER_MASK 16
+#define FAN_MASK 4
+#else
+#define DIG3_BIT 4
+#define AMPLIFIER_PORT PORTB
+#define AMPLIFIER_MASK 4
+#endif
+
 // Seconds the Pi gets to boot before the watchdog starts (was 30).
 #define PI_BOOT_TIME 60
 // Alive count on entering RUN: seconds of grace for the first alive (was 1).
@@ -168,11 +186,15 @@ void InitGlobalVariables()
 void InitIO()
 {
     PORTD = 3;
-    BIT_CLEAR(&DDRD, 4); // Dig3 Input
-    BIT_SET(&PORTD, 4); // Dig3 Pullup On
+    BIT_CLEAR(&DDRD, DIG3_BIT); // Dig3 Input
+    BIT_SET(&PORTD, DIG3_BIT); // Dig3 Pullup On
     BIT_CLEAR(&DDRD, 5); // Dig2 Input
     BIT_SET(&PORTD, 5); // Dig2 Pullup On
+#ifdef BOARD_MOTHERBOARD
+    DDRD = 128 + 16 + 2; // PD4 drives the amplifier, low (off) from PORTD = 3
+#else
     DDRD = 128 + 2;
+#endif
     PORTC = 32 + 16; // Pin für selbst erhalt und KL15 setzen
     DDRC = 32;
     PORTB = 0;
@@ -254,7 +276,7 @@ uint8_t KL15_On()
 bool Dig3On()
 {
     // Invertieren 0 Activ
-    if(bit_is_clear(PIND, PD4)) {
+    if(bit_is_clear(PIND, DIG3_BIT)) {
         return true;
     }
     return false;
@@ -306,15 +328,23 @@ uint8_t GetAnalogInput(uint8_t Nr) // mV
 void SetRelaisOn(uint8_t Nr)
 {
     if(Nr == 0) PORTB = PORTB | 1;
+#ifdef BOARD_MOTHERBOARD
+    if(Nr == 1) PORTB = PORTB | 2 | FAN_MASK;
+#else
     if(Nr == 1) PORTB = PORTB | 2;
-    if(Nr == 2) PORTB = PORTB | 4;
+#endif
+    if(Nr == 2) AMPLIFIER_PORT = AMPLIFIER_PORT | AMPLIFIER_MASK;
 }
 
 void SetRelaisOff(uint8_t Nr)
 {
     if(Nr == 0) PORTB = PORTB & 254;
+#ifdef BOARD_MOTHERBOARD
+    if(Nr == 1) PORTB = PORTB & (uint8_t)~(2 | FAN_MASK);
+#else
     if(Nr == 1) PORTB = PORTB & 253;
-    if(Nr == 2) PORTB = PORTB & 251;
+#endif
+    if(Nr == 2) AMPLIFIER_PORT = AMPLIFIER_PORT & (uint8_t)~AMPLIFIER_MASK;
 }
 
 void Timer200ms()

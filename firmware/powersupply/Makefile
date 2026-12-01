@@ -1,10 +1,26 @@
-# Firmware of the AuPrV1_1 vehicle power supply (docs/23-power-supply.md).
-# ATmega88P at 8 MHz. Needs avr-gcc, avr-libc and binutils-avr; ./build.sh
-# runs this in a container when they are not installed.
+# Firmware of the vehicle power supply (docs/23-power-supply.md), at 8 MHz.
+# Needs avr-gcc, avr-libc and binutils-avr; ./build.sh runs this in a
+# container when they are not installed.
+#
+# BOARD picks the hardware:
+#   auprv1       AuPrV1_1 module, ATmega88P (default)  -> build/
+#   motherboard  CarNine motherboard, ATmega168        -> build/motherboard/
+# The motherboard has Dig3, the amplifier and the fan on other pins
+# (BOARD_MOTHERBOARD in RaspberryPower.c).
 
+BOARD ?= auprv1
+ifeq ($(BOARD),motherboard)
+MCU = atmega168
+BOARD_FLAGS = -DBOARD_MOTHERBOARD
+BUILD = build/motherboard
+else ifeq ($(BOARD),auprv1)
 MCU = atmega88p
-F_CPU = 8000000UL
+BOARD_FLAGS =
 BUILD = build
+else
+$(error BOARD must be auprv1 or motherboard, not $(BOARD))
+endif
+F_CPU = 8000000UL
 TARGET = $(BUILD)/RaspberryPower
 
 CC = avr-gcc
@@ -12,7 +28,7 @@ OBJCOPY = avr-objcopy
 OBJDUMP = avr-objdump
 SIZE = avr-size
 
-CFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=gnu99 -Wall -gdwarf-2 \
+CFLAGS = -mmcu=$(MCU) -DF_CPU=$(F_CPU) $(BOARD_FLAGS) -Os -std=gnu99 -Wall -gdwarf-2 \
 	-funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums
 LDFLAGS = -mmcu=$(MCU) -Wl,-Map=$(TARGET).map
 
@@ -49,13 +65,19 @@ $(TARGET).lss: $(TARGET).elf
 # Host tests: the firmware compiled unchanged with the host's gcc against
 # tests/fake/ (registers as plain variables), see tests/firmware_test.c.
 HOSTCC ?= cc
-test: | $(BUILD)
+# Both boards' pin maps, whatever BOARD says.
+test:
+	mkdir -p build/motherboard
 	$(HOSTCC) -std=gnu99 -Wall -Wno-unused-function -Wno-type-limits \
 		-funsigned-char -Itests/fake $(TEST_FLAGS) \
-		tests/firmware_test.c -o $(BUILD)/firmware_test
-	$(BUILD)/firmware_test
+		tests/firmware_test.c -o build/firmware_test
+	build/firmware_test
+	$(HOSTCC) -std=gnu99 -Wall -Wno-unused-function -Wno-type-limits \
+		-funsigned-char -Itests/fake -DBOARD_MOTHERBOARD $(TEST_FLAGS) \
+		tests/firmware_test.c -o build/motherboard/firmware_test
+	build/motherboard/firmware_test
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf build
 
 .PHONY: all clean test
