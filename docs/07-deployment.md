@@ -1211,7 +1211,10 @@ SBOMs, `SHA256SUMS` and `SHA256SUMS.minisig`. The device downloads only
 made and signed: "Signed release for the update on the device" in
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-**Configuration** (`[update]`, off without the section):
+**Configuration** (`[update]`, off without the section). The image switches
+it on from 0.25.0, the version of the first signed release (Michael,
+2026-12-01); images before that and devices updated by hand need the
+section:
 
 ```toml
 # /etc/carnine/config.d/<name>.toml
