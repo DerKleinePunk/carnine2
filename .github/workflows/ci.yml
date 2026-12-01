@@ -212,6 +212,9 @@ jobs:
       - name: deploy_maps tests
         run: shellcheck deploy_maps.sh tests/deploy-maps-test.sh && sh tests/deploy-maps-test.sh
 
+      - name: release script tests (#148)
+        run: shellcheck release_publish.sh release_sign.sh tests/release-scripts-test.sh && sh tests/release-scripts-test.sh
+
       - name: carnine-audio-output tests
         working-directory: resources/debos
         run: sh tests/carnine-audio-output-test.sh

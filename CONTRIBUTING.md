@@ -95,6 +95,29 @@ display panel, the audio sink and USB media. Those are verified on the test Pi.
   ("Diese Anleitung gilt ab CarNine …"). The user guide describes only that
   version: no notes in the text on how earlier versions behaved.
 
+### Signed release for the update on the device (#148, from 0.25.0)
+
+Devices update themselves from GitHub releases, on request only. A release
+counts for them only when its `SHA256SUMS` is signed with one of the two
+release keys (public parts in `src/backend/debian/update-keys/`). Order:
+
+1. Build the packages with `build_pi.sh` as before; set the tag `vX.Y.Z`
+   (on Michael's word).
+2. `./release_publish.sh X.Y.Z <package-dir> [--with-valhalla] [--with-voice]
+   [--notes FILE]` puts backend and frontend (Valhalla and the voice only
+   when they changed) with their SBOMs and `SHA256SUMS` on GitHub as a
+   **draft**. Devices never see a draft. The notes are shown on the device,
+   so keep them short and in German.
+3. Michael signs: `./release_sign.sh X.Y.Z` (main key, asks for its
+   password). Only when the main key is lost or leaked:
+   `./release_sign.sh X.Y.Z --emergency <key on the stick>`, in a release
+   whose backend package carries a new main key.
+4. Publish the draft: `gh release edit vX.Y.Z --draft=false` (Michael or on
+   his word).
+
+Secret keys and passwords never go into the repository, an issue, the
+release or a message.
+
 ## Reporting Bugs
 
 Please use GitHub Issues to report bugs. When filing a bug report, include:
