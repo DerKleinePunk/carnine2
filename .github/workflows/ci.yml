@@ -229,6 +229,23 @@ jobs:
         run: sh resources/config/messe/tests/messe-einrichten-test.sh
       - name: Power supply firmware tests (host)
         run: make -C firmware/powersupply test
+      # Both boards cross-compiled: AuPrV1_1 (ATmega88P) and the motherboard
+      # (ATmega168); the .bin files are what the Windows flashing tool takes.
+      - name: Power supply firmware build (both boards)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc-avr avr-libc binutils-avr
+          make -C firmware/powersupply
+          make -C firmware/powersupply BOARD=motherboard
+          mkdir -p firmware-bin
+          cp firmware/powersupply/build/RaspberryPower.bin firmware-bin/RaspberryPower-auprv1-atmega88p.bin
+          cp firmware/powersupply/build/motherboard/RaspberryPower.bin firmware-bin/RaspberryPower-motherboard-atmega168.bin
+          (cd firmware-bin && sha256sum *.bin > SHA256SUMS)
+      - name: Upload the power supply firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: powersupply-firmware
+          path: firmware-bin/
 
   user-guide:
     name: User guide PDF (pandoc, WeasyPrint)
