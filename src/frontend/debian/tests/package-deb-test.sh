@@ -73,6 +73,11 @@ check "glyphs in the bundle are handed over" \
 check "a drop-in keeps its own glyph path" \
   '[ "$(CARNINE_MAP_GLYPHS=file:///x sh "$work/wrapper")" = "glyphs=file:///x" ]'
 
+# build_pi.sh and run_wsl.sh run the staging script directly; on a checkout
+# from a Windows drive git does not record the mode by itself.
+stage="$(dirname "$script")/maplibre/stage-maplibre.sh"
+check "the MapLibre staging script is executable" '[ -x "$stage" ]'
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"
   exit 1
