@@ -345,9 +345,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # ports.ubuntu.com (arm64) is often caught mid-sync ("File has unexpected
+      # size ... Mirror sync in progress?"); on 2026-12-02 for over half an
+      # hour. apt-get update is tried again a few times before the job fails.
       - name: Install build dependencies
         run: |
-          sudo apt-get update
+          for attempt in 1 2 3 4 5; do
+            if sudo apt-get update; then break; fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "apt-get update failed (attempt $attempt), trying again in 60 s"
+            sleep 60
+          done
           sudo apt-get install --no-install-recommends -y protobuf-compiler libasound2-dev
 
       - uses: dtolnay/rust-toolchain@stable
