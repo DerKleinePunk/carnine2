@@ -1616,13 +1616,13 @@ the steps are listed for provisioning a new build host.
    When the bundle has `glyphs/`, the start script exports
    `CARNINE_MAP_GLYPHS=file:///opt/carnine/frontend/glyphs/{fontstack}/{range}.pbf`
    unless a drop-in already sets it. Which renderer draws the map is
-   `CARNINE_MAP_RENDERER` (with PR #270 on `feature/frontend`): `flutterMap`
-   (the default), `maplibre` or `auto`, case-insensitive; any other value
-   keeps flutter_map. With `maplibre`, `local_map` falls back to flutter_map
-   by itself where the MapLibre view cannot run, and logs a warning with the
-   reason; `auto` takes MapLibre where it can and falls back without a
-   warning. Until the
-   switch under Options exists (#261), a drop-in sets it:
+   `CARNINE_MAP_RENDERER` (frontend since #270, with `local_map` 0.13.0):
+   `flutterMap` (the default), `maplibre` or `auto`, case-insensitive; any
+   other value keeps flutter_map. With `maplibre`, `local_map` falls back to
+   flutter_map by itself where the MapLibre view cannot run, and logs a
+   warning with the reason; `auto` takes MapLibre where it can and falls back
+   without a warning. Until the switch under Options exists (#261), a drop-in
+   sets it:
 
    ```ini
    # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
@@ -1690,7 +1690,7 @@ Overrides, each an environment variable:
 | `CARNINE_VALHALLA_TUNNEL` | `pi@192.168.2.51` | SSH target for the Valhalla tunnel; empty disables it |
 | `CARNINE_WSL_SOCKET` | `build/wsl-dev/carnine.sock` | Backend socket; set it to a path on a Linux file system (for example `/tmp/carnine-wsl.sock`) when the repository lies on a Windows drive (`/mnt/c`, `/mnt/d`), which cannot hold a Unix socket. Without it the backend does not start there |
 | `CARNINE_MAP_GLYPHS` | the bundle's `glyphs/` | Glyph URL for the MapLibre map, `{fontstack}` and `{range}` as placeholders |
-| `CARNINE_MAP_RENDERER` | unset (flutter_map) | `maplibre` draws the map with MapLibre (with PR #270; see 3.3) |
+| `CARNINE_MAP_RENDERER` | unset (flutter_map) | `maplibre` draws the map with MapLibre (see 3.3) |
 
 Known differences from the Pi:
 
