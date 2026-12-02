@@ -663,6 +663,10 @@ message PowerSupplyStatus {
   optional string firmware_version = 7;
   // The backend holds the supply in its service mode (SetPowerSupplyServiceMode).
   bool service_mode = 8;
+  // Board temperature in whole degrees Celsius from the motherboard's NTC
+  // (firmware V2.4.2, telegram 0x16). Absent on the AuPrV1_1 module, with
+  // older firmware, and while the firmware reports a sensor fault.
+  optional sint32 board_temperature_celsius = 9;
 }
 
 message PowerSupplyServiceModeRequest {

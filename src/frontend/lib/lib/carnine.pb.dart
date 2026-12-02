@@ -4012,6 +4012,7 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     $core.int? aliveCount,
     $core.String? firmwareVersion,
     $core.bool? serviceMode,
+    $core.int? boardTemperatureCelsius,
   }) {
     final result = create();
     if (configured != null) result.configured = configured;
@@ -4022,6 +4023,8 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     if (aliveCount != null) result.aliveCount = aliveCount;
     if (firmwareVersion != null) result.firmwareVersion = firmwareVersion;
     if (serviceMode != null) result.serviceMode = serviceMode;
+    if (boardTemperatureCelsius != null)
+      result.boardTemperatureCelsius = boardTemperatureCelsius;
     return result;
   }
 
@@ -4047,6 +4050,8 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     ..aI(6, _omitFieldNames ? '' : 'aliveCount', fieldType: $pb.PbFieldType.OU3)
     ..aOS(7, _omitFieldNames ? '' : 'firmwareVersion')
     ..aOB(8, _omitFieldNames ? '' : 'serviceMode')
+    ..aI(9, _omitFieldNames ? '' : 'boardTemperatureCelsius',
+        fieldType: $pb.PbFieldType.OS3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4147,6 +4152,18 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
   $core.bool hasServiceMode() => $_has(7);
   @$pb.TagNumber(8)
   void clearServiceMode() => $_clearField(8);
+
+  /// Board temperature in whole degrees Celsius from the motherboard's NTC
+  /// (firmware V2.4.2, telegram 0x16). Absent on the AuPrV1_1 module, with
+  /// older firmware, and while the firmware reports a sensor fault.
+  @$pb.TagNumber(9)
+  $core.int get boardTemperatureCelsius => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set boardTemperatureCelsius($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasBoardTemperatureCelsius() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearBoardTemperatureCelsius() => $_clearField(9);
 }
 
 class PowerSupplyServiceModeRequest extends $pb.GeneratedMessage {

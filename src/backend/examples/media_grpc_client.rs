@@ -1392,11 +1392,15 @@ fn print_power_supply_status(status: &PowerSupplyStatus) {
         None => "-",
     };
     println!(
-        "connected={} ignition={ignition} state={state} voltage={} alive={} firmware={} service_mode={}",
+        "connected={} ignition={ignition} state={state} voltage={} temperature={} alive={} firmware={} service_mode={}",
         status.connected,
         status
             .input_voltage_volts
             .map(|volts| format!("{volts:.1}V"))
+            .unwrap_or_else(|| "-".to_string()),
+        status
+            .board_temperature_celsius
+            .map(|celsius| format!("{celsius}°C"))
             .unwrap_or_else(|| "-".to_string()),
         status
             .alive_count

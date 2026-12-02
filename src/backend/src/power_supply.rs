@@ -14,7 +14,9 @@
 //! (see [`start_due`]).
 //!
 //! Every second the supply sends four telegrams `STX <id> <payload> ETX`:
-//! ignition, alive counter, state and input voltage. With its debug output on
+//! ignition, alive counter, state and input voltage; the motherboard's
+//! firmware (V2.4.2) adds a fifth, the board temperature from its NTC
+//! (`0x16`, whole degrees, `E` for a sensor fault). With its debug output on
 //! (`#`) text lines come in between; they go to the debug log. What the supply
 //! reports is kept in a [`PowerSupplyHub`] for SystemService. When the supply
 //! goes to POWEROFF (ignition off), [`shut_down_on_poweroff`] shuts the Pi
@@ -61,6 +63,12 @@ const ID_ALIVE: u8 = 0x11;
 const ID_STATE: u8 = 0x12;
 const ID_COMMAND_RESULT: u8 = 0x13;
 const ID_VOLTAGE: u8 = 0x14;
+/// Motherboard only: board temperature in whole °C (`-5`, `42`), or `E` when
+/// the NTC is open or shorted.
+const ID_BOARD_TEMPERATURE: u8 = 0x16;
+/// The firmware's NTC table spans −40 … +125 °C; anything far outside is a
+/// torn telegram.
+const BOARD_TEMPERATURE_RANGE: std::ops::RangeInclusive<i16> = -60..=150;
 /// The longest telegram payload is a voltage in tenths ("300" for 30.0 V);
 /// anything longer is a torn telegram.
 const MAX_PAYLOAD: usize = 8;
@@ -115,6 +123,9 @@ const ALIVE_LOW: u8 = 1;
 /// The input voltage is logged at info when it moved this far (tenths of a
 /// volt) since last logged, e.g. when the engine is started.
 const VOLTAGE_LOG_STEP: u16 = 5;
+/// The board temperature is logged at info when it moved this far (°C)
+/// since last logged.
+const TEMPERATURE_LOG_STEP: u16 = 5;
 
 /// The supply's state machine (`STATE_*` in the firmware).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,6 +165,9 @@ pub enum Telegram {
     State(SupplyState),
     /// Input voltage in tenths of a volt.
     Voltage(u16),
+    /// Board temperature in °C (motherboard only); `None` when the firmware
+    /// reports a sensor fault.
+    BoardTemperature(Option<i16>),
     /// Answer to a command: ACK or NACK.
     CommandResult(bool),
     /// A line of the firmware's debug output, outside any telegram.
@@ -207,6 +221,10 @@ impl TelegramParser {
                 _ => None,
             },
             ID_VOLTAGE => number(payload).map(|tenths| Telegram::Voltage(tenths.min(65535) as u16)),
+            ID_BOARD_TEMPERATURE => match payload {
+                b"E" => Some(Telegram::BoardTemperature(None)),
+                _ => celsius(payload).map(|value| Telegram::BoardTemperature(Some(value))),
+            },
             ID_COMMAND_RESULT => match payload {
                 [result] => Some(Telegram::CommandResult(*result == ACK)),
                 _ => None,
@@ -241,6 +259,20 @@ fn number(digits: &[u8]) -> Option<u32> {
         return None;
     }
     std::str::from_utf8(digits).ok()?.parse().ok()
+}
+
+/// Whole degrees with an optional `-`, within [`BOARD_TEMPERATURE_RANGE`].
+fn celsius(text: &[u8]) -> Option<i16> {
+    let (negative, digits) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        _ => (false, text),
+    };
+    if digits.len() > 3 {
+        return None;
+    }
+    let magnitude = i16::try_from(number(digits)?).ok()?;
+    let value = if negative { -magnitude } else { magnitude };
+    BOARD_TEMPERATURE_RANGE.contains(&value).then_some(value)
 }
 
 /// The supply's firmware version, as `v` reports it (`V2.4.1`).
@@ -331,6 +363,10 @@ pub struct PowerSupplyStatus {
     /// Input voltage in tenths of a volt.
     pub voltage_tenths: Option<u16>,
     pub alive: Option<u8>,
+    /// Board temperature in °C from the motherboard's NTC (telegram `0x16`).
+    /// `None` on the AuPrV1_1 and older firmware, before the first report,
+    /// and while the firmware reports a sensor fault.
+    pub board_temperature_celsius: Option<i16>,
     /// From the answer to `v`, per connection.
     pub firmware_version: Option<FirmwareVersion>,
     /// The backend holds the supply in its service mode (watchdog off, for
@@ -654,6 +690,8 @@ impl PowerSupplyHub {
 #[derive(Debug, Default)]
 struct TelegramLog {
     voltage_logged: Option<u16>,
+    temperature_logged: Option<i16>,
+    temperature_fault: bool,
     alive_low: bool,
 }
 
@@ -693,6 +731,25 @@ impl TelegramLog {
                     );
                 }
             }
+            Telegram::BoardTemperature(Some(celsius)) => {
+                let moved = self.temperature_fault
+                    || self
+                        .temperature_logged
+                        .is_none_or(|logged| logged.abs_diff(*celsius) >= TEMPERATURE_LOG_STEP);
+                self.temperature_fault = false;
+                if moved {
+                    self.temperature_logged = Some(*celsius);
+                    info!(celsius, "power supply board temperature");
+                } else if before.board_temperature_celsius != Some(*celsius) {
+                    debug!(celsius, "power supply board temperature");
+                }
+            }
+            Telegram::BoardTemperature(None) => {
+                if !self.temperature_fault {
+                    warn!("power supply board temperature sensor fault (NTC open or shorted)");
+                }
+                self.temperature_fault = true;
+            }
             Telegram::CommandResult(false) => warn!("power supply refused a command"),
             Telegram::Text(line) => debug!(line = %line, "power supply debug output"),
             _ => {}
@@ -707,6 +764,7 @@ fn apply(status: &mut PowerSupplyStatus, telegram: &Telegram) {
         Telegram::State(state) => status.state = Some(state),
         Telegram::Voltage(tenths) => status.voltage_tenths = Some(tenths),
         Telegram::Alive(count) => status.alive = Some(count),
+        Telegram::BoardTemperature(celsius) => status.board_temperature_celsius = celsius,
         Telegram::CommandResult(_) | Telegram::Text(_) => {}
     }
 }
@@ -1199,6 +1257,76 @@ mod tests {
                 Telegram::CommandResult(true),
             ]
         );
+    }
+
+    #[test]
+    fn the_motherboard_adds_the_board_temperature() {
+        let mut bytes = status_telegrams(b'1', "2", b'3', "131");
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'4', b'2', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'-', b'7', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'0', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'1', b'2', b'5', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'-', b'4', b'0', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'E', ETX]);
+        assert_eq!(
+            parse(&bytes),
+            [
+                Telegram::Ignition(true),
+                Telegram::Alive(2),
+                Telegram::State(SupplyState::Run),
+                Telegram::Voltage(131),
+                Telegram::BoardTemperature(Some(42)),
+                Telegram::BoardTemperature(Some(-7)),
+                Telegram::BoardTemperature(Some(0)),
+                Telegram::BoardTemperature(Some(125)),
+                Telegram::BoardTemperature(Some(-40)),
+                Telegram::BoardTemperature(None),
+            ]
+        );
+    }
+
+    #[test]
+    fn broken_board_temperatures_are_dropped() {
+        for payload in [
+            &b""[..],
+            b"-",
+            b"--5",
+            b"+5",
+            b"4x",
+            b"e",
+            b"EE",
+            b"151",
+            b"-61",
+            b"0151",
+            b"-1234",
+            b"99999",
+        ] {
+            let mut bytes = vec![STX, ID_BOARD_TEMPERATURE];
+            bytes.extend_from_slice(payload);
+            bytes.push(ETX);
+            assert_eq!(
+                parse(&bytes),
+                [],
+                "payload {:?}",
+                String::from_utf8_lossy(payload)
+            );
+        }
+    }
+
+    #[test]
+    fn the_board_temperature_lands_in_the_status_and_a_fault_clears_it() {
+        let mut status = PowerSupplyStatus::default();
+        apply(&mut status, &Telegram::Voltage(131));
+        assert_eq!(status.board_temperature_celsius, None);
+        apply(&mut status, &Telegram::BoardTemperature(Some(38)));
+        assert_eq!(status.board_temperature_celsius, Some(38));
+        assert!(status.connected);
+        apply(&mut status, &Telegram::BoardTemperature(None));
+        assert_eq!(status.board_temperature_celsius, None);
+        // A client sees the temperature change (unlike the alive counter).
+        let before = status.watched();
+        apply(&mut status, &Telegram::BoardTemperature(Some(39)));
+        assert_ne!(status.watched(), before);
     }
 
     #[test]
