@@ -12,6 +12,7 @@
  * reset leaves the test through longjmp; on the board it clears PORTB, so
  * every relay drops and the Pi loses its power.
  */
+#include <math.h>
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -778,6 +779,115 @@ static void the_version_answers(void)
     CHECK(memmem(sent, sent_count, VERSION, strlen(VERSION)) != NULL);
 }
 
+/* --- Board temperature (motherboard, NTC on ADC7, telegram 0x16) ------- */
+
+/* The payload of the last telegram with this id in what one second sent,
+ * or "" when there was none. */
+static const char* last_telegram(uint8_t id)
+{
+    static char payload[16];
+    payload[0] = 0;
+    for(int i = sent_count - 2; i >= 0; i--) {
+        if(sent[i] == STX && sent[i + 1] == id) {
+            int n = 0;
+            for(int j = i + 2; j < sent_count && sent[j] != ETX && n < 15; j++) {
+                payload[n++] = (char)sent[j];
+            }
+            payload[n] = 0;
+            return payload;
+        }
+    }
+    return payload;
+}
+
+/* The status telegrams of the next second. */
+static const char* reported(uint8_t id)
+{
+    sent_count = 0;
+    second();
+    return last_telegram(id);
+}
+
+#ifdef BOARD_MOTHERBOARD
+/* What ADC7 reads at this temperature with the assumed NTC (10 kOhm,
+ * B 3950) under R32 (10 kOhm), as ntc_table.py computes it. */
+static double ntc_adc(double celsius)
+{
+    double r = 10000.0 * exp(3950.0 * (1.0 / (celsius + 273.15) - 1.0 / 298.15));
+    return 1024.0 * r / (r + 10000.0);
+}
+
+static double ntc_celsius(uint16_t adc)
+{
+    double r = 10000.0 * adc / (1024.0 - adc);
+    return 1.0 / (log(r / 10000.0) / 3950.0 + 1.0 / 298.15) - 273.15;
+}
+
+static void the_motherboard_reports_the_board_temperature(void)
+{
+    power_up();
+    ADCRes[7] = 512; /* NTC = R32: 25 degC */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "25") == 0);
+    ADCRes[7] = (uint16_t)lround(ntc_adc(-12));
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "-12") == 0);
+    ADCRes[7] = (uint16_t)lround(ntc_adc(60));
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "60") == 0);
+    /* it comes every second with the others, in every state */
+    boot_to_run();
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "60") == 0);
+    CHECK(strcmp(last_telegram(SYSTEMSTATE), "3") == 0);
+}
+
+/* Over the whole table the result is within a degree of the B equation. */
+static void the_board_temperature_follows_the_ntc_curve(void)
+{
+    int worst = 0;
+    for(uint16_t adc = 35; adc <= 999; adc++) {
+        ADCRes[7] = adc;
+        int16_t celsius = 0;
+        if(!GetBoardTemperature(&celsius)) {
+            printf("  ADC %u gave no temperature\n", adc);
+            failures++;
+            return;
+        }
+        int error = (int)fabs(celsius - ntc_celsius(adc)) ;
+        if(error > worst) {
+            worst = error;
+        }
+    }
+    CHECK(worst <= 1);
+    ADCRes[7] = 999;
+    int16_t celsius = 0;
+    CHECK(GetBoardTemperature(&celsius) && celsius == -40);
+    ADCRes[7] = 35;
+    CHECK(GetBoardTemperature(&celsius) && celsius == 125);
+}
+
+static void an_open_or_shorted_ntc_reports_e(void)
+{
+    power_up();
+    ADCRes[7] = 1023; /* open: R32 pulls ADC7 to 3.3 V */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 1000;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 0; /* shorted */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 34;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    /* the other telegrams are unchanged */
+    CHECK(strcmp(last_telegram(EXTERNVOLTAGE), "132") == 0);
+}
+#else
+/* The AuPrV1_1 has no NTC: no telegram 0x16, the four as before. */
+static void the_auprv1_sends_no_board_temperature(void)
+{
+    power_up();
+    ADCRes[7] = 512;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "") == 0);
+    CHECK(strcmp(last_telegram(EXTERNVOLTAGE), "132") == 0);
+}
+#endif
+
 
 /* --- C3: battery protection -------------------------------------------- */
 
@@ -1035,6 +1145,11 @@ int main(void)
     RUN(the_motherboard_reads_the_ignition_on_adc4);
     RUN(the_motherboard_switches_off_even_with_pc0_high);
     RUN(the_motherboard_restarts_when_the_ignition_returns_while_waiting);
+    RUN(the_motherboard_reports_the_board_temperature);
+    RUN(the_board_temperature_follows_the_ntc_curve);
+    RUN(an_open_or_shorted_ntc_reports_e);
+#else
+    RUN(the_auprv1_sends_no_board_temperature);
 #endif
     RUN(the_version_answers);
     printf("%d checks, %d failed\n", checks, failures);

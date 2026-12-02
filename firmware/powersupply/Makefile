@@ -70,11 +70,11 @@ test:
 	mkdir -p build/motherboard
 	$(HOSTCC) -std=gnu99 -Wall -Wno-unused-function -Wno-type-limits \
 		-funsigned-char -Itests/fake $(TEST_FLAGS) \
-		tests/firmware_test.c -o build/firmware_test
+		tests/firmware_test.c -o build/firmware_test -lm
 	build/firmware_test
 	$(HOSTCC) -std=gnu99 -Wall -Wno-unused-function -Wno-type-limits \
 		-funsigned-char -Itests/fake -DBOARD_MOTHERBOARD $(TEST_FLAGS) \
-		tests/firmware_test.c -o build/motherboard/firmware_test
+		tests/firmware_test.c -o build/motherboard/firmware_test -lm
 	build/motherboard/firmware_test
 
 clean:

@@ -1376,12 +1376,22 @@ const PowerSupplyStatus$json = {
       '17': true
     },
     {'1': 'service_mode', '3': 8, '4': 1, '5': 8, '10': 'serviceMode'},
+    {
+      '1': 'board_temperature_celsius',
+      '3': 9,
+      '4': 1,
+      '5': 17,
+      '9': 4,
+      '10': 'boardTemperatureCelsius',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_ignition'},
     {'1': '_input_voltage_volts'},
     {'1': '_alive_count'},
     {'1': '_firmware_version'},
+    {'1': '_board_temperature_celsius'},
   ],
 };
 
@@ -1393,8 +1403,10 @@ final $typed_data.Uint8List powerSupplyStatusDescriptor = $convert.base64Decode(
     'NpbnB1dF92b2x0YWdlX3ZvbHRzGAUgASgBSAFSEWlucHV0Vm9sdGFnZVZvbHRziAEBEiQKC2Fs'
     'aXZlX2NvdW50GAYgASgNSAJSCmFsaXZlQ291bnSIAQESLgoQZmlybXdhcmVfdmVyc2lvbhgHIA'
     'EoCUgDUg9maXJtd2FyZVZlcnNpb26IAQESIQoMc2VydmljZV9tb2RlGAggASgIUgtzZXJ2aWNl'
-    'TW9kZUILCglfaWduaXRpb25CFgoUX2lucHV0X3ZvbHRhZ2Vfdm9sdHNCDgoMX2FsaXZlX2NvdW'
-    '50QhMKEV9maXJtd2FyZV92ZXJzaW9u');
+    'TW9kZRI/Chlib2FyZF90ZW1wZXJhdHVyZV9jZWxzaXVzGAkgASgRSARSF2JvYXJkVGVtcGVyYX'
+    'R1cmVDZWxzaXVziAEBQgsKCV9pZ25pdGlvbkIWChRfaW5wdXRfdm9sdGFnZV92b2x0c0IOCgxf'
+    'YWxpdmVfY291bnRCEwoRX2Zpcm13YXJlX3ZlcnNpb25CHAoaX2JvYXJkX3RlbXBlcmF0dXJlX2'
+    'NlbHNpdXM=');
 
 @$core.Deprecated('Use powerSupplyServiceModeRequestDescriptor instead')
 const PowerSupplyServiceModeRequest$json = {
