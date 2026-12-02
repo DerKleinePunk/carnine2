@@ -370,6 +370,25 @@ and one to read the flash back. They are known from that program, not tried
 from the Pi. Its read-back only checks that the bootloader answers, not that
 the content matches; the checksum per block while writing does check it.
 
+**On the motherboard** (ATmega168, flashing V2.4.2 on 2026-12-02, Michael;
+read back with a script of carnine2, not with the Windows program):
+
+- The Windows program reports **"No Checksum used"** at the end. The
+  168's bootloader apparently sends no checksum after a block, or too late
+  for the program, which then writes on without one. The flash was right
+  anyway: the read-back gave the first 5592 bytes exactly as in the file.
+  Whether this bootloader sends a checksum at all is not measured yet.
+- The read-back always returns **65535 values**, about 770 a second, so it
+  takes **about 85 s** whatever the size of the file. The Windows program
+  sends `Start` only after the line has gone quiet, so with its verify on
+  the board stays in the bootloader for about 1.5 minutes and the LED does
+  not blink. That is not a hang: wait, or switch verify off and keep
+  autostart on (its verify only counts the answers anyway). `Start` is
+  answered with `OK` and the firmware runs; it sends no text, since the
+  debug output is off by default.
+- On the bench the programming USB socket and the USB-TTL adapter are two
+  COM ports (on Michael's PC COM6 and COM7); flash over the first.
+
 **The bootloader waits for a quiet line** (found 2026-10-21 on carnine-pc):
 after every reset (power on, watchdog) the bootloader runs first and starts
 the firmware only once nothing has come in on RX for a few seconds (about
