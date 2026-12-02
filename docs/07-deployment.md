@@ -1275,8 +1275,9 @@ The Debian packages pull in everything they need; the image installs them:
 - **Frontend** (`src/frontend/debian/control`): `libdrm2`, `libgbm1`,
   `libegl1`, `libgles2`, `libinput10`, `libxkbcommon0`, `libudev1`,
   `libsystemd0`, `libseat1`, `libdisplay-info2`, `seatd`, `libatomic1`,
-  `fontconfig`, `fonts-liberation`. The frontend unit wants `seatd.service`;
-  `drm-kms-egl` hangs silently on `libseat` without it
+  `fontconfig`, `fonts-liberation`, `libjpeg62-turbo`, `libglib2.0-0t64`
+  (since #269, for the GObject layer of MapLibre Native). The frontend unit
+  wants `seatd.service`; `drm-kms-egl` hangs silently on `libseat` without it
 - **Map and routing**: `carnine-valhalla.deb` (`resources/valhalla/`)
 
 ### Workstation (x86_64 Linux)
@@ -1325,7 +1326,10 @@ The Debian packages pull in everything they need; the image installs them:
 
   It worked if the build finishes and the bundle's `lib/` holds
   `libapp.so`, `libflutter_engine.so`, `libihs_shared.so.1`,
-  `libsqlite3.so` (ARM aarch64) and `libvideo_grabber_view.so`.
+  `libsqlite3.so` (ARM aarch64) and `libvideo_grabber_view.so`; with the
+  MapLibre map also `libmaplibre_view.so`, `libmaplibre-native-c.so` and
+  `libmaplibre-native-ffi-gobject-0.so.0`, and the bundle has `glyphs/`
+  (see 3.3).
 - An emb workspace with the Flutter SDK emb pins and an
   [ivi-homescreen](https://github.com/toyota-connected/ivi-homescreen) checkout
   (see 3.3); the Flutter SDK on `PATH` is not used for Pi builds (ADR-020)
@@ -1580,12 +1584,54 @@ the steps are listed for provisioning a new build host.
      customer build without it. Without `BUILD_MCP` the flag does nothing
      but still logs `MCP Surface: … true`.
 
+   **MapLibre map** (#269, merge 833b004): `local_map` 0.13 can draw the map
+   with MapLibre Native through the platform view of the package
+   `ihs_maplibre_view` (v0.1.0). Like `video_grabber`, emb leaves that
+   plugin out of the bundle, so `build_pi.sh` stages it with
+   `src/frontend/maplibre/stage-maplibre.sh`, **only when the frontend's
+   dependencies contain `ihs_maplibre_view`**; otherwise it builds as before
+   and removes MapLibre files left in the bundle by an earlier build.
+   - The script builds the plugin from a copy of the package (the pub cache
+     stays untouched) against the same shell build as the bundle, with the
+     emb toolchain for arm64.
+   - The plugin's own `tools/fetch_maplibre.sh` fetches the pinned MapLibre
+     Native libraries (SHA-256 checked); all three go into the bundle's
+     `lib/`.
+   - The glyphs for the map labels: only `Open Sans Regular` from
+     openmaptiles/fonts v2.0 (SHA-256 pinned, 256 ranges, 0.4 MB, Apache
+     2.0), into the bundle's `glyphs/`. Downloads are kept in
+     `build/maplibre-pi` and reused.
+   - The licence texts of everything it adds go into the package as
+     `/usr/share/doc/carnine-frontend/maplibre-licenses.txt`.
+   - `build_pi.sh` stops when `libmaplibre_view.so` is missing or not arm64,
+     or when the package lacks the libraries or the glyphs. The log is
+     `pi-<time>-maplibre.log`.
+
 3. **Install** the resulting `resources/debos/carnine-frontend.deb` with
    `./deploy_pi.sh`. The package installs the bundle to
    `/opt/carnine/frontend`; `/usr/bin/carnine-frontend` starts
    `homescreen -b /opt/carnine/frontend -f -c` (`-c`: touch only, no
    pointer). `CARNINE_HOMESCREEN_ARGS` in a systemd drop-in adds further
    embedder flags without a rebuild, for example `-d --drm-pipeline-depth 2`.
+   When the bundle has `glyphs/`, the start script exports
+   `CARNINE_MAP_GLYPHS=file:///opt/carnine/frontend/glyphs/{fontstack}/{range}.pbf`
+   unless a drop-in already sets it. Which renderer draws the map is
+   `CARNINE_MAP_RENDERER` (with PR #270 on `feature/frontend`): `flutterMap`
+   (the default), `maplibre` or `auto`, case-insensitive; any other value
+   keeps flutter_map. With `maplibre`, `local_map` falls back to flutter_map
+   by itself where the MapLibre view cannot run, and logs a warning with the
+   reason; `auto` takes MapLibre where it can and falls back without a
+   warning. Until the
+   switch under Options exists (#261), a drop-in sets it:
+
+   ```ini
+   # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
+   [Service]
+   Environment=CARNINE_MAP_RENDERER=maplibre
+   ```
+
+   Without the setting nothing changes. Tested so far only in the WSL
+   (3.4), not yet on a Pi.
 
 4. **Stop it by hand** with `pkill -x homescreen`. `pkill -f homescreen`
    also matches the SSH command line that runs it.
@@ -1612,7 +1658,11 @@ What the script does:
    `build/emb-app-local/carnine_frontend` and runs
    `emb cross . --build --backend wayland-egl --app <copy> --mode debug -D DISABLE_PLUGINS=ON`
    in the ivi-homescreen checkout. Without `--target`, emb builds for the host.
-   The first build takes about a minute.
+   The first build takes about a minute. When the frontend's dependencies
+   contain `ihs_maplibre_view` (the MapLibre map, see 3.3), the shell is
+   built with `-D BUILD_COMPOSITOR=ON` as well, because WSLg shows platform
+   views only that way, and `stage-maplibre.sh` puts the x64 plugin,
+   libraries and glyphs into the bundle (downloads in `build/maplibre-wsl`).
 2. Builds the backend with `cargo build` and writes a configuration to
    `build/wsl-dev/config.toml`. The script regenerates it on every start, so
    change the script instead of the file. The database, covers, logs and
@@ -1624,7 +1674,8 @@ What the script does:
 4. Tunnels the Pi's Valhalla to `127.0.0.1:8002`, because there is no local
    routing service. Without the Pi, the map still renders but shows no route.
 5. Starts `homescreen -b <bundle> -w 1024 --height 600` with
-   `CARNINE_EMBEDDED=1`, the socket from step 2 and the map tiles.
+   `CARNINE_EMBEDDED=1`, the socket from step 2, the map tiles and
+   `CARNINE_MAP_GLYPHS` pointing to the bundle's `glyphs/`.
 
 Overrides, each an environment variable:
 
@@ -1637,6 +1688,9 @@ Overrides, each an environment variable:
 | `CARNINE_REPLAY_FILE` | the tour shipped with the resolved `local_map` revision | NMEA replay for the own position |
 | `CARNINE_WSL_MEDIA` | `build/wsl-dev/media` | Music folder; for example `/mnt/c/Users/<user>/Music` |
 | `CARNINE_VALHALLA_TUNNEL` | `pi@192.168.2.51` | SSH target for the Valhalla tunnel; empty disables it |
+| `CARNINE_WSL_SOCKET` | `build/wsl-dev/carnine.sock` | Backend socket; set it to a path on a Linux file system (for example `/tmp/carnine-wsl.sock`) when the repository lies on a Windows drive (`/mnt/c`, `/mnt/d`), which cannot hold a Unix socket. Without it the backend does not start there |
+| `CARNINE_MAP_GLYPHS` | the bundle's `glyphs/` | Glyph URL for the MapLibre map, `{fontstack}` and `{range}` as placeholders |
+| `CARNINE_MAP_RENDERER` | unset (flutter_map) | `maplibre` draws the map with MapLibre (with PR #270; see 3.3) |
 
 Known differences from the Pi:
 
