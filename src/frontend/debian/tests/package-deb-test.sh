@@ -44,6 +44,35 @@ check "the stock quit command is cleared first" \
   '[ "$(grep -c "^ExecStart=" "$dropin")" = 2 ] && [ "$(grep -m1 "^ExecStart=" "$dropin")" = "ExecStart=" ]'
 check "the drop-in is world-readable" '[ "$(stat -c %a "$dropin")" = 644 ]'
 
+check "without MapLibre there are no MapLibre licences" \
+  '[ ! -e "$work/root/usr/share/doc/carnine-frontend/maplibre-licenses.txt" ]'
+
+# With the MapLibre map: its licences go along, world-readable.
+echo maplibre > "$work/maplibre-licenses.txt"
+bash "$script" "$work/bundle" "$work/out2.deb" 1.0 "$work/licenses.txt" "$work/maplibre-licenses.txt" > /dev/null
+dpkg-deb -x "$work/out2.deb" "$work/root2"
+ml="$work/root2/usr/share/doc/carnine-frontend/maplibre-licenses.txt"
+check "the MapLibre licences come along" '[ "$(cat "$ml")" = maplibre ]'
+check "the MapLibre licences are world-readable" '[ "$(stat -c %a "$ml")" = 644 ]'
+check "glib is a dependency (MapLibre's GObject layer)" \
+  'dpkg-deb -f "$work/out2.deb" Depends | grep -q "libglib2.0-0t64"'
+
+# The start script hands the glyphs to the frontend when the bundle has them.
+# It is run against a stand-in bundle whose homescreen prints the variable.
+wrapper="$work/root/usr/bin/carnine-frontend"
+fake="$work/fake-bundle"
+mkdir -p "$fake/lib"
+printf '#!/bin/sh\necho "glyphs=${CARNINE_MAP_GLYPHS:-}"\n' > "$fake/homescreen"
+chmod 0755 "$fake/homescreen"
+sed "s|^BUNDLE_DIR=.*|BUNDLE_DIR=$fake|" "$wrapper" > "$work/wrapper"
+check "no glyphs in the bundle, no glyph path" \
+  '[ "$(env -u CARNINE_MAP_GLYPHS sh "$work/wrapper")" = "glyphs=" ]'
+mkdir -p "$fake/glyphs"
+check "glyphs in the bundle are handed over" \
+  '[ "$(env -u CARNINE_MAP_GLYPHS sh "$work/wrapper")" = "glyphs=file://$fake/glyphs/{fontstack}/{range}.pbf" ]'
+check "a drop-in keeps its own glyph path" \
+  '[ "$(CARNINE_MAP_GLYPHS=file:///x sh "$work/wrapper")" = "glyphs=file:///x" ]'
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"
   exit 1
