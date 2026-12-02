@@ -924,8 +924,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "14e3a66fa0be782c069e731a58d10af7c693fc89"
-      resolved-ref: "14e3a66fa0be782c069e731a58d10af7c693fc89"
+      ref: "84708c568d78d6afcf38e02baa012813c94621c7"
+      resolved-ref: "84708c568d78d6afcf38e02baa012813c94621c7"
       url: "https://github.com/DerKleinePunk/video_grabber.git"
     source: git
     version: "1.0.0+1"
