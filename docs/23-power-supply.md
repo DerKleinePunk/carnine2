@@ -475,8 +475,10 @@ stream; a receiver must skip them.
 - **Watchdog:** the alive counter is capped at 3 and drops by one per second
   in RUN (not in service mode). `+` raises it, and so do most other
   commands (not `4`, `!`, `?`, `*`, `B`, `U`, `v`). Without a `+` for
-  about 3 seconds the supply cuts the Pi hard. After a crash systemd
-  restarts the backend after 1 s (`RestartSec=1` in
+  about 3 seconds the supply cuts the Pi hard. Telegram `0x11` comes right
+  after the countdown, so a `+` sent on its own one-second clock shows 2 or
+  1 depending on the phase (seen on 2026-12-02); only 0 cuts the Pi. After
+  a crash systemd restarts the backend after 1 s (`RestartSec=1` in
   `carnine-backend.service`, commit 3c65b77; 5 s before), so it is back
   within those 3 s (on carnine-pc since 2026-10-16 19:41). Five crashes within 10 s make systemd give up; then
   the watchdog cuts the Pi and, with the ignition on, it starts again.
@@ -536,8 +538,13 @@ two numbers in `ntc_table.py`, run it and paste its output into
 `RaspberryPower.c`. The host tests check the whole ADC range against the
 B equation (at most 1 °C apart). The fan does not follow the temperature;
 it stays on with the Pi's power. On the board (2026-12-02, see below) it
-read 21 °C at room temperature, steady over the whole run. Not tested yet:
-whether it rises when R44 is warmed (a finger on it).
+read 21 °C at room temperature, steady over the whole run. With a finger
+on the group R32/R44/C11 it rose to 25 °C within a few seconds and fell
+back to 23 °C after the finger was taken away; an IR thermometer agreed
+with the readings (Michael, 2026-12-02). So the sensor works; whether
+B 3950 is right over the whole range is still open (question 11). Near
+25 °C it hardly matters: any B from 3435 to 4250 is less than 1 °C off at
+room temperature; the error grows far from 25 °C.
 
 Not used by the firmware yet: DIG1 (PD2) and AN1–AN3 (PC1–PC3).
 
