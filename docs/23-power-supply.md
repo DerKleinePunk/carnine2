@@ -535,9 +535,9 @@ until Marcus names the part (question 11). With other values, change the
 two numbers in `ntc_table.py`, run it and paste its output into
 `RaspberryPower.c`. The host tests check the whole ADC range against the
 B equation (at most 1 °C apart). The fan does not follow the temperature;
-it stays on with the Pi's power. Not tested on the board yet: at room
-temperature it should read about 20–25, and a finger on R44 should make it
-rise.
+it stays on with the Pi's power. On the board (2026-12-02, see below) it
+read 21 °C at room temperature, steady over the whole run. Not tested yet:
+whether it rises when R44 is warmed (a finger on it).
 
 Not used by the firmware yet: DIG1 (PD2) and AN1–AN3 (PC1–PC3).
 
@@ -547,8 +547,16 @@ a USB-TTL adapter at pins 32/33 instead): bootloader `ATMega168`, `v` →
 12 V read as 11.9–12.0 V; KL15 on → POWERON → PIBOOT after 3 s → RUN after
 two `+`; `3`/`6` switch the amplifier output (measured); KL15 off → POWEROFF
 15 s → the board is off, LED1 dark. A silent adapter (no `+`) gives the
-"hung Pi" POWEROFF of 5 s. Not done yet: the Pi fed by the board, and the
-car.
+"hung Pi" POWEROFF of 5 s.
+
+**Again with V2.4.2** (2026-12-02, Michael, same setup, the adapter's TX
+through 10 kΩ): every second five telegrams, `0x16` at 21 °C throughout,
+`0x14` at 11.9–12.0 V. Only V2.4.2 sends `0x16`, so that is what runs
+(the `v` went out before the board had power, so it got no answer). KL15
+on → POWERON → PIBOOT after 3 s → RUN after two `+`; KL15 off → POWEROFF →
+**the board went off about 14.6 s later with the adapter still
+connected**, so 10 kΩ in TX stops the back-feeding (see below). Not done
+yet: the Pi fed by the board, and the car.
 
 **Back-feeding over the serial line.** The 220 Ω resistors between the
 controller and the Pi header (R4 to pin 32, R9 to pin 33; R5/R6 to pins
@@ -567,7 +575,9 @@ controller and the Pi header (R4 to pin 32, R9 to pin 33; R5/R6 to pins
 - **On the bench:** connect only RX and GND of the adapter for listening; to
   send, put a Schottky diode in the adapter's TX (cathode to the adapter,
   anode to pin 32; the firmware's pull-up on PD0 pulls the line high) or a
-  10 kΩ resistor. Feed a Pi through the board, not from USB-C.
+  10 kΩ resistor (tested 2026-12-02: with 10 kΩ in TX the board switches
+  off with the adapter connected). Feed a Pi through the board, not from
+  USB-C.
 - **For the next board** (asked from Marcus): 10 kΩ instead of 220 Ω, a
   Schottky diode with a 10 kΩ pull-up on the receiving side, or a buffer
   with Ioff (e.g. 74LVC1G125); R12 likewise.
