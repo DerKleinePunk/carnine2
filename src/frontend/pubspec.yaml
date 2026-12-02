@@ -38,8 +38,9 @@ dependencies:
       url: https://github.com/DerKleinePunk/video_grabber.git
       # Fester Commit (messageBuilder, Dart-SDK ab 3.12, Bildbreite width,
       # USB-Kameras mit MJPEG/JPEG ueber libjpeg bevorzugt, sonst YUYV;
-      # VG_FORMAT=yuyv erzwingt YUYV).
-      ref: 14e3a66fa0be782c069e731a58d10af7c693fc89
+      # VG_FORMAT=yuyv erzwingt YUYV; Dispose wartet nicht mehr auf einen
+      # im Treiber haengenden Grabber, video_grabber #2).
+      ref: 84708c568d78d6afcf38e02baa012813c94621c7
 
 # Pflicht fuer local_map: Overrides wirken nicht transitiv. Forks mit
 # einstellbarem panBuffer/rasterTileScale, mitdrehender Beschriftung
