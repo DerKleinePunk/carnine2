@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:carnine_frontend/features/maps/data/map_renderer_setting.dart';
 import 'package:carnine_frontend/features/maps/domain/navigation_failure.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart';
@@ -71,6 +74,10 @@ class MapsContent extends StatelessWidget {
 
   @visibleForTesting
   static final MapConfig mapConfig = MapConfig(
+    // flutter_map unless CARNINE_MAP_RENDERER says otherwise (local_map
+    // 0.13.0); the glyphs for MapLibre come with the package.
+    renderer: mapRendererFrom(Platform.environment),
+    maplibreGlyphs: mapGlyphsFrom(Platform.environment),
     minZoom: 8,
     maxZoom: 17,
     initialZoom: 13,
