@@ -265,7 +265,7 @@ drawing current. Without the parameter the line is in `config.txt` commented
 out. `active_low` also pulls GPIO 5 low on a reboot and early in the boot;
 the firmware only looks at Dig3 in POWEROFF, so that does no harm.
 
-## Firmware (V2.4.1)
+## Firmware (V2.4.1, motherboard V2.4.2)
 
 [firmware/powersupply/](../firmware/powersupply/README.md), taken over from
 the old project (V2.2.12); V2.3.0 gives the Pi more time to boot (see
@@ -317,6 +317,12 @@ each PIBOOT: the alive counter often still stands at 3 from the last run,
 because the backend sends `+` until it stops, and would otherwise end the
 next PIBOOT before the Pi has booted. Line noise such as `3`, `#` or `v`
 does not end it either. A silent Pi still gets the full 60 s.
+
+**V2.4.2** (2026-12-02, PR #267, merge 6f3a550), **motherboard build only**:
+a fifth telegram, `0x16`, with the board temperature (see
+[On the motherboard](#on-the-motherboard)). The AuPrV1_1 build stays
+V2.4.1 and is byte for byte the same as before (compared in the CI); the
+motherboard binary grew from 5240 to 5592 bytes.
 
 **On carnine-pc** (V2.4.0 flashed 2026-10-16, the flashing tool's `v` showed
 V2.4.0): the supply talks, PIBOOT → RUN, Rel3 on 0.6 s after RUN; the debug
@@ -433,6 +439,7 @@ reports in small binary telegrams `STX <id> <payload> ETX` (STX 0x02, ETX
 | `STX 0x11 … ETX` | alive counter, decimal digits |
 | `STX 0x12 … ETX` | state as a digit: `0` IDLE, `1` POWERON, `2` PIBOOT, `3` RUN, `4` POWEROFF |
 | `STX 0x14 … ETX` | supply voltage in 0.1 V, decimal digits |
+| `STX 0x16 … ETX` | board temperature in whole °C, decimal digits with a `-` when below zero (`-5`, `42`), or `E` for a sensor fault; **motherboard only, since V2.4.2** |
 
 Every command is answered with `STX 0x13 <ACK 0x06 | NACK 0x15> ETX`. With
 debug output on (a switch kept in the EEPROM, **off by default since
@@ -517,8 +524,22 @@ Why the three last rows differ:
   `118`), and the battery protection starts at about 11.95 V instead of
   11.8 V.
 
-Not used by the firmware yet: the NTC R44 on ADC7 (temperature; type and
-B value asked from Marcus), DIG1 (PD2) and AN1–AN3 (PC1–PC3).
+**Board temperature** (V2.4.2, PR #267): the NTC R44 sits on ADC7 under
+R32 10 kΩ from 3.3 V, with AVCC as reference. Each second the firmware
+reads it, turns it into whole degrees and sends telegram `0x16`. The
+conversion is a table of ADC values in 5-degree steps from −40 to +125 °C
+with linear interpolation, no floating point; `ntc_table.py` in the
+firmware folder generates it. Outside that range (sensor open or shorted)
+the telegram carries `E`. **The table assumes 10 kΩ at 25 °C and B 3950**
+until Marcus names the part (question 11). With other values, change the
+two numbers in `ntc_table.py`, run it and paste its output into
+`RaspberryPower.c`. The host tests check the whole ADC range against the
+B equation (at most 1 °C apart). The fan does not follow the temperature;
+it stays on with the Pi's power. Not tested on the board yet: at room
+temperature it should read about 20–25, and a finger on R44 should make it
+rise.
+
+Not used by the firmware yet: DIG1 (PD2) and AN1–AN3 (PC1–PC3).
 
 **Tested on the bench** (2026-12-01, Michael, firmware from c49ad00, no Pi,
 a USB-TTL adapter at pins 32/33 instead): bootloader `ATMega168`, `v` →
@@ -608,6 +629,21 @@ built: the user interface asking for the service mode (#233).
       `connected=true ignition=on state=run voltage=13.2V alive=2
       firmware=V2.4.1`. A module of unknown firmware tells its version
       this way once it hangs on a Pi with this backend.
+    - **Board temperature** (PR #267, merge 6f3a550): telegram `0x16`
+      goes into `PowerSupplyStatus.board_temperature_celsius` (field 9,
+      optional). It stays empty on the AuPrV1_1 module, with older
+      firmware, and while the firmware reports `E` (an `E` empties it, the
+      old value is not kept). A sensor fault logs one warning,
+      `power supply board temperature sensor fault (NTC open or shorted)`,
+      once per fault: a valid reading ends the fault, the next `E` warns
+      again, and so does the first `E` after the serial line was opened
+      again. The value goes to the log at info level when it first
+      arrives, after a sensor fault, and when it has moved by 5 °C or more
+      since the last info line; other changes go to debug, equal values
+      are not logged. `media_grpc_client … power-supply`
+      prints `temperature=…°C` (`temperature=-` without a value). The
+      backend takes −60 … +150 °C and drops other readings. Backends before
+      this one drop the unknown telegram, so V2.4.2 also works with 0.23.0.
   - **Shutdown on POWEROFF** (commit e1aa949, #36): when the supply reports
     POWEROFF, the backend runs `systemctl poweroff --no-wall` once, **at
     once**, because the firmware finishes POWEROFF even when the ignition
