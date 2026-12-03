@@ -5,8 +5,9 @@ import 'package:local_map/local_map.dart';
 /// `auto`, case-insensitive. Anything else keeps flutter_map. The options
 /// switch for it is #261 (0.25.0).
 ///
-/// With `maplibre` local_map falls back to flutter_map by itself when the
-/// MapLibre view cannot run here, and logs why; `auto` does the same quietly.
+/// With `maplibre` or `auto` local_map falls back to flutter_map by itself
+/// when the MapLibre view cannot run here, for both with a `[local_map]` line
+/// in the log (missing library since local_map 0.13.1).
 MapRenderer mapRendererFrom(Map<String, String> environment) =>
     switch (environment['CARNINE_MAP_RENDERER']?.trim().toLowerCase()) {
       'maplibre' => MapRenderer.maplibre,
