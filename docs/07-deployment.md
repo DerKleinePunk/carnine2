@@ -1618,11 +1618,15 @@ the steps are listed for provisioning a new build host.
    unless a drop-in already sets it. Which renderer draws the map is
    `CARNINE_MAP_RENDERER` (frontend since #270, with `local_map` 0.13.0):
    `flutterMap` (the default), `maplibre` or `auto`, case-insensitive; any
-   other value keeps flutter_map. With `maplibre`, `local_map` falls back to
-   flutter_map by itself where the MapLibre view cannot run, and logs a
-   warning with the reason; `auto` takes MapLibre where it can and falls back
-   without a warning. Until the switch under Options exists (#261), a drop-in
-   sets it:
+   other value keeps flutter_map. With `maplibre` or `auto`, `local_map`
+   falls back to flutter_map by itself where the MapLibre view cannot run.
+   When the MapLibre libraries are missing, `local_map` 0.13.0 does so
+   silently; only the plugin writes the reason to the journal
+   (`Failed to load dynamic library …`). When the view fails only while
+   being created (a shell without platform views, a style that does not
+   load), it logs `[local_map] MapLibre failed, falling back to
+   flutter_map: <reason>` for both values. Until the switch under Options
+   exists (#261), a drop-in sets it:
 
    ```ini
    # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
@@ -1630,8 +1634,23 @@ the steps are listed for provisioning a new build host.
    Environment=CARNINE_MAP_RENDERER=maplibre
    ```
 
-   Without the setting nothing changes. Tested so far only in the WSL
-   (3.4), not yet on a Pi.
+   Without the setting nothing changes; to switch back, remove the drop-in
+   (or rename it), run `systemctl daemon-reload` and restart the frontend.
+
+   Tested on jeep-pi (Pi 4) on 2026-12-02 with the frontend of c3260f3,
+   besides the WSL (3.4):
+   - Labels from the bundled glyphs, route, arrow, follow mode and
+     heading-up, attribution: as with flutter_map.
+   - 15 rounds map → media → camera (the camera is a second platform view):
+     same process, no crash, the map is back at once. Memory over these
+     rounds +25 MB with MapLibre, +53 MB with flutter_map.
+   - One hour map ↔ media (442 rounds): memory flat between 236 and 248 MB,
+     open files constant. The rise in the first ~50 changes is caches
+     filling up, not a leak.
+   - Without the libraries the frontend falls back to flutter_map and keeps
+     drawing; with no drop-in it stays on flutter_map as before.
+
+   Since then jeep-pi runs with MapLibre in daily use.
 
 4. **Stop it by hand** with `pkill -x homescreen`. `pkill -f homescreen`
    also matches the SSH command line that runs it.
