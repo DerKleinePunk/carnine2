@@ -1616,17 +1616,25 @@ the steps are listed for provisioning a new build host.
    When the bundle has `glyphs/`, the start script exports
    `CARNINE_MAP_GLYPHS=file:///opt/carnine/frontend/glyphs/{fontstack}/{range}.pbf`
    unless a drop-in already sets it. Which renderer draws the map is
-   `CARNINE_MAP_RENDERER` (frontend since #270, with `local_map` 0.13.0):
-   `flutterMap` (the default), `maplibre` or `auto`, case-insensitive; any
-   other value keeps flutter_map. With `maplibre` or `auto`, `local_map`
-   falls back to flutter_map by itself where the MapLibre view cannot run.
-   When the MapLibre libraries are missing, `local_map` 0.13.0 does so
-   silently; only the plugin writes the reason to the journal
-   (`Failed to load dynamic library …`). When the view fails only while
-   being created (a shell without platform views, a style that does not
-   load), it logs `[local_map] MapLibre failed, falling back to
-   flutter_map: <reason>` for both values. Until the switch under Options
-   exists (#261), a drop-in sets it:
+   `CARNINE_MAP_RENDERER` (frontend since #270, `local_map` 0.13.1 since
+   #278): `flutterMap` (the default), `maplibre` or `auto`,
+   case-insensitive; any other value keeps flutter_map. With `maplibre` or
+   `auto`, `local_map` falls back to flutter_map by itself where the
+   MapLibre view cannot run, and logs why, for both values:
+   - When the MapLibre libraries are missing, once:
+     `[local_map] MapLibre requested (<value>) but libmaplibre_view.so could
+     not be loaded, using flutter_map`. The plugin adds
+     `Failed to load dynamic library …` (with 0.13.0 that line was the only
+     hint).
+   - When the view fails only while being created (a shell without platform
+     views, a style that does not load):
+     `[local_map] MapLibre failed, falling back to flutter_map: <reason>`.
+
+   With 0.13.1 the vehicle glides with the camera to the next fix, as with
+   flutter_map, instead of jumping ahead of its place, and following does
+   not pull the camera away while a finger is on the map.
+
+   Until the switch under Options exists (#261), a drop-in sets it:
 
    ```ini
    # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
