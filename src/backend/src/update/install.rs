@@ -283,6 +283,28 @@ impl Runner for SystemRunner {
     }
 }
 
+/// `carnine-backend update-verify <version>`: the image build's check of the
+/// release it put into the cache (#148), against the image's own keys. The
+/// same check as before an install: signature for the main or the emergency
+/// key, trusted comment naming this version, every package matching its
+/// line. Returns the verified list, for the build log.
+pub fn verify_seeded(
+    version_argument: &str,
+    keys_dir: &Path,
+    cache_dir: &Path,
+) -> Result<VerifiedSums> {
+    let version: Version = version_argument
+        .parse()
+        .with_context(|| format!("{version_argument:?} is not a version"))?;
+    let keys = TrustedKeys::load_dir(keys_dir)?;
+    let (_, verified) = super::manager::verify_cached(&keys, cache_dir, version)?;
+    ensure!(
+        verified.packages().next().is_some(),
+        "{SUMS_FILE} lists no package"
+    );
+    Ok(verified)
+}
+
 /// Root side, `carnine-backend update-install <version>`. Writes the
 /// report in every case; the error is for the unit's log.
 pub fn run_helper(version_argument: &str, paths: &HelperPaths, runner: &dyn Runner) -> Result<()> {
@@ -450,8 +472,8 @@ mod tests {
     use anyhow::Result;
 
     use super::{
-        moving, read_report, report_at_start, run_helper, HelperPaths, InstallReport, ReportState,
-        Runner, STATUS_FILE,
+        moving, read_report, report_at_start, run_helper, verify_seeded, HelperPaths,
+        InstallReport, ReportState, Runner, STATUS_FILE,
     };
     use crate::config::UpdateConfig;
     use crate::navigation::position::{Fix, PositionState, SourceKind};
@@ -794,5 +816,66 @@ mod tests {
             fix: None,
             replay_lap: 0
         }));
+    }
+
+    // The image build's check of the release it put into the cache.
+    #[test]
+    fn a_seeded_release_verifies() {
+        let paths = helper_paths("seed-ok");
+        let verified = verify_seeded("0.25.0", &paths.keys_dir, &paths.cache_dir).unwrap();
+        assert_eq!(verified.version.to_string(), "0.25.0");
+        assert_eq!(verified.signed_by, "main-test.pub");
+        assert_eq!(
+            verified.packages().collect::<Vec<_>>(),
+            ["carnine-backend.deb", "carnine-frontend.deb"]
+        );
+    }
+
+    #[test]
+    fn a_seeded_release_with_a_changed_package_is_refused() {
+        let paths = helper_paths("seed-changed");
+        std::fs::write(paths.cache_dir.join("0.25.0/carnine-frontend.deb"), "other").unwrap();
+        let error = verify_seeded("0.25.0", &paths.keys_dir, &paths.cache_dir).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("carnine-frontend.deb"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn a_seeded_release_with_a_missing_package_is_refused() {
+        let paths = helper_paths("seed-missing");
+        std::fs::remove_file(paths.cache_dir.join("0.25.0/carnine-backend.deb")).unwrap();
+        assert!(verify_seeded("0.25.0", &paths.keys_dir, &paths.cache_dir).is_err());
+    }
+
+    #[test]
+    fn a_seeded_release_under_another_version_is_refused() {
+        let paths = helper_paths("seed-version");
+        std::fs::rename(
+            paths.cache_dir.join("0.25.0"),
+            paths.cache_dir.join("0.26.0"),
+        )
+        .unwrap();
+        let error = verify_seeded("0.26.0", &paths.keys_dir, &paths.cache_dir).unwrap_err();
+        assert!(format!("{error:#}").contains("0.25.0"), "{error:#}");
+    }
+
+    #[test]
+    fn a_seeded_release_signed_by_a_foreign_key_is_refused() {
+        let paths = helper_paths("seed-foreign");
+        std::fs::copy(
+            release_dir().join("SHA256SUMS.foreign.minisig"),
+            paths.cache_dir.join("0.25.0/SHA256SUMS.minisig"),
+        )
+        .unwrap();
+        assert!(verify_seeded("0.25.0", &paths.keys_dir, &paths.cache_dir).is_err());
+    }
+
+    #[test]
+    fn verify_seeded_wants_a_plain_version_and_a_cached_release() {
+        let paths = helper_paths("seed-args");
+        assert!(verify_seeded("0.25", &paths.keys_dir, &paths.cache_dir).is_err());
+        assert!(verify_seeded("0.27.0", &paths.keys_dir, &paths.cache_dir).is_err());
     }
 }

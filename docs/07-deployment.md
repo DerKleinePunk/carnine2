@@ -1274,6 +1274,14 @@ backend's check; the root helper below always reads the fixed
 4. **Going back:** `InstallUpdate` with a version from `cached_versions`
    installs an older release from the cache, checked the same way. GitHub is
    never asked for an older one.
+   An image of a signed release brings that release in its cache, so a
+   device can go back to it before its first update: the image build gets
+   the downloaded release (`-t update_release:<folder>`), stops unless it is
+   exactly the release the image was built from (same version, same package
+   files), copies the listed files to `/var/cache/carnine/update/X.Y.Z/` and
+   checks the signature there with `carnine-backend update-verify X.Y.Z`
+   ([resources/debos/README.md](../resources/debos/README.md)). Test images
+   and images without that option start with an empty cache.
 
 **Rights:** the backend runs as `carnine` and may not run apt. The polkit
 rule `/usr/share/polkit-1/rules.d/60-carnine-update.rules` allows it exactly

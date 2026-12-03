@@ -228,6 +228,23 @@ liest `carnine-package-check.sh` die Version aus `/var/lib/dpkg/status` des Imag
 enthält oder das Frontend fehlt. Abhilfe: Frontend ohne `CARNINE_FRONTEND_MCP` neu bauen. Ein Image ausdrücklich für ein
 Testgerät bekommt `-t allow_mcp:yes` (nur genau `yes` zählt). Tests: `sh tests/carnine-package-check-test.sh`.
 
+**Update-Cache mit der eigenen Version (#148, ab 0.25.0):** Ein Image einer signierten Version legt deren Release in
+`/var/cache/carnine/update/X.Y.Z/` (Besitzer `carnine`, 0750/0640, wie ein Download des Backends). So kann das Gerät
+schon vor dem ersten Update auf diese Version zurück. Dafür das Release herunterladen, nachdem Michael es signiert hat,
+und dem Bau den Ordner geben (relativ zu `debos/` oder absolut):
+
+```bash
+gh release download vX.Y.Z --dir debos/update-release   # SHA256SUMS, SHA256SUMS.minisig, Pakete, SBOMs
+... -t update_release:update-release ...
+```
+
+`carnine-update-seed.sh` bricht den Bau ab, wenn das Release nicht das des Images ist: Version der Signatur
+(`carnine2 X.Y.Z`) ungleich der des Backends im Image (ohne `+git…`), eine Datei passt nicht zu `SHA256SUMS`, Backend
+oder Frontend fehlen, oder ein Paket des Releases ist nicht die Datei, die das Rezept eingespielt hat (das Image also aus
+anderen Paketen gebaut). Kopiert werden nur die gelisteten Dateien. Danach prüft im Image `carnine-backend update-verify
+X.Y.Z` die Signatur mit den Schlüsseln des Backend-Pakets. Ohne `update_release` bleibt der Cache leer (Testimages,
+Versionen vor 0.25.0). Tests: `sh tests/carnine-update-seed-test.sh` (braucht `fakeroot`).
+
 **SBOM und CVE-Bericht des Images (#41):** Das Rezept legt die Paketliste des Images (`/var/lib/dpkg/status` und
 `os-release`) neben das Image in `<image>.<audio_output>.sbom-input/`, mit Netzteil zusätzlich `.auprv1`
 (`raspbian-1024x600.img.jack.sbom-input`). So überschreibt der Bau der zweiten Variante die erste nicht. Daraus macht

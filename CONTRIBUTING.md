@@ -114,6 +114,11 @@ release keys (public parts in `src/backend/debian/update-keys/`). Order:
    whose backend package carries a new main key.
 4. Publish the draft: `gh release edit vX.Y.Z --draft=false` (Michael or on
    his word).
+5. Images of the version are built from the same package files and get the
+   signed release for their update cache: `gh release download vX.Y.Z --dir
+   resources/debos/update-release`, then `-t update_release:update-release`
+   ([resources/debos/README.md](resources/debos/README.md)). The build stops
+   when the release does not match the image's packages.
 
 Secret keys and passwords never go into the repository, an issue, the
 release or a message.

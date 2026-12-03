@@ -2149,6 +2149,9 @@ Usage:
   carnine-backend update-install <version>
                              Install a downloaded release from the cache
                              (root; run by carnine-update@<version>.service)
+  carnine-backend update-verify <version>
+                             Check the release the image build put into the
+                             cache (signature, version, packages)
 
 Configuration: /etc/carnine/config.toml, then every *.toml in
 /etc/carnine/config.d in name order laid over it (a later file wins).
@@ -2173,6 +2176,8 @@ enum Invocation {
     ShowHelp,
     /// The root helper of carnine-update@<version>.service (#148).
     UpdateInstall(String),
+    /// The image build's check of the release it put into the cache (#148).
+    UpdateVerify(String),
     Unknown(String),
 }
 
@@ -2186,6 +2191,10 @@ fn parse_invocation(arguments: impl IntoIterator<Item = String>) -> Invocation {
             "update-install" => match (arguments.next(), arguments.next()) {
                 (Some(version), None) => Invocation::UpdateInstall(version),
                 _ => Invocation::Unknown("update-install needs exactly one version".to_owned()),
+            },
+            "update-verify" => match (arguments.next(), arguments.next()) {
+                (Some(version), None) => Invocation::UpdateVerify(version),
+                _ => Invocation::Unknown("update-verify needs exactly one version".to_owned()),
             },
             other => Invocation::Unknown(other.to_owned()),
         },
@@ -2216,6 +2225,24 @@ fn run_update_helper(version: &str) -> Result<()> {
         },
         &update::install::SystemRunner,
     )
+}
+
+/// `carnine-backend update-verify <version>`, run by the image build in the
+/// image's root file system: checks the release it put into the default
+/// cache against the keys the backend package installed.
+fn run_update_verify(version: &str) -> Result<()> {
+    let cache_dir = config::UpdateConfig::default().cache_dir;
+    let verified =
+        update::install::verify_seeded(version, Path::new(update::install::KEYS_DIR), &cache_dir)
+            .with_context(|| format!("release {version} in {}", cache_dir.display()))?;
+    println!(
+        "release {} in {} verified (signed by {}): {}",
+        verified.version,
+        cache_dir.display(),
+        verified.signed_by,
+        verified.packages().collect::<Vec<_>>().join(", ")
+    );
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -2259,6 +2286,7 @@ async fn run() -> Result<()> {
             return Ok(());
         }
         Invocation::UpdateInstall(version) => return run_update_helper(&version),
+        Invocation::UpdateVerify(version) => return run_update_verify(&version),
         Invocation::Unknown(argument) => {
             eprintln!("carnine-backend: unknown argument: {argument}");
             eprint!("{USAGE}");
@@ -2780,6 +2808,16 @@ mod tests {
             Invocation::UpdateInstall("0.25.0".to_owned())
         );
         for wrong in [&["update-install"][..], &["update-install", "0.25.0", "x"]] {
+            assert!(matches!(
+                parse_invocation(args(wrong)),
+                Invocation::Unknown(_)
+            ));
+        }
+        assert_eq!(
+            parse_invocation(args(&["update-verify", "0.25.0"])),
+            Invocation::UpdateVerify("0.25.0".to_owned())
+        );
+        for wrong in [&["update-verify"][..], &["update-verify", "0.25.0", "x"]] {
             assert!(matches!(
                 parse_invocation(args(wrong)),
                 Invocation::Unknown(_)

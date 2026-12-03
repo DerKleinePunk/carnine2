@@ -9,6 +9,10 @@
 {{- $edid := or .edid "7h" -}}
 {{- /* yes lets an MCP frontend ("+mcp") into the image, for test devices only. */ -}}
 {{- $allow_mcp := or .allow_mcp "no" -}}
+{{- /* Signed release of the image's version for the update cache (#148): a
+     folder below debos/ (or absolute) with SHA256SUMS, SHA256SUMS.minisig and
+     the packages, as "gh release download vX.Y.Z" fetches it. Empty: no cache. */ -}}
+{{- $update_release := or .update_release "" -}}
 {{- $default_image := "raspbian.img" -}}
 {{- if eq $display "waveshare-1024x600" -}}
 {{- $default_image = "raspbian-1024x600.img" -}}
@@ -476,6 +480,21 @@ actions:
     origin: recipe
     packages:
       - carnine-voice.deb
+
+  - action: run
+    description: Put the image's signed release into the update cache (update_release '{{ $update_release }}')
+    chroot: false
+    command: sh "${RECIPEDIR}/carnine-update-seed.sh" "${ROOTDIR}" "${RECIPEDIR}" '{{ $update_release }}'
+
+  - action: run
+    description: Check the cached release with the image's own update keys
+    chroot: true
+    command: |
+      version=$(dpkg-query -W -f '${Version}' carnine-backend)
+      version=${version%%+*}
+      if [ -d "/var/cache/carnine/update/$version" ]; then
+        carnine-backend update-verify "$version"
+      fi
 
   - action: run
     description: Create the map data directories deploy_maps.sh fills
