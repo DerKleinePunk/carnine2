@@ -403,11 +403,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/local_map"
-      ref: "local_map-v0.14.0"
-      resolved-ref: e03ca250837f214d99af510958676bce5aaf7b53
+      ref: "local_map-v0.14.1"
+      resolved-ref: "33c18f33f45431e064a37c2917cc68acd7441936"
       url: "https://github.com/DerKleinePunk/flutter_local_map.git"
     source: git
-    version: "0.14.0"
+    version: "0.14.1"
   logging:
     dependency: "direct main"
     description:
