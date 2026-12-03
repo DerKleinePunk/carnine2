@@ -314,11 +314,11 @@ packages:
     dependency: transitive
     description:
       path: "."
-      ref: "v0.1.0"
-      resolved-ref: "5fd01d6fad0f856e99d0f0bc62131fb662dd9885"
+      ref: "v0.2.0"
+      resolved-ref: "0af8ad3d55669efe373e5b2e9808ef7644d8cbf1"
       url: "https://github.com/DerKleinePunk/ihs_maplibre_view"
     source: git
-    version: "0.1.0"
+    version: "0.2.0"
   intl:
     dependency: transitive
     description:
@@ -403,11 +403,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/local_map"
-      ref: "local_map-v0.13.1"
-      resolved-ref: "0467373387e53fb730a4146509ef0534b02179e0"
+      ref: "local_map-v0.14.0"
+      resolved-ref: e03ca250837f214d99af510958676bce5aaf7b53
       url: "https://github.com/DerKleinePunk/flutter_local_map.git"
     source: git
-    version: "0.13.1"
+    version: "0.14.0"
   logging:
     dependency: "direct main"
     description:
