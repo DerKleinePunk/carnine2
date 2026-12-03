@@ -1158,6 +1158,50 @@ mod tests {
     use super::*;
     use crate::serial_line::pseudo_terminal;
 
+    /// The board temperature goes to info only when it moved by
+    /// [`TEMPERATURE_LOG_STEP`] since the last info line, and again right
+    /// after a sensor fault; a fault warns once until a reading comes back.
+    #[test]
+    fn board_temperature_logs_steps_and_a_fault_once() {
+        let mut log = TelegramLog::default();
+        let before = PowerSupplyStatus::default();
+        let step = i16::try_from(TEMPERATURE_LOG_STEP).unwrap();
+        let reading = |log: &mut TelegramLog, celsius| {
+            log.log(&Telegram::BoardTemperature(celsius), &before);
+            (log.temperature_logged, log.temperature_fault)
+        };
+
+        assert_eq!(
+            reading(&mut log, Some(30)),
+            (Some(30), false),
+            "first reading"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30 + step - 1)),
+            (Some(30), false),
+            "below the step: debug only"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30 + step)),
+            (Some(30 + step), false),
+            "a full step: info"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30)),
+            (Some(30), false),
+            "a full step down: info"
+        );
+
+        assert_eq!(reading(&mut log, None), (Some(30), true), "sensor fault");
+        assert_eq!(reading(&mut log, None), (Some(30), true), "still faulty");
+        assert_eq!(
+            reading(&mut log, Some(31)),
+            (Some(31), false),
+            "back after a fault: info although it hardly moved"
+        );
+        assert_eq!(reading(&mut log, Some(32)), (Some(31), false));
+    }
+
     #[test]
     fn a_line_failing_the_same_way_warns_once_then_hourly() {
         let mut retries = RetryLog::default();

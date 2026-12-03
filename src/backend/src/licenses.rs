@@ -177,6 +177,32 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// A document that cannot be read (here a directory in its place, and a
+    /// symlink pointing at itself) is left out; the others still come.
+    #[test]
+    fn an_unreadable_document_is_left_out_the_others_still_come() {
+        let dir = temp_dir("unreadable");
+        put(&dir, "carnine-backend/copyright", b"GPL-3.0-only");
+        // Reading a directory fails although its metadata is fine.
+        std::fs::create_dir_all(dir.join("carnine-voice/copyright")).unwrap();
+        // The metadata fails with something other than "not found".
+        std::fs::create_dir_all(dir.join("carnine-frontend")).unwrap();
+        let looped = dir.join("carnine-frontend/copyright");
+        std::os::unix::fs::symlink(&looped, &looped).unwrap();
+        assert_ne!(
+            std::fs::metadata(&looped).unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+
+        let documents = load(&dir);
+        let packages: Vec<&str> = documents
+            .iter()
+            .map(|document| document.package.as_str())
+            .collect();
+        assert_eq!(packages, ["carnine-backend"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn every_listed_path_is_below_the_doc_dir() {
         for &(package, _, relative) in DOCUMENTS {

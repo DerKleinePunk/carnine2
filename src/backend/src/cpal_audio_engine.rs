@@ -202,8 +202,12 @@ const PERIOD_MILLISECONDS: u32 = 50;
 /// The period length, overridable for listening tests through
 /// `CARNINE_AUDIO_PERIOD_MS` (5 to 500 ms; anything else is ignored).
 fn period_milliseconds() -> u32 {
-    std::env::var("CARNINE_AUDIO_PERIOD_MS")
-        .ok()
+    period_from(std::env::var("CARNINE_AUDIO_PERIOD_MS").ok().as_deref())
+}
+
+/// [`period_milliseconds`] from the variable's value, if set.
+fn period_from(value: Option<&str>) -> u32 {
+    value
         .and_then(|value| value.trim().parse::<u32>().ok())
         .filter(|ms| (5..=500).contains(ms))
         .unwrap_or(PERIOD_MILLISECONDS)
@@ -687,6 +691,25 @@ pub(crate) fn engine_with_null_output(
 
 #[cfg(test)]
 mod tests {
+    /// `CARNINE_AUDIO_PERIOD_MS` takes 5 to 500 ms; unset, out of range or
+    /// not a number keeps the fixed 50 ms.
+    #[test]
+    fn the_period_override_takes_only_sensible_values() {
+        use super::{period_from, PERIOD_MILLISECONDS};
+        assert_eq!(period_from(None), PERIOD_MILLISECONDS);
+        assert_eq!(period_from(Some("20")), 20);
+        assert_eq!(period_from(Some(" 100\n")), 100);
+        assert_eq!(period_from(Some("5")), 5);
+        assert_eq!(period_from(Some("500")), 500);
+        for ignored in ["4", "501", "0", "-20", "20ms", "", "abc"] {
+            assert_eq!(
+                period_from(Some(ignored)),
+                PERIOD_MILLISECONDS,
+                "{ignored:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_card_variable_is_the_one_main_sets() {
         assert_eq!(super::ALSA_PCM_CARD, crate::audio_output::ALSA_PCM_CARD);
