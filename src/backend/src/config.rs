@@ -165,9 +165,10 @@ impl Default for BluetoothConfig {
             max_paired_devices: 5,
             a2dp: true,
             buffer_ms: 500,
-            // The hearing test of 23.11.2026: the phone at full volume
-            // sounded like the own music about 10 dB further down the chain.
-            phone_gain_db: 10.0,
+            // Hearing test on carnine-pc 04.12.2026 (Galaxy A55): +10 dB
+            // (from 23.11.) was too loud with Samsung Music, +4 dB fitted;
+            // Spotify levels itself.
+            phone_gain_db: 4.0,
         }
     }
 }

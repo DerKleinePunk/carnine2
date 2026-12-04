@@ -71,10 +71,11 @@ the media page.
   buffer is there. Missing time, the longest gap and dropouts are logged
   once a minute when there were any ("phone: sound missing in the last
   minute").
-- A feed thread keeps the mixer's ring at 40 ms; the mixer never waits.
+- A feed thread keeps the mixer's ring at two output periods plus 20 ms
+  (120 ms at the default 50 ms period); the mixer never waits.
 - Level: when the phone starts, its AVRCP volume goes to full
-  (`MediaTransport1.Volume = 127`); then `phone_gain_db` (default +10 dB,
-  from the hearing test of 2026-11-23) with a soft limiter that bends
+  (`MediaTransport1.Volume = 127`); then `phone_gain_db` (default +4 dB,
+  from the hearing test of 2026-12-04; +10 dB was too loud with Samsung Music) with a soft limiter that bends
   everything above 0.8 and never goes above 0.98.
 - The mixer takes stream sources by whole frames only (since 10ea5d8, also
   in 0.24.0 as PR #283): half a frame in the ring used to swap left and
@@ -106,7 +107,7 @@ pairing_window_seconds = 120   # 30 to 600
 max_paired_devices = 5         # 1 to 20
 a2dp = true                    # music from the phone through the mixer
 buffer_ms = 500                # 100 to 1500; more rides out longer gaps, delays as much
-phone_gain_db = 10.0           # -20 to 20
+phone_gain_db = 4.0            # -20 to 20
 ```
 
 The image sets `/etc/bluetooth/main.conf` (`ControllerMode = dual`,

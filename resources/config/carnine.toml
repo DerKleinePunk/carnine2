@@ -255,4 +255,4 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # max_paired_devices = 5             # 1 to 20
 # a2dp = true                       # music from the phone through the mixer
 # buffer_ms = 500                   # 100 to 1500; more rides out longer gaps, delays as much
-# phone_gain_db = 10.0               # -20 to 20; above 0 a soft limiter keeps it clean
+# phone_gain_db = 4.0                # -20 to 20; above 0 a soft limiter keeps it clean
