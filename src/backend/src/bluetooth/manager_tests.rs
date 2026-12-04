@@ -345,6 +345,47 @@ async fn the_last_phone_is_reconnected_at_start() {
     assert!(rig.fake.calls().contains(&format!("connect {PHONE}")));
 }
 
+/// As on carnine-pc after a backend restart: the phone stayed connected,
+/// BlueZ sends no Connected for it.
+#[tokio::test(start_paused = true)]
+async fn a_phone_still_connected_at_start_counts_as_connected() {
+    let fake = FakeBluez::with_adapter();
+    fake.add_device("00:11:22:33:44:55", "Kopfhörer", false);
+    fake.add_device(PHONE, "Galaxy A55 5G", true);
+    fake.state().devices[0].connected = true;
+    fake.state().devices[1].connected = true;
+    let saved = Saved {
+        enabled: None,
+        last_device: Some(PHONE.into()),
+    };
+    let rig = rig_with(fake, true, saved).await;
+    tokio::task::yield_now().await;
+    assert_eq!(
+        rig.handle
+            .status()
+            .await
+            .unwrap()
+            .connected_device
+            .as_deref(),
+        Some("Galaxy A55 5G"),
+        "the paired one, not the unpaired one"
+    );
+    assert!(rig.start_events.contains(&BluetoothEvent::DeviceConnected {
+        device: "Galaxy A55 5G".into()
+    }));
+    // Nothing to reconnect.
+    assert!(!rig.fake.calls().contains(&format!("connect {PHONE}")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn switched_off_nothing_counts_as_connected() {
+    let fake = FakeBluez::with_adapter();
+    fake.add_device(PHONE, "Galaxy A55 5G", true);
+    fake.state().devices[0].connected = true;
+    let rig = rig_with(fake, false, Saved::default()).await;
+    assert_eq!(rig.handle.status().await.unwrap().connected_device, None);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_phone_that_does_not_answer_does_not_hold_up_the_rest() {
     let fake = FakeBluez::with_adapter();

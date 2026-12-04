@@ -384,7 +384,23 @@ impl<B: Bluez> Manager<B> {
         )
         .await?;
         info!(name = %self.settings.name, "bluetooth: adapter on");
-        if let Some(address) = self.saved.last_device.clone() {
+        // A phone that stayed connected while the backend restarted sends
+        // no Connected; without this it was not shown (carnine-pc
+        // 04.12.2026). Not being able to list is no reason to fail here.
+        let already = self.devices().await.ok().and_then(|devices| {
+            devices
+                .into_iter()
+                .find(|device| device.paired && device.connected)
+        });
+        if let Some(device) = already {
+            if self.connected.as_deref() != Some(device.address.as_str()) {
+                info!(address = %device.address, device = %device.name, "bluetooth: phone already connected");
+                self.connected = Some(device.address);
+                self.emit(BluetoothEvent::DeviceConnected {
+                    device: device.name,
+                });
+            }
+        } else if let Some(address) = self.saved.last_device.clone() {
             self.reconnect(address);
         }
         Ok(())
