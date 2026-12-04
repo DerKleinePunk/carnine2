@@ -195,8 +195,11 @@ done
 # Map data: given, or found in the map folder. The map package names the map
 # map.mbtiles and puts contours.mbtiles beside it, which the frontend reads
 # by itself and which must never become the map.
+# A missing map folder is no error here (find fails, and with pipefail the
+# whole script would end without a word); the warnings below say what is
+# missing.
 first_file() {
-  find "$MAPS_DIR" -maxdepth 1 -type f -name "$1" ! -name contours.mbtiles 2>/dev/null | sort | head -n 1
+  { find "$MAPS_DIR" -maxdepth 1 -type f -name "$1" ! -name contours.mbtiles 2>/dev/null || true; } | sort | head -n 1
 }
 MAP_TILES="${CARNINE_MAP_TILES:-}"
 if [[ -z "$MAP_TILES" ]]; then
@@ -240,7 +243,7 @@ if [[ -z "$REPLAY_FILE" && -f "$MAPS_DIR/GPS-Adnan-Tour.txt" ]]; then
   REPLAY_FILE="$MAPS_DIR/GPS-Adnan-Tour.txt"
 fi
 if [[ -z "$REPLAY_FILE" ]]; then
-  LOCAL_MAP_REF="$(grep -A6 '^  local_map:' "$FRONTEND_STAGING_DIR/pubspec.lock" 2>/dev/null | sed -n 's/^ *resolved-ref: "\{0,1\}\([0-9a-f]*\)"\{0,1\}$/\1/p')"
+  LOCAL_MAP_REF="$(grep -A6 '^  local_map:' "$FRONTEND_STAGING_DIR/pubspec.lock" 2>/dev/null | sed -n 's/^ *resolved-ref: "\{0,1\}\([0-9a-f]*\)"\{0,1\}$/\1/p' || true)"
   REPLAY_FILE="${PUB_CACHE:-$HOME/.pub-cache}/git/flutter_local_map-$LOCAL_MAP_REF/scripts/GpsTest/GPS-Adnan-Tour.txt"
 fi
 POSITION_LINES='position_source = "none"'
