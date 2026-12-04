@@ -220,10 +220,11 @@ if [[ ! -d "$MEDIA_DIR" ]]; then
 fi
 
 # An own position: the replay tour local_map ships, from the revision the
-# frontend resolved. Without it the map has no position.
+# frontend resolved (pub writes the hash with or without quotes). Without it
+# the map has no position.
 REPLAY_FILE="${CARNINE_REPLAY_FILE:-}"
 if [[ -z "$REPLAY_FILE" ]]; then
-  LOCAL_MAP_REF="$(grep -A6 '^  local_map:' "$FRONTEND_STAGING_DIR/pubspec.lock" 2>/dev/null | sed -n 's/^ *resolved-ref: "\(.*\)"/\1/p')"
+  LOCAL_MAP_REF="$(grep -A6 '^  local_map:' "$FRONTEND_STAGING_DIR/pubspec.lock" 2>/dev/null | sed -n 's/^ *resolved-ref: "\{0,1\}\([0-9a-f]*\)"\{0,1\}$/\1/p')"
   REPLAY_FILE="${PUB_CACHE:-$HOME/.pub-cache}/git/flutter_local_map-$LOCAL_MAP_REF/scripts/GpsTest/GPS-Adnan-Tour.txt"
 fi
 POSITION_LINES='position_source = "none"'
