@@ -163,6 +163,26 @@ fn playing_starts_again_only_at_half_the_buffer() {
 }
 
 #[test]
+fn from_the_start_on_there_is_no_dropout() {
+    let mut pacer = Pacer::new(settings(500, 0.0));
+    let mut phone = Phone::new();
+    // Until it plays, then the feeder's 120 ms ring in one go, then real
+    // time, as on carnine-pc.
+    let mut now = 0.0;
+    let mut chunk = vec![0.0; PULL_FRAMES * 2];
+    while !pacer.is_playing() {
+        phone.deliver(now, &mut pacer);
+        pacer.pull(&mut chunk);
+        now += PULL_FRAMES as f64 / f64::from(OUTPUT_RATE);
+    }
+    let mut ring = vec![0.0; 5_760 * 2];
+    pacer.pull(&mut ring);
+    run(&mut pacer, &mut phone, now, 60.0);
+    let stats = pacer.take_stats();
+    assert_eq!(stats.dropouts, 0, "{stats:?}");
+}
+
+#[test]
 fn a_phone_clock_off_by_a_tenth_percent_is_followed() {
     for clock in [1.001, 0.999] {
         let mut pacer = Pacer::new(settings(500, 0.0));
