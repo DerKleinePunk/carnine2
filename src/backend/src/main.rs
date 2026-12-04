@@ -2326,8 +2326,12 @@ async fn run() -> Result<()> {
 
     // Kept for as long as the server runs; the manager stops with its last
     // handle. The gRPC service follows (#225).
-    let _bluetooth =
-        bluetooth::start(&configuration.bluetooth, &configuration.media.database_path).await;
+    let _bluetooth = bluetooth::start(
+        &configuration.bluetooth,
+        &configuration.media.database_path,
+        Arc::clone(&media_player),
+    )
+    .await;
 
     let socket_mode = configuration.server.socket_permissions()?;
     if socket_mode != config::DEFAULT_SOCKET_MODE {

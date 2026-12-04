@@ -123,7 +123,7 @@ impl Default for VoiceConfig {
 }
 
 /// `[bluetooth]`: pairing and music from the phone (#225).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct BluetoothConfig {
     /// The default until the driver switches it in the options, which is
@@ -135,6 +135,15 @@ pub struct BluetoothConfig {
     pub pairing_window_seconds: u32,
     /// Phones kept paired; pairing another needs one removed first.
     pub max_paired_devices: usize,
+    /// Music from the phone (A2DP) through the backend's mixer.
+    pub a2dp: bool,
+    /// The phone's sound comes in bursts; this much is kept ahead. More
+    /// rides out longer gaps (a phone that is also a hotspot) and delays
+    /// the sound by as much.
+    pub buffer_ms: u32,
+    /// The phone's level against the own music, set on the device. Above
+    /// 0 dB a soft limiter keeps it from clipping.
+    pub phone_gain_db: f32,
 }
 
 /// Longest pairing window `[bluetooth]` accepts; BlueZ counts it in seconds
@@ -142,6 +151,10 @@ pub struct BluetoothConfig {
 pub const MAX_PAIRING_WINDOW_SECONDS: u32 = 600;
 /// Most phones `[bluetooth]` accepts.
 pub const MAX_PAIRED_DEVICES: usize = 20;
+/// Range of `[bluetooth] buffer_ms`.
+pub const PHONE_BUFFER_MS: std::ops::RangeInclusive<u32> = 100..=1500;
+/// Range of `[bluetooth] phone_gain_db`.
+pub const PHONE_GAIN_DB: std::ops::RangeInclusive<f32> = -20.0..=20.0;
 
 impl Default for BluetoothConfig {
     fn default() -> Self {
@@ -150,6 +163,11 @@ impl Default for BluetoothConfig {
             name: "carnine".to_string(),
             pairing_window_seconds: 120,
             max_paired_devices: 5,
+            a2dp: true,
+            buffer_ms: 500,
+            // The hearing test of 23.11.2026: the phone at full volume
+            // sounded like the own music about 10 dB further down the chain.
+            phone_gain_db: 10.0,
         }
     }
 }
@@ -171,6 +189,22 @@ impl BluetoothConfig {
             anyhow::bail!(
                 "bluetooth.max_paired_devices must be between 1 and {MAX_PAIRED_DEVICES}, not {}",
                 self.max_paired_devices
+            );
+        }
+        if !PHONE_BUFFER_MS.contains(&self.buffer_ms) {
+            anyhow::bail!(
+                "bluetooth.buffer_ms must be between {} and {}, not {}",
+                PHONE_BUFFER_MS.start(),
+                PHONE_BUFFER_MS.end(),
+                self.buffer_ms
+            );
+        }
+        if !PHONE_GAIN_DB.contains(&self.phone_gain_db) {
+            anyhow::bail!(
+                "bluetooth.phone_gain_db must be between {} and {}, not {}",
+                PHONE_GAIN_DB.start(),
+                PHONE_GAIN_DB.end(),
+                self.phone_gain_db
             );
         }
         Ok(())
@@ -1224,6 +1258,12 @@ mod tests {
         with("pairing_window_seconds = 600\nmax_paired_devices = 20")
             .validate()
             .unwrap();
+        with("buffer_ms = 100\nphone_gain_db = -20.0")
+            .validate()
+            .unwrap();
+        with("buffer_ms = 1500\nphone_gain_db = 20\na2dp = false")
+            .validate()
+            .unwrap();
         for broken in [
             "name = \"\"",
             "name = \"   \"",
@@ -1231,6 +1271,11 @@ mod tests {
             "pairing_window_seconds = 601",
             "max_paired_devices = 0",
             "max_paired_devices = 21",
+            "buffer_ms = 99",
+            "buffer_ms = 1501",
+            "phone_gain_db = -20.5",
+            "phone_gain_db = 20.5",
+            "phone_gain_db = nan",
         ] {
             assert!(with(broken).validate().is_err(), "{broken}");
         }

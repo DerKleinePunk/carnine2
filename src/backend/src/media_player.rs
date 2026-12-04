@@ -8,7 +8,7 @@ use rand::seq::SliceRandom;
 use rand::thread_rng;
 use tokio::sync::broadcast;
 
-use crate::audio_engine::{AudioEngine, Playback, RetryingAudioEngine};
+use crate::audio_engine::{AudioEngine, Playback, RetryingAudioEngine, StreamStart};
 use crate::carnine::{
     AudioEvent, AudioEventType, PlayerEvent, PlayerEventType, PlayerState, RepeatMode,
 };
@@ -58,7 +58,21 @@ pub struct MediaPlayer {
     /// and the position clock must stand still with it. The number is the
     /// playback that was held.
     music_held: Mutex<Option<u64>>,
+    /// Music from the phone playing through the mixer (#225).
+    phone: Mutex<Option<PhonePlayback>>,
+    /// Told when the own music takes over from the phone, so the phone can
+    /// be paused too (AVRCP) instead of playing on unheard.
+    phone_yield: Mutex<Option<PhoneYield>>,
 }
+
+struct PhonePlayback {
+    playback: Box<dyn Playback>,
+    /// The phone's Bluetooth address.
+    address: String,
+}
+
+/// Pauses the phone (AVRCP) when the own music takes over.
+pub type PhoneYield = Box<dyn Fn(&str) + Send + Sync>;
 
 /// Which announcement wins when two meet: a turn instruction cuts an
 /// information short, an information never cuts a turn instruction.
@@ -121,6 +135,118 @@ impl MediaPlayer {
             announcement_levels: Mutex::new(AnnouncementLevels::default()),
             playback_starts: AtomicU64::new(0),
             music_held: Mutex::new(None),
+            phone: Mutex::new(None),
+            phone_yield: Mutex::new(None),
+        }
+    }
+
+    /// Plays the phone (#225). The last source started wins: the own music
+    /// pauses where it is and does not come back on its own. Under a
+    /// running announcement the phone starts lowered like the music.
+    pub fn start_phone(&self, start: StreamStart, address: &str) -> Result<()> {
+        let previous = self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(previous) = previous {
+            let _ = previous.playback.stop();
+        }
+        // Started first: a phone that fails to start leaves the music alone.
+        let playback = self.engine.start_stream(start);
+        self.report_output_availability();
+        let playback = playback?;
+        let playing = matches!(
+            *self
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            PlaybackState::Playing
+        );
+        if playing {
+            if let Err(error) = self.pause() {
+                tracing::warn!(%error, "pausing the own music for the phone failed");
+            }
+        }
+        if self
+            .announcement
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some()
+        {
+            let music_under = self
+                .announcement_levels
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .music_under;
+            let _ = playback.set_levels(music_under, 1.0);
+        }
+        tracing::info!(address, "phone: playing");
+        *self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(PhonePlayback {
+            playback,
+            address: address.to_owned(),
+        });
+        Ok(())
+    }
+
+    /// The phone stopped sending (paused, disconnected). The own music
+    /// stays where it is.
+    pub fn stop_phone(&self) {
+        let phone = self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(phone) = phone {
+            tracing::info!(address = %phone.address, "phone: stopped");
+            if let Err(error) = phone.playback.stop() {
+                tracing::warn!(%error, "stopping the phone failed");
+            }
+        }
+    }
+
+    /// Address of the phone playing now.
+    #[allow(dead_code)] // for the player status over gRPC (#225, next)
+    pub fn phone_address(&self) -> Option<String> {
+        self.phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .map(|phone| phone.address.clone())
+    }
+
+    #[allow(dead_code)] // set once AVRCP can pause the phone (#225, next)
+    pub fn set_phone_yield(&self, phone_yield: PhoneYield) {
+        *self
+            .phone_yield
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(phone_yield);
+    }
+
+    /// The own music starts: the phone goes quiet and is asked to pause.
+    fn yield_phone(&self) {
+        let phone = self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        let Some(phone) = phone else {
+            return;
+        };
+        tracing::info!(address = %phone.address, "phone: the own music takes over");
+        if let Some(phone_yield) = self
+            .phone_yield
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+        {
+            phone_yield(&phone.address);
+        }
+        if let Err(error) = phone.playback.stop() {
+            tracing::warn!(%error, "stopping the phone failed");
         }
     }
 
@@ -264,6 +390,17 @@ impl MediaPlayer {
     /// Sets the music's gain in front, only while it plays: a paused track
     /// sits at 0 and must stay silent. Rear speakers keep the full level.
     fn set_music_gain(&self, gain: f32) {
+        // The phone is music too (#225).
+        if let Some(phone) = self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+        {
+            if let Err(error) = phone.playback.set_levels(gain, 1.0) {
+                tracing::warn!(%error, "setting the phone's level failed");
+            }
+        }
         let playing = matches!(
             *self
                 .state
@@ -969,6 +1106,7 @@ impl MediaPlayer {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(active_playback) = playback.as_ref() {
+            self.yield_phone();
             if let Err(error) = active_playback.resume() {
                 // The output under this playback failed and was dropped
                 // (#59): start the track again where it stopped, which opens
@@ -1098,6 +1236,7 @@ impl MediaPlayer {
     }
 
     fn start_path_at(&self, input_path: &str, position_ms: i64) -> Result<String> {
+        self.yield_phone();
         let started_playback = self.start_engine(input_path, Some(position_ms))?;
         *self
             .playback
@@ -1656,6 +1795,22 @@ mod tests {
         fn has_rear_speakers(&self) -> bool {
             self.rear_speakers
         }
+
+        /// The phone (#225) as a playback named "phone".
+        fn start_stream(
+            &self,
+            start: crate::audio_engine::StreamStart,
+        ) -> Result<Box<dyn Playback>> {
+            let (source, _consumer) = start(48_000)?;
+            drop(source);
+            Ok(Box::new(LevelPlayback {
+                path: "phone".to_string(),
+                finished: Arc::new(AtomicBool::new(false)),
+                gains: Arc::clone(&self.gains),
+                speaker_levels: Arc::clone(&self.speaker_levels),
+                stop_delay: self.stop_delay,
+            }))
+        }
     }
 
     struct Levels {
@@ -1738,6 +1893,140 @@ mod tests {
     }
 
     use super::{AnnouncementLevels, AnnouncementPriority};
+
+    const PHONE: &str = "AA:BB:CC:DD:EE:0F";
+
+    /// A phone source that starts, or fails to.
+    fn phone_start(works: bool) -> crate::audio_engine::StreamStart {
+        struct Silent;
+        impl crate::audio_engine::StreamSource for Silent {
+            fn stop(self: Box<Self>) -> Result<()> {
+                Ok(())
+            }
+        }
+        Box::new(move |_rate| {
+            if !works {
+                anyhow::bail!("PCM gone");
+            }
+            let (_producer, consumer) =
+                ringbuf::traits::Split::split(ringbuf::HeapRb::<f32>::new(4));
+            Ok((
+                Box::new(Silent) as Box<dyn crate::audio_engine::StreamSource>,
+                consumer,
+            ))
+        })
+    }
+
+    #[test]
+    fn the_phone_pauses_the_own_music_which_does_not_come_back_on_its_own() {
+        let levels = Levels::new();
+        levels.take();
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        assert_eq!(levels.take(), [(levels.track.clone(), 0.0)], "paused");
+        assert_eq!(levels.player.state(), "paused");
+        assert_eq!(levels.player.phone_address().as_deref(), Some(PHONE));
+
+        levels.player.stop_phone();
+        assert_eq!(levels.take(), [("phone".to_string(), -1.0)]);
+        assert_eq!(
+            levels.player.state(),
+            "paused",
+            "the own music stays paused"
+        );
+        assert_eq!(levels.player.phone_address(), None);
+    }
+
+    #[test]
+    fn a_phone_that_fails_to_start_leaves_the_music_playing() {
+        let levels = Levels::new();
+        levels.take();
+        assert!(levels
+            .player
+            .start_phone(phone_start(false), PHONE)
+            .is_err());
+        assert!(levels.take().is_empty());
+        assert_eq!(levels.player.state(), "playing");
+        assert_eq!(levels.player.phone_address(), None);
+    }
+
+    #[test]
+    fn playing_the_own_music_quiets_the_phone_and_asks_it_to_pause() {
+        let levels = Levels::new();
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let record = Arc::clone(&asked);
+        levels.player.set_phone_yield(Box::new(move |address| {
+            record.lock().unwrap().push(address.to_string())
+        }));
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels.take();
+
+        levels.player.execute("play", "").unwrap();
+        assert_eq!(
+            levels.take(),
+            [("phone".to_string(), -1.0), (levels.track.clone(), 1.0)],
+            "the phone stops before the music comes back"
+        );
+        assert_eq!(*asked.lock().unwrap(), [PHONE]);
+        assert_eq!(levels.player.phone_address(), None);
+
+        // A new track takes over from the phone as well.
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels.take();
+        levels.player.execute("play", &levels.track).unwrap();
+        assert!(levels.take().contains(&("phone".to_string(), -1.0)));
+        assert_eq!(asked.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_second_phone_start_replaces_the_first() {
+        let levels = Levels::new();
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels.take();
+        levels
+            .player
+            .start_phone(phone_start(true), "11:22:33:44:55:66")
+            .unwrap();
+        assert_eq!(levels.take(), [("phone".to_string(), -1.0)]);
+        assert_eq!(
+            levels.player.phone_address().as_deref(),
+            Some("11:22:33:44:55:66")
+        );
+    }
+
+    #[test]
+    fn announcements_lower_the_phone_like_the_music() {
+        let levels = Levels::new();
+        levels.player.set_announcement_levels(AnnouncementLevels {
+            volume: 1.0,
+            music_under: 0.3,
+        });
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels.take();
+        assert!(levels
+            .player
+            .play_announcement("/run/a.wav", AnnouncementPriority::Maneuver)
+            .unwrap());
+        assert!(levels.take().contains(&("phone".to_string(), 0.3)));
+        levels.finish("/run/a.wav");
+        levels.player.follow_announcement();
+        assert!(levels.take().contains(&("phone".to_string(), 1.0)));
+    }
+
+    #[test]
+    fn a_phone_starting_under_an_announcement_starts_lowered() {
+        let levels = Levels::new();
+        levels.player.set_announcement_levels(AnnouncementLevels {
+            volume: 1.0,
+            music_under: 0.3,
+        });
+        assert!(levels
+            .player
+            .play_announcement("/run/a.wav", AnnouncementPriority::Maneuver)
+            .unwrap());
+        levels.take();
+        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        assert!(levels.take().contains(&("phone".to_string(), 0.3)));
+    }
 
     #[test]
     fn an_announcement_lowers_the_music_and_brings_it_back_when_done() {

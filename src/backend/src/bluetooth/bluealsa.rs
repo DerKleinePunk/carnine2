@@ -34,6 +34,9 @@ pub struct PhonePcm {
     /// Samples per second, 44100 or 48000 with SBC.
     pub rate: u32,
     pub channels: u8,
+    /// Sound is flowing: the phone plays. A connected phone has its PCM
+    /// all the time; only a running one is music.
+    pub running: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +44,11 @@ pub enum PcmEvent {
     Added(PhonePcm),
     Removed {
         path: String,
+    },
+    /// The phone started or stopped sending sound.
+    Running {
+        path: String,
+        running: bool,
     },
     /// bluealsa left the bus: every stream is gone.
     AllRemoved,
@@ -80,6 +88,10 @@ pub(crate) fn phone_pcm(path: &str, properties: &Properties) -> Option<PhonePcm>
         address,
         rate,
         channels,
+        running: properties
+            .get("Running")
+            .and_then(|value| bool::try_from(value).ok())
+            .unwrap_or(false),
     })
 }
 
@@ -116,10 +128,19 @@ async fn watch(connection: &Connection, events: &mpsc::Sender<PcmEvent>) -> Resu
         .member("NameOwnerChanged")?
         .arg(0, SERVICE)?
         .build();
+    let property_rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(SERVICE)?
+        .path_namespace(ROOT)?
+        .interface("org.freedesktop.DBus.Properties")?
+        .member("PropertiesChanged")?
+        .build();
     // Subscribe before asking, so nothing falls between the two.
     let objects = MessageStream::for_match_rule(object_rule, connection, Some(16)).await?;
     let owner = MessageStream::for_match_rule(owner_rule, connection, Some(8)).await?;
-    let mut messages = futures_util::stream::select(objects, owner);
+    let properties = MessageStream::for_match_rule(property_rule, connection, Some(32)).await?;
+    let mut messages =
+        futures_util::stream::select(futures_util::stream::select(objects, owner), properties);
     for pcm in existing(connection).await {
         if events.send(PcmEvent::Added(pcm)).await.is_err() {
             return Ok(());
@@ -185,6 +206,18 @@ fn translate(message: &zbus::Message) -> Vec<PcmEvent> {
             .and_then(|(path, interfaces)| removed(path.as_str(), &interfaces))
             .into_iter()
             .collect(),
+        "PropertiesChanged" => {
+            let Some(path) = header.path() else {
+                return Vec::new();
+            };
+            body.deserialize::<(String, Properties, Vec<String>)>()
+                .ok()
+                .and_then(|(interface, changed, _)| {
+                    running_changed(path.as_str(), &interface, &changed)
+                })
+                .into_iter()
+                .collect()
+        }
         "NameOwnerChanged" => body
             .deserialize::<(String, String, String)>()
             .ok()
@@ -195,6 +228,24 @@ fn translate(message: &zbus::Message) -> Vec<PcmEvent> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// `PropertiesChanged` of a PCM: the phone started or stopped playing.
+pub(crate) fn running_changed(
+    path: &str,
+    interface: &str,
+    changed: &Properties,
+) -> Option<PcmEvent> {
+    if interface != PCM {
+        return None;
+    }
+    let running = changed
+        .get("Running")
+        .and_then(|value| bool::try_from(value).ok())?;
+    Some(PcmEvent::Running {
+        path: path.to_owned(),
+        running,
+    })
 }
 
 /// `InterfacesRemoved`: a PCM gone. Which kind it was no longer shows, so
@@ -240,6 +291,7 @@ mod tests {
             address: "AA:BB:CC:DD:EE:0F".into(),
             rate: 44_100,
             channels: 2,
+            running: false,
         }
     }
 
@@ -300,6 +352,39 @@ mod tests {
         );
         assert_eq!(
             removed(PCM_PATH, &["org.bluealsa.RFCOMM1".to_string()]),
+            None
+        );
+    }
+
+    fn changed(name: &str, value: Value<'_>) -> Properties {
+        [(name.to_string(), value.try_into().unwrap())]
+            .into_iter()
+            .collect()
+    }
+
+    #[test]
+    fn a_playing_phone_is_running() {
+        let mut properties = props("A2DP-sink", "source");
+        properties.insert("Running".into(), Value::from(true).try_into().unwrap());
+        assert!(phone_pcm(PCM_PATH, &properties).unwrap().running);
+    }
+
+    #[test]
+    fn running_changes_of_a_pcm_are_events() {
+        for running in [true, false] {
+            assert_eq!(
+                running_changed(PCM_PATH, PCM, &changed("Running", Value::from(running))),
+                Some(PcmEvent::Running {
+                    path: PCM_PATH.into(),
+                    running
+                })
+            );
+        }
+        let volume = changed("Volume", Value::from(0x7f7fu16));
+        assert_eq!(running_changed(PCM_PATH, PCM, &volume), None);
+        let elsewhere = changed("Running", Value::from(true));
+        assert_eq!(
+            running_changed(PCM_PATH, "org.bluealsa.RFCOMM1", &elsewhere),
             None
         );
     }

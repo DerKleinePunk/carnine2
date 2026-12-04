@@ -12,17 +12,15 @@ use tracing::{info, warn};
 
 use crate::config::BluetoothConfig;
 use crate::database::{Database, SavedBluetoothState};
+use crate::media_player::MediaPlayer;
 
 pub mod api;
-// Used once the capture feeds the mixer, the next part of #225.
-#[allow(dead_code)]
 pub mod bluealsa;
-#[allow(dead_code)]
 pub mod capture;
 pub mod dbus;
 pub mod manager;
-#[allow(dead_code)]
 pub mod pacer;
+pub mod phone_audio;
 
 #[allow(unused_imports)]
 pub use manager::{
@@ -83,7 +81,11 @@ fn saver(database: PathBuf) -> manager::SaveFn {
 /// Starts Bluetooth on the system bus. Without a system bus (WSL, a
 /// container) there is no Bluetooth and the backend runs on; without
 /// bluetoothd the manager waits for its adapter to appear.
-pub async fn start(config: &BluetoothConfig, database: &Path) -> Option<BluetoothHandle> {
+pub async fn start(
+    config: &BluetoothConfig,
+    database: &Path,
+    player: Arc<MediaPlayer>,
+) -> Option<BluetoothHandle> {
     let connection = match zbus::Connection::system().await {
         Ok(connection) => connection,
         Err(error) => {
@@ -98,6 +100,16 @@ pub async fn start(config: &BluetoothConfig, database: &Path) -> Option<Bluetoot
     }
     let (signal_sender, signals) = mpsc::channel(32);
     dbus::spawn_signals(connection.clone(), signal_sender);
+    if config.a2dp {
+        let (pcm_sender, pcms) = mpsc::channel(16);
+        bluealsa::spawn_watch(connection.clone(), pcm_sender);
+        phone_audio::spawn(
+            pcms,
+            Arc::new(phone_audio::PlayerOutput::new(player, config)),
+        );
+    } else {
+        info!("bluetooth: music from the phone is off ([bluetooth] a2dp)");
+    }
     Some(manager::spawn(
         Arc::new(dbus::DbusBluez::new(connection)),
         settings(config),
@@ -120,6 +132,7 @@ mod tests {
             name: "  Jeep  ".into(),
             pairing_window_seconds: 90,
             max_paired_devices: 3,
+            ..BluetoothConfig::default()
         };
         let settings = settings(&config);
         assert_eq!(settings.name, "Jeep");

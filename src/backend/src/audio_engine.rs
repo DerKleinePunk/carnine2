@@ -16,8 +16,6 @@ pub trait StreamSource: Send {
 
 /// Starts a [`StreamSource`] at the mixer's sample rate, giving the ring's
 /// consumer to the mixer.
-// Used by the phone (#225) once the player starts it; remove then.
-#[allow(dead_code)]
 pub type StreamStart =
     Box<dyn FnOnce(u32) -> Result<(Box<dyn StreamSource>, HeapCons<f32>)> + Send>;
 
@@ -35,7 +33,6 @@ pub trait AudioEngine: Send + Sync {
 
     /// Plays a live source, e.g. the phone (#225). An engine without a
     /// mixer cannot.
-    #[allow(dead_code)] // until the player starts the phone (#225)
     fn start_stream(&self, start: StreamStart) -> Result<Box<dyn Playback>> {
         drop(start);
         anyhow::bail!("this audio engine plays no live streams")
