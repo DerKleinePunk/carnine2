@@ -15,6 +15,7 @@ use crate::database::{Database, SavedBluetoothState};
 use crate::media_player::MediaPlayer;
 
 pub mod api;
+pub mod avrcp;
 pub mod bluealsa;
 pub mod capture;
 pub mod dbus;
@@ -101,11 +102,13 @@ pub async fn start(
     let (signal_sender, signals) = mpsc::channel(32);
     dbus::spawn_signals(connection.clone(), signal_sender);
     if config.a2dp {
+        let remote = avrcp::DbusRemote::spawn(connection.clone());
+        player.set_phone_remote(Box::new(remote.clone()));
         let (pcm_sender, pcms) = mpsc::channel(16);
         bluealsa::spawn_watch(connection.clone(), pcm_sender);
         phone_audio::spawn(
             pcms,
-            Arc::new(phone_audio::PlayerOutput::new(player, config)),
+            Arc::new(phone_audio::PlayerOutput::new(player, Some(remote), config)),
         );
     } else {
         info!("bluetooth: music from the phone is off ([bluetooth] a2dp)");

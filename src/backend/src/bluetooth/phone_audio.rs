@@ -11,6 +11,7 @@ use anyhow::Result;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
+use super::avrcp::DbusRemote;
 use super::bluealsa::{alsa_device, PcmEvent, PhonePcm};
 use super::capture::{AlsaCapture, PhoneSource};
 use super::pacer::PacerSettings;
@@ -119,14 +120,21 @@ pub fn spawn(mut events: mpsc::Receiver<PcmEvent>, output: Arc<dyn PhoneOutput>)
 /// The phone through the player's mixer, captured from bluealsa.
 pub struct PlayerOutput {
     player: Arc<MediaPlayer>,
+    /// Sets the phone to full volume when it starts playing.
+    remote: Option<DbusRemote>,
     buffer: Duration,
     gain_db: f32,
 }
 
 impl PlayerOutput {
-    pub fn new(player: Arc<MediaPlayer>, config: &BluetoothConfig) -> Self {
+    pub fn new(
+        player: Arc<MediaPlayer>,
+        remote: Option<DbusRemote>,
+        config: &BluetoothConfig,
+    ) -> Self {
         Self {
             player,
+            remote,
             buffer: Duration::from_millis(u64::from(config.buffer_ms)),
             gain_db: config.phone_gain_db,
         }
@@ -155,7 +163,11 @@ impl PlayerOutput {
 impl PhoneOutput for PlayerOutput {
     fn start(&self, pcm: &PhonePcm) -> Result<()> {
         self.player
-            .start_phone(self.stream_start(pcm), &pcm.address)
+            .start_phone(self.stream_start(pcm), &pcm.address)?;
+        if let Some(remote) = &self.remote {
+            remote.full_volume(&pcm.address);
+        }
+        Ok(())
     }
 
     fn stop(&self) {
