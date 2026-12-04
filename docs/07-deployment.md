@@ -1754,7 +1754,7 @@ backend.
 ```bash
 sudo apt install build-essential clang cmake ninja-build pkg-config \
   libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg \
-  alsa-utils pulseaudio-utils rsync git curl unzip xz-utils
+  alsa-utils pulseaudio-utils psmisc rsync git curl unzip xz-utils
 curl -sSf https://sh.rustup.rs | sh              # Rust >= 1.88; trixie's 1.85 is too old
 git clone -b 3.47.5 https://github.com/flutter/flutter.git ~/flutter
 export PATH="$HOME/flutter/bin:$PATH"            # Dart >= 3.12.2

@@ -46,8 +46,8 @@ MIN_RUST="1.88.0"
 MIN_DART="3.12.2"
 # Packages for Debian 13 (trixie). pulseaudio-utils brings pactl, which the
 # backend sets the volume with when amixer has no "PCM" control (PipeWire or
-# PulseAudio desktops).
-APT_PACKAGES="build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg alsa-utils pulseaudio-utils rsync git curl unzip xz-utils"
+# PulseAudio desktops); psmisc brings fuser, which tells a running backend.
+APT_PACKAGES="build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg alsa-utils pulseaudio-utils psmisc rsync git curl unzip xz-utils"
 
 MODE=build
 case "${1:-}" in
@@ -78,7 +78,7 @@ check_tools() {
   # Tool from a Debian package: command, then package.
   for tool in cc:build-essential clang:clang cmake:cmake ninja:ninja-build \
     pkg-config:pkg-config protoc:protobuf-compiler ffmpeg:ffmpeg ffprobe:ffmpeg \
-    amixer:alsa-utils rsync:rsync git:git curl:curl unzip:unzip xz:xz-utils; do
+    amixer:alsa-utils fuser:psmisc rsync:rsync git:git curl:curl unzip:unzip xz:xz-utils; do
     command -v "${tool%%:*}" >/dev/null 2>&1 || missing_packages+=("${tool#*:}")
   done
   if command -v pkg-config >/dev/null 2>&1; then
