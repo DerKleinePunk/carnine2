@@ -26,7 +26,7 @@ struct FakeState {
 }
 
 #[derive(Clone, Default)]
-struct FakeBluez(Arc<Mutex<FakeState>>);
+pub(crate) struct FakeBluez(Arc<Mutex<FakeState>>);
 
 impl FakeBluez {
     fn with_adapter() -> Self {
@@ -39,7 +39,7 @@ impl FakeBluez {
         self.0.lock().unwrap()
     }
 
-    fn add_device(&self, address: &str, name: &str, paired: bool) {
+    pub(crate) fn add_device(&self, address: &str, name: &str, paired: bool) {
         self.state().devices.push(DeviceInfo {
             address: address.to_owned(),
             name: name.to_owned(),
@@ -131,9 +131,9 @@ impl Bluez for FakeBluez {
     }
 }
 
-struct Rig {
-    fake: FakeBluez,
-    handle: BluetoothHandle,
+pub(crate) struct Rig {
+    pub(crate) fake: FakeBluez,
+    pub(crate) handle: BluetoothHandle,
     events: broadcast::Receiver<BluetoothEvent>,
     agent: mpsc::Sender<AgentRequest>,
     signals: mpsc::Sender<BluezSignal>,
@@ -193,7 +193,7 @@ async fn rig_with(fake: FakeBluez, enabled: bool, saved: Saved) -> Rig {
     }
 }
 
-async fn rig() -> Rig {
+pub(crate) async fn rig() -> Rig {
     rig_with(FakeBluez::with_adapter(), true, Saved::default()).await
 }
 
@@ -206,7 +206,11 @@ impl Rig {
         events
     }
 
-    async fn confirm_request(&self, address: &str, passkey: u32) -> oneshot::Receiver<bool> {
+    pub(crate) async fn confirm_request(
+        &self,
+        address: &str,
+        passkey: u32,
+    ) -> oneshot::Receiver<bool> {
         let (reply, answer) = oneshot::channel();
         self.agent
             .send(AgentRequest::Confirm {
@@ -284,7 +288,7 @@ async fn what_the_driver_switched_wins_over_the_default() {
 
 #[tokio::test(start_paused = true)]
 async fn switching_on_and_off_is_saved_and_applied() {
-    let rig = rig_with(FakeBluez::with_adapter(), false, Saved::default()).await;
+    let mut rig = rig_with(FakeBluez::with_adapter(), false, Saved::default()).await;
     let status = rig.handle.set_enabled(true).await.unwrap();
     assert!(status.enabled);
     assert!(rig.fake.state().powered);
@@ -298,6 +302,18 @@ async fn switching_on_and_off_is_saved_and_applied() {
         .map(|saved| saved.enabled)
         .collect();
     assert_eq!(saved, [Some(true), Some(false)]);
+    let switched: Vec<_> = rig
+        .drain()
+        .into_iter()
+        .filter(|event| matches!(event, BluetoothEvent::EnabledChanged { .. }))
+        .collect();
+    assert_eq!(
+        switched,
+        [
+            BluetoothEvent::EnabledChanged { enabled: true },
+            BluetoothEvent::EnabledChanged { enabled: false }
+        ]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -627,6 +643,14 @@ async fn without_an_adapter_nothing_breaks() {
         rig.handle.start_pairing().await,
         Err(BluetoothError::Unavailable)
     );
+    assert_eq!(
+        rig.handle.paired_devices().await,
+        Err(BluetoothError::Unavailable)
+    );
+    assert_eq!(
+        rig.handle.remove_device(PHONE).await,
+        Err(BluetoothError::Unavailable)
+    );
     // Switching works and is saved; it applies when an adapter comes.
     rig.handle.set_enabled(true).await.unwrap();
     assert!(!rig
@@ -639,7 +663,13 @@ async fn without_an_adapter_nothing_breaks() {
     assert!(rig.handle.status().await.unwrap().available);
     assert!(rig.fake.state().powered);
     assert_eq!(rig.start_events, [BluetoothEvent::AdapterUnavailable]);
-    assert_eq!(rig.drain(), [BluetoothEvent::AdapterAvailable]);
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::EnabledChanged { enabled: true },
+            BluetoothEvent::AdapterAvailable
+        ]
+    );
 }
 
 #[tokio::test(start_paused = true)]

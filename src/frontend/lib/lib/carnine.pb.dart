@@ -2927,6 +2927,8 @@ class PlayerState extends $pb.GeneratedMessage {
     $fixnum.Int64? playlistId,
     RepeatMode? repeatMode,
     $core.bool? shuffleEnabled,
+    PlaybackSource? source,
+    $core.String? phoneName,
   }) {
     final result = create();
     if (status != null) result.status = status;
@@ -2936,6 +2938,8 @@ class PlayerState extends $pb.GeneratedMessage {
     if (playlistId != null) result.playlistId = playlistId;
     if (repeatMode != null) result.repeatMode = repeatMode;
     if (shuffleEnabled != null) result.shuffleEnabled = shuffleEnabled;
+    if (source != null) result.source = source;
+    if (phoneName != null) result.phoneName = phoneName;
     return result;
   }
 
@@ -2962,6 +2966,9 @@ class PlayerState extends $pb.GeneratedMessage {
     ..aE<RepeatMode>(6, _omitFieldNames ? '' : 'repeatMode',
         enumValues: RepeatMode.values)
     ..aOB(7, _omitFieldNames ? '' : 'shuffleEnabled')
+    ..aE<PlaybackSource>(8, _omitFieldNames ? '' : 'source',
+        enumValues: PlaybackSource.values)
+    ..aOS(9, _omitFieldNames ? '' : 'phoneName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3045,6 +3052,27 @@ class PlayerState extends $pb.GeneratedMessage {
   $core.bool hasShuffleEnabled() => $_has(6);
   @$pb.TagNumber(7)
   void clearShuffleEnabled() => $_clearField(7);
+
+  /// What plays: the own music or the phone (#225). While the phone plays,
+  /// status and position above are the own music's, paused.
+  @$pb.TagNumber(8)
+  PlaybackSource get source => $_getN(7);
+  @$pb.TagNumber(8)
+  set source(PlaybackSource value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSource() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSource() => $_clearField(8);
+
+  /// The phone's name while source is PLAYBACK_SOURCE_PHONE.
+  @$pb.TagNumber(9)
+  $core.String get phoneName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set phoneName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPhoneName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPhoneName() => $_clearField(9);
 }
 
 class PlayerEvent extends $pb.GeneratedMessage {
@@ -7186,6 +7214,529 @@ class SaveInstallSettingsRequest extends $pb.GeneratedMessage {
   $core.bool hasLanguage() => $_has(2);
   @$pb.TagNumber(3)
   void clearLanguage() => $_clearField(3);
+}
+
+class BluetoothStatus extends $pb.GeneratedMessage {
+  factory BluetoothStatus({
+    $core.bool? enabled,
+    $core.bool? available,
+    $core.int? pairingSecondsLeft,
+    $core.String? connectedDevice,
+  }) {
+    final result = create();
+    if (enabled != null) result.enabled = enabled;
+    if (available != null) result.available = available;
+    if (pairingSecondsLeft != null)
+      result.pairingSecondsLeft = pairingSecondsLeft;
+    if (connectedDevice != null) result.connectedDevice = connectedDevice;
+    return result;
+  }
+
+  BluetoothStatus._();
+
+  factory BluetoothStatus.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory BluetoothStatus.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BluetoothStatus',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aOB(2, _omitFieldNames ? '' : 'available')
+    ..aI(3, _omitFieldNames ? '' : 'pairingSecondsLeft',
+        fieldType: $pb.PbFieldType.OU3)
+    ..aOS(4, _omitFieldNames ? '' : 'connectedDevice')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothStatus clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothStatus copyWith(void Function(BluetoothStatus) updates) =>
+      super.copyWith((message) => updates(message as BluetoothStatus))
+          as BluetoothStatus;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static BluetoothStatus create() => BluetoothStatus._();
+  @$core.override
+  BluetoothStatus createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static BluetoothStatus getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BluetoothStatus>(create);
+  static BluetoothStatus? _defaultInstance;
+
+  /// Switched on (saved, else [bluetooth] enabled).
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  /// An adapter is there and bluetoothd answers.
+  @$pb.TagNumber(2)
+  $core.bool get available => $_getBF(1);
+  @$pb.TagNumber(2)
+  set available($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAvailable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAvailable() => $_clearField(2);
+
+  /// 0 while the pairing window is closed.
+  @$pb.TagNumber(3)
+  $core.int get pairingSecondsLeft => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set pairingSecondsLeft($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPairingSecondsLeft() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPairingSecondsLeft() => $_clearField(3);
+
+  /// Name of the phone connected now, empty without one.
+  @$pb.TagNumber(4)
+  $core.String get connectedDevice => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set connectedDevice($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasConnectedDevice() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearConnectedDevice() => $_clearField(4);
+}
+
+class SetBluetoothEnabledRequest extends $pb.GeneratedMessage {
+  factory SetBluetoothEnabledRequest({
+    $core.bool? enabled,
+  }) {
+    final result = create();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  SetBluetoothEnabledRequest._();
+
+  factory SetBluetoothEnabledRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SetBluetoothEnabledRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetBluetoothEnabledRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBluetoothEnabledRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBluetoothEnabledRequest copyWith(
+          void Function(SetBluetoothEnabledRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetBluetoothEnabledRequest))
+          as SetBluetoothEnabledRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetBluetoothEnabledRequest create() => SetBluetoothEnabledRequest._();
+  @$core.override
+  SetBluetoothEnabledRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static SetBluetoothEnabledRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBluetoothEnabledRequest>(create);
+  static SetBluetoothEnabledRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class ConfirmPairingRequest extends $pb.GeneratedMessage {
+  factory ConfirmPairingRequest({
+    $core.bool? accept,
+  }) {
+    final result = create();
+    if (accept != null) result.accept = accept;
+    return result;
+  }
+
+  ConfirmPairingRequest._();
+
+  factory ConfirmPairingRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory ConfirmPairingRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConfirmPairingRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'accept')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmPairingRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfirmPairingRequest copyWith(
+          void Function(ConfirmPairingRequest) updates) =>
+      super.copyWith((message) => updates(message as ConfirmPairingRequest))
+          as ConfirmPairingRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static ConfirmPairingRequest create() => ConfirmPairingRequest._();
+  @$core.override
+  ConfirmPairingRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static ConfirmPairingRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ConfirmPairingRequest>(create);
+  static ConfirmPairingRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get accept => $_getBF(0);
+  @$pb.TagNumber(1)
+  set accept($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccept() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccept() => $_clearField(1);
+}
+
+class RemovePairedDeviceRequest extends $pb.GeneratedMessage {
+  factory RemovePairedDeviceRequest({
+    $core.String? address,
+  }) {
+    final result = create();
+    if (address != null) result.address = address;
+    return result;
+  }
+
+  RemovePairedDeviceRequest._();
+
+  factory RemovePairedDeviceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory RemovePairedDeviceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemovePairedDeviceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemovePairedDeviceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemovePairedDeviceRequest copyWith(
+          void Function(RemovePairedDeviceRequest) updates) =>
+      super.copyWith((message) => updates(message as RemovePairedDeviceRequest))
+          as RemovePairedDeviceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static RemovePairedDeviceRequest create() => RemovePairedDeviceRequest._();
+  @$core.override
+  RemovePairedDeviceRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static RemovePairedDeviceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemovePairedDeviceRequest>(create);
+  static RemovePairedDeviceRequest? _defaultInstance;
+
+  /// AA:BB:CC:DD:EE:FF, as ListPairedDevices gives it.
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+}
+
+class BluetoothDevice extends $pb.GeneratedMessage {
+  factory BluetoothDevice({
+    $core.String? address,
+    $core.String? name,
+    $core.bool? connected,
+  }) {
+    final result = create();
+    if (address != null) result.address = address;
+    if (name != null) result.name = name;
+    if (connected != null) result.connected = connected;
+    return result;
+  }
+
+  BluetoothDevice._();
+
+  factory BluetoothDevice.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory BluetoothDevice.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BluetoothDevice',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOB(3, _omitFieldNames ? '' : 'connected')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothDevice clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothDevice copyWith(void Function(BluetoothDevice) updates) =>
+      super.copyWith((message) => updates(message as BluetoothDevice))
+          as BluetoothDevice;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static BluetoothDevice create() => BluetoothDevice._();
+  @$core.override
+  BluetoothDevice createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static BluetoothDevice getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BluetoothDevice>(create);
+  static BluetoothDevice? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get connected => $_getBF(2);
+  @$pb.TagNumber(3)
+  set connected($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasConnected() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearConnected() => $_clearField(3);
+}
+
+class PairedDevices extends $pb.GeneratedMessage {
+  factory PairedDevices({
+    $core.Iterable<BluetoothDevice>? devices,
+    $core.int? maxDevices,
+  }) {
+    final result = create();
+    if (devices != null) result.devices.addAll(devices);
+    if (maxDevices != null) result.maxDevices = maxDevices;
+    return result;
+  }
+
+  PairedDevices._();
+
+  factory PairedDevices.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory PairedDevices.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PairedDevices',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..pPM<BluetoothDevice>(1, _omitFieldNames ? '' : 'devices',
+        subBuilder: BluetoothDevice.create)
+    ..aI(2, _omitFieldNames ? '' : 'maxDevices', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PairedDevices clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PairedDevices copyWith(void Function(PairedDevices) updates) =>
+      super.copyWith((message) => updates(message as PairedDevices))
+          as PairedDevices;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static PairedDevices create() => PairedDevices._();
+  @$core.override
+  PairedDevices createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static PairedDevices getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PairedDevices>(create);
+  static PairedDevices? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<BluetoothDevice> get devices => $_getList(0);
+
+  /// [bluetooth] max_paired_devices.
+  @$pb.TagNumber(2)
+  $core.int get maxDevices => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set maxDevices($core.int value) => $_setUnsignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMaxDevices() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMaxDevices() => $_clearField(2);
+}
+
+class BluetoothEvent extends $pb.GeneratedMessage {
+  factory BluetoothEvent({
+    BluetoothEventType? event,
+    BluetoothStatus? status,
+    $core.int? seconds,
+    $core.String? passkey,
+    $core.String? device,
+    PairingFailure? failure,
+  }) {
+    final result = create();
+    if (event != null) result.event = event;
+    if (status != null) result.status = status;
+    if (seconds != null) result.seconds = seconds;
+    if (passkey != null) result.passkey = passkey;
+    if (device != null) result.device = device;
+    if (failure != null) result.failure = failure;
+    return result;
+  }
+
+  BluetoothEvent._();
+
+  factory BluetoothEvent.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory BluetoothEvent.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BluetoothEvent',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aE<BluetoothEventType>(1, _omitFieldNames ? '' : 'event',
+        enumValues: BluetoothEventType.values)
+    ..aOM<BluetoothStatus>(2, _omitFieldNames ? '' : 'status',
+        subBuilder: BluetoothStatus.create)
+    ..aI(3, _omitFieldNames ? '' : 'seconds', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(4, _omitFieldNames ? '' : 'passkey')
+    ..aOS(5, _omitFieldNames ? '' : 'device')
+    ..aE<PairingFailure>(6, _omitFieldNames ? '' : 'failure',
+        enumValues: PairingFailure.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothEvent clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BluetoothEvent copyWith(void Function(BluetoothEvent) updates) =>
+      super.copyWith((message) => updates(message as BluetoothEvent))
+          as BluetoothEvent;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static BluetoothEvent create() => BluetoothEvent._();
+  @$core.override
+  BluetoothEvent createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static BluetoothEvent getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<BluetoothEvent>(create);
+  static BluetoothEvent? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  BluetoothEventType get event => $_getN(0);
+  @$pb.TagNumber(1)
+  set event(BluetoothEventType value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEvent() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEvent() => $_clearField(1);
+
+  /// The status after the event.
+  @$pb.TagNumber(2)
+  BluetoothStatus get status => $_getN(1);
+  @$pb.TagNumber(2)
+  set status(BluetoothStatus value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStatus() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStatus() => $_clearField(2);
+  @$pb.TagNumber(2)
+  BluetoothStatus ensureStatus() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.int get seconds => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set seconds($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSeconds() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSeconds() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get passkey => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set passkey($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPasskey() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPasskey() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get device => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set device($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDevice() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDevice() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  PairingFailure get failure => $_getN(5);
+  @$pb.TagNumber(6)
+  set failure(PairingFailure value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFailure() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFailure() => $_clearField(6);
 }
 
 const $core.bool _omitFieldNames =

@@ -2324,9 +2324,9 @@ async fn run() -> Result<()> {
         Arc::clone(&media_player),
     )));
 
-    // Kept for as long as the server runs; the manager stops with its last
-    // handle. The gRPC service follows (#225).
-    let _bluetooth = bluetooth::start(
+    // The service keeps the handle for as long as the server runs; the
+    // manager stops with its last handle (#225).
+    let bluetooth_handle = bluetooth::start(
         &configuration.bluetooth,
         &configuration.media.database_path,
         Arc::clone(&media_player),
@@ -2384,6 +2384,14 @@ async fn run() -> Result<()> {
         ))
         .add_service(
             carnine::navigation_service_server::NavigationServiceServer::new(navigation_service),
+        )
+        .add_service(
+            carnine::bluetooth_service_server::BluetoothServiceServer::new(
+                bluetooth::service::BluetoothServiceImpl::new(
+                    bluetooth_handle,
+                    configuration.bluetooth.max_paired_devices,
+                ),
+            ),
         )
         .add_service(carnine::control_service_server::ControlServiceServer::new(
             controls::ControlServiceImpl::new(Arc::clone(&control_hub)),

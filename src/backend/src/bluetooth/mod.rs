@@ -22,6 +22,7 @@ pub mod dbus;
 pub mod manager;
 pub mod pacer;
 pub mod phone_audio;
+pub mod service;
 
 #[allow(unused_imports)]
 pub use manager::{
@@ -101,6 +102,7 @@ pub async fn start(
     }
     let (signal_sender, signals) = mpsc::channel(32);
     dbus::spawn_signals(connection.clone(), signal_sender);
+    let bluez = Arc::new(dbus::DbusBluez::new(connection.clone()));
     if config.a2dp {
         let remote = avrcp::DbusRemote::spawn(connection.clone());
         player.set_phone_remote(Box::new(remote.clone()));
@@ -108,13 +110,18 @@ pub async fn start(
         bluealsa::spawn_watch(connection.clone(), pcm_sender);
         phone_audio::spawn(
             pcms,
-            Arc::new(phone_audio::PlayerOutput::new(player, Some(remote), config)),
+            Arc::new(phone_audio::PlayerOutput::new(
+                player,
+                Some(remote),
+                Some(name_lookup(Arc::clone(&bluez))),
+                config,
+            )),
         );
     } else {
         info!("bluetooth: music from the phone is off ([bluetooth] a2dp)");
     }
     Some(manager::spawn(
-        Arc::new(dbus::DbusBluez::new(connection)),
+        bluez,
         settings(config),
         config.enabled,
         load(database),
@@ -122,6 +129,24 @@ pub async fn start(
         agent,
         signals,
     ))
+}
+
+/// The phone's name from BlueZ, for the player state; asked from the
+/// phone-audio thread, which is not one of the runtime's.
+fn name_lookup(bluez: Arc<dbus::DbusBluez>) -> phone_audio::NameLookup {
+    use api::Bluez;
+
+    let runtime = tokio::runtime::Handle::current();
+    Box::new(move |address| {
+        let devices = runtime
+            .block_on(tokio::time::timeout(CALL_TIMEOUT, bluez.devices()))
+            .ok()?
+            .ok()?;
+        devices
+            .into_iter()
+            .find(|device| device.address.eq_ignore_ascii_case(address))
+            .map(|device| device.name)
+    })
 }
 
 #[cfg(test)]

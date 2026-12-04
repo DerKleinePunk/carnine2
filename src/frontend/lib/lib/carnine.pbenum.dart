@@ -145,6 +145,28 @@ class LibraryEventType extends $pb.ProtobufEnum {
   const LibraryEventType._(super.value, super.name);
 }
 
+class PlaybackSource extends $pb.ProtobufEnum {
+  static const PlaybackSource PLAYBACK_SOURCE_UNSPECIFIED =
+      PlaybackSource._(0, _omitEnumNames ? '' : 'PLAYBACK_SOURCE_UNSPECIFIED');
+  static const PlaybackSource PLAYBACK_SOURCE_LIBRARY =
+      PlaybackSource._(1, _omitEnumNames ? '' : 'PLAYBACK_SOURCE_LIBRARY');
+  static const PlaybackSource PLAYBACK_SOURCE_PHONE =
+      PlaybackSource._(2, _omitEnumNames ? '' : 'PLAYBACK_SOURCE_PHONE');
+
+  static const $core.List<PlaybackSource> values = <PlaybackSource>[
+    PLAYBACK_SOURCE_UNSPECIFIED,
+    PLAYBACK_SOURCE_LIBRARY,
+    PLAYBACK_SOURCE_PHONE,
+  ];
+
+  static final $core.List<PlaybackSource?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static PlaybackSource? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PlaybackSource._(super.value, super.name);
+}
+
 class PlayerEventType extends $pb.ProtobufEnum {
   static const PlayerEventType PLAYER_EVENT_TYPE_UNSPECIFIED =
       PlayerEventType._(
@@ -168,6 +190,10 @@ class PlayerEventType extends $pb.ProtobufEnum {
   static const PlayerEventType PLAYER_QUEUE_FINISHED =
       PlayerEventType._(9, _omitEnumNames ? '' : 'PLAYER_QUEUE_FINISHED');
 
+  /// The phone started or stopped playing (#225); see PlayerState.source.
+  static const PlayerEventType PLAYER_SOURCE_CHANGED =
+      PlayerEventType._(10, _omitEnumNames ? '' : 'PLAYER_SOURCE_CHANGED');
+
   static const $core.List<PlayerEventType> values = <PlayerEventType>[
     PLAYER_EVENT_TYPE_UNSPECIFIED,
     PLAYER_SNAPSHOT,
@@ -179,10 +205,11 @@ class PlayerEventType extends $pb.ProtobufEnum {
     PLAYER_TRACK_CHANGED,
     PLAYER_ERROR,
     PLAYER_QUEUE_FINISHED,
+    PLAYER_SOURCE_CHANGED,
   ];
 
   static final $core.List<PlayerEventType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static PlayerEventType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -518,6 +545,109 @@ class InstallSettingKind extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const InstallSettingKind._(super.value, super.name);
+}
+
+class BluetoothEventType extends $pb.ProtobufEnum {
+  static const BluetoothEventType BLUETOOTH_EVENT_TYPE_UNSPECIFIED =
+      BluetoothEventType._(
+          0, _omitEnumNames ? '' : 'BLUETOOTH_EVENT_TYPE_UNSPECIFIED');
+
+  /// The status when the stream opens.
+  static const BluetoothEventType BLUETOOTH_STATUS_SNAPSHOT =
+      BluetoothEventType._(
+          1, _omitEnumNames ? '' : 'BLUETOOTH_STATUS_SNAPSHOT');
+
+  /// seconds: how long the window stays open.
+  static const BluetoothEventType BLUETOOTH_PAIRING_WINDOW_OPENED =
+      BluetoothEventType._(
+          2, _omitEnumNames ? '' : 'BLUETOOTH_PAIRING_WINDOW_OPENED');
+
+  /// passkey: the six digits to compare with the phone; answer with
+  /// ConfirmPairing. device: the phone's name.
+  static const BluetoothEventType BLUETOOTH_CONFIRM_PASSKEY =
+      BluetoothEventType._(
+          3, _omitEnumNames ? '' : 'BLUETOOTH_CONFIRM_PASSKEY');
+
+  /// device: the phone's name.
+  static const BluetoothEventType BLUETOOTH_PAIRED =
+      BluetoothEventType._(4, _omitEnumNames ? '' : 'BLUETOOTH_PAIRED');
+
+  /// failure: why.
+  static const BluetoothEventType BLUETOOTH_PAIRING_FAILED =
+      BluetoothEventType._(5, _omitEnumNames ? '' : 'BLUETOOTH_PAIRING_FAILED');
+  static const BluetoothEventType BLUETOOTH_PAIRING_WINDOW_CLOSED =
+      BluetoothEventType._(
+          6, _omitEnumNames ? '' : 'BLUETOOTH_PAIRING_WINDOW_CLOSED');
+  static const BluetoothEventType BLUETOOTH_DEVICE_CONNECTED =
+      BluetoothEventType._(
+          7, _omitEnumNames ? '' : 'BLUETOOTH_DEVICE_CONNECTED');
+  static const BluetoothEventType BLUETOOTH_DEVICE_DISCONNECTED =
+      BluetoothEventType._(
+          8, _omitEnumNames ? '' : 'BLUETOOTH_DEVICE_DISCONNECTED');
+  static const BluetoothEventType BLUETOOTH_ADAPTER_UNAVAILABLE =
+      BluetoothEventType._(
+          9, _omitEnumNames ? '' : 'BLUETOOTH_ADAPTER_UNAVAILABLE');
+  static const BluetoothEventType BLUETOOTH_ADAPTER_AVAILABLE =
+      BluetoothEventType._(
+          10, _omitEnumNames ? '' : 'BLUETOOTH_ADAPTER_AVAILABLE');
+
+  /// Switched on or off; see status.
+  static const BluetoothEventType BLUETOOTH_ENABLED_CHANGED =
+      BluetoothEventType._(
+          11, _omitEnumNames ? '' : 'BLUETOOTH_ENABLED_CHANGED');
+
+  static const $core.List<BluetoothEventType> values = <BluetoothEventType>[
+    BLUETOOTH_EVENT_TYPE_UNSPECIFIED,
+    BLUETOOTH_STATUS_SNAPSHOT,
+    BLUETOOTH_PAIRING_WINDOW_OPENED,
+    BLUETOOTH_CONFIRM_PASSKEY,
+    BLUETOOTH_PAIRED,
+    BLUETOOTH_PAIRING_FAILED,
+    BLUETOOTH_PAIRING_WINDOW_CLOSED,
+    BLUETOOTH_DEVICE_CONNECTED,
+    BLUETOOTH_DEVICE_DISCONNECTED,
+    BLUETOOTH_ADAPTER_UNAVAILABLE,
+    BLUETOOTH_ADAPTER_AVAILABLE,
+    BLUETOOTH_ENABLED_CHANGED,
+  ];
+
+  static final $core.List<BluetoothEventType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
+  static BluetoothEventType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const BluetoothEventType._(super.value, super.name);
+}
+
+class PairingFailure extends $pb.ProtobufEnum {
+  static const PairingFailure PAIRING_FAILURE_UNSPECIFIED =
+      PairingFailure._(0, _omitEnumNames ? '' : 'PAIRING_FAILURE_UNSPECIFIED');
+
+  /// "Abbrechen" on the screen: the codes did not match.
+  static const PairingFailure PAIRING_FAILURE_REJECTED =
+      PairingFailure._(1, _omitEnumNames ? '' : 'PAIRING_FAILURE_REJECTED');
+
+  /// The window ran out before the code was confirmed.
+  static const PairingFailure PAIRING_FAILURE_TIMEOUT =
+      PairingFailure._(2, _omitEnumNames ? '' : 'PAIRING_FAILURE_TIMEOUT');
+
+  /// The phone or BlueZ gave up.
+  static const PairingFailure PAIRING_FAILURE_CANCELLED =
+      PairingFailure._(3, _omitEnumNames ? '' : 'PAIRING_FAILURE_CANCELLED');
+
+  static const $core.List<PairingFailure> values = <PairingFailure>[
+    PAIRING_FAILURE_UNSPECIFIED,
+    PAIRING_FAILURE_REJECTED,
+    PAIRING_FAILURE_TIMEOUT,
+    PAIRING_FAILURE_CANCELLED,
+  ];
+
+  static final $core.List<PairingFailure?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static PairingFailure? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PairingFailure._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

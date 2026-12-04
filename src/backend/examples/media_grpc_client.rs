@@ -14,9 +14,9 @@ pub mod carnine {
 }
 
 use carnine::{
-    audio_service_client::AudioServiceClient, camera_service_client::CameraServiceClient,
-    config_service_client::ConfigServiceClient, control_service_client::ControlServiceClient,
-    get_cover_art_request::Target as CoverArtTarget,
+    audio_service_client::AudioServiceClient, bluetooth_service_client::BluetoothServiceClient,
+    camera_service_client::CameraServiceClient, config_service_client::ConfigServiceClient,
+    control_service_client::ControlServiceClient, get_cover_art_request::Target as CoverArtTarget,
     install_setting_change::Change as InstallChange, media_service_client::MediaServiceClient,
     navigation_service_client::NavigationServiceClient, system_service_client::SystemServiceClient,
     AddPlaylistEntryRequest, AnnounceRequest, AnnouncementPriority, CameraNorm, CameraSettings,
@@ -128,6 +128,14 @@ async fn main() -> Result<()> {
         "controls" => list_controls(&endpoint).await?,
         "control-states" => stream_control_states(&endpoint).await?,
         "set-control" => set_control(&endpoint).await?,
+        "bt-status" => bluetooth_status(&endpoint).await?,
+        "bt-enable" => set_bluetooth_enabled(&endpoint).await?,
+        "bt-events" => stream_bluetooth_events(&endpoint).await?,
+        "bt-pair" => start_pairing(&endpoint).await?,
+        "bt-pair-cancel" => cancel_pairing(&endpoint).await?,
+        "bt-confirm" => confirm_pairing(&endpoint).await?,
+        "bt-devices" => list_paired_devices(&endpoint).await?,
+        "bt-remove" => remove_paired_device(&endpoint).await?,
         unknown => bail!("unknown command: {unknown}"),
     }
     Ok(())
@@ -1560,14 +1568,16 @@ async fn send_stop(client: &mut MediaServiceClient<Channel>) -> Result<()> {
 async fn print_state(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     let state = client.get_player_state(Empty {}).await?.into_inner();
     println!(
-        "state={} media={} position_ms={} duration_ms={} playlist_id={} repeat_mode={:?} shuffle_enabled={}",
+        "state={} media={} position_ms={} duration_ms={} playlist_id={} repeat_mode={:?} shuffle_enabled={} source={:?} phone={:?}",
         state.status,
         state.media_path,
         state.position_ms,
         state.duration_ms,
         state.playlist_id,
         state.repeat_mode(),
-        state.shuffle_enabled
+        state.shuffle_enabled,
+        state.source(),
+        state.phone_name
     );
     Ok(())
 }
@@ -1616,4 +1626,152 @@ async fn smoke_test(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     send_play(client, String::new()).await?;
     tokio::time::sleep(Duration::from_secs(3)).await;
     send_stop(client).await
+}
+
+async fn bluetooth_client(endpoint: &str) -> Result<BluetoothServiceClient<Channel>> {
+    Ok(BluetoothServiceClient::<Channel>::connect(endpoint.to_string()).await?)
+}
+
+fn print_bluetooth_status(status: &carnine::BluetoothStatus) {
+    println!(
+        "enabled={} available={} pairing_seconds_left={} connected={:?}",
+        status.enabled, status.available, status.pairing_seconds_left, status.connected_device
+    );
+}
+
+/// `bt-status`: switched on, adapter there, pairing window, connected phone.
+async fn bluetooth_status(endpoint: &str) -> Result<()> {
+    let status = bluetooth_client(endpoint)
+        .await?
+        .get_bluetooth_status(Empty {})
+        .await?
+        .into_inner();
+    print_bluetooth_status(&status);
+    Ok(())
+}
+
+/// `bt-enable on|off`: switches Bluetooth, saved like the options do.
+async fn set_bluetooth_enabled(endpoint: &str) -> Result<()> {
+    let enabled = match env::args().nth(3).as_deref() {
+        Some("on") => true,
+        Some("off") => false,
+        _ => bail!("bt-enable needs on or off"),
+    };
+    let status = bluetooth_client(endpoint)
+        .await?
+        .set_bluetooth_enabled(carnine::SetBluetoothEnabledRequest { enabled })
+        .await?
+        .into_inner();
+    print_bluetooth_status(&status);
+    Ok(())
+}
+
+/// `bt-events [count]`: the status, then pairing and connection events.
+/// While pairing, answer a code with `bt-confirm yes|no` from a second shell.
+async fn stream_bluetooth_events(endpoint: &str) -> Result<()> {
+    let count = event_count(10)?;
+    let mut stream = bluetooth_client(endpoint)
+        .await?
+        .stream_bluetooth_events(Empty {})
+        .await?
+        .into_inner();
+    read_events(&mut stream, count, |event| {
+        let mut line = format!("event={:?}", event.event());
+        match event.event() {
+            carnine::BluetoothEventType::BluetoothPairingWindowOpened => {
+                line.push_str(&format!(" seconds={}", event.seconds));
+            }
+            carnine::BluetoothEventType::BluetoothConfirmPasskey => {
+                line.push_str(&format!(
+                    " passkey={} device={:?}",
+                    event.passkey, event.device
+                ));
+            }
+            carnine::BluetoothEventType::BluetoothPairingFailed => {
+                line.push_str(&format!(" failure={:?}", event.failure()));
+            }
+            _ if !event.device.is_empty() => line.push_str(&format!(" device={:?}", event.device)),
+            _ => {}
+        }
+        if let Some(status) = &event.status {
+            line.push_str(&format!(
+                " | enabled={} available={} pairing_seconds_left={} connected={:?}",
+                status.enabled,
+                status.available,
+                status.pairing_seconds_left,
+                status.connected_device
+            ));
+        }
+        println!("{line}");
+    })
+    .await
+}
+
+/// `bt-pair`: opens the pairing window.
+async fn start_pairing(endpoint: &str) -> Result<()> {
+    let response = bluetooth_client(endpoint)
+        .await?
+        .start_pairing(Empty {})
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-pair-cancel`: closes the pairing window.
+async fn cancel_pairing(endpoint: &str) -> Result<()> {
+    let response = bluetooth_client(endpoint)
+        .await?
+        .cancel_pairing(Empty {})
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-confirm yes|no`: the code on the phone matches, or not.
+async fn confirm_pairing(endpoint: &str) -> Result<()> {
+    let accept = match env::args().nth(3).as_deref() {
+        Some("yes") => true,
+        Some("no") => false,
+        _ => bail!("bt-confirm needs yes or no"),
+    };
+    let response = bluetooth_client(endpoint)
+        .await?
+        .confirm_pairing(carnine::ConfirmPairingRequest { accept })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-devices`: the paired phones.
+async fn list_paired_devices(endpoint: &str) -> Result<()> {
+    let list = bluetooth_client(endpoint)
+        .await?
+        .list_paired_devices(Empty {})
+        .await?
+        .into_inner();
+    println!("paired={} max={}", list.devices.len(), list.max_devices);
+    for device in list.devices {
+        println!(
+            "address={} name={:?} connected={}",
+            device.address, device.name, device.connected
+        );
+    }
+    Ok(())
+}
+
+/// `bt-remove <address>`: forgets a paired phone.
+async fn remove_paired_device(endpoint: &str) -> Result<()> {
+    let address = env::args()
+        .nth(3)
+        .context("bt-remove needs the phone's address (see bt-devices)")?;
+    let response = bluetooth_client(endpoint)
+        .await?
+        .remove_paired_device(carnine::RemovePairedDeviceRequest { address })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
 }

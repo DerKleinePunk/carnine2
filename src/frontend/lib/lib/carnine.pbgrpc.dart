@@ -2314,3 +2314,264 @@ abstract class ControlServiceBase extends $grpc.Service {
   $async.Future<$0.ControlState> setControlState(
       $grpc.ServiceCall call, $0.SetControlStateRequest request);
 }
+
+/// Bluetooth (#225): the radio, pairing by comparing a six-digit code, and
+/// the paired phones. Off until the driver switches it on. Without an
+/// adapter or bluetoothd every call answers with available = false or
+/// FAILED_PRECONDITION.
+@$pb.GrpcServiceName('carnine.BluetoothService')
+class BluetoothServiceClient extends $grpc.Client {
+  /// The hostname for this service.
+  static const $core.String defaultHost = '';
+
+  /// OAuth scopes needed for the client.
+  static const $core.List<$core.String> oauthScopes = [
+    '',
+  ];
+
+  BluetoothServiceClient(super.channel, {super.options, super.interceptors});
+
+  $grpc.ResponseFuture<$0.BluetoothStatus> getBluetoothStatus(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getBluetoothStatus, request, options: options);
+  }
+
+  /// Switches Bluetooth on or off; the switch is saved.
+  $grpc.ResponseFuture<$0.BluetoothStatus> setBluetoothEnabled(
+    $0.SetBluetoothEnabledRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setBluetoothEnabled, request, options: options);
+  }
+
+  /// BLUETOOTH_STATUS_SNAPSHOT first, then every event as it happens.
+  $grpc.ResponseStream<$0.BluetoothEvent> streamBluetoothEvents(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$streamBluetoothEvents, $async.Stream.fromIterable([request]),
+        options: options);
+  }
+
+  /// Opens the pairing window (pairing_window_seconds): the car is visible
+  /// and pairable until a phone paired, the window ran out or it was
+  /// cancelled. Fails with RESOURCE_EXHAUSTED at max_paired_devices.
+  $grpc.ResponseFuture<$0.CommandResponse> startPairing(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$startPairing, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.CommandResponse> cancelPairing(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$cancelPairing, request, options: options);
+  }
+
+  /// The driver's answer to BLUETOOTH_CONFIRM_PASSKEY: the phone shows the
+  /// same code (true) or not (false).
+  $grpc.ResponseFuture<$0.CommandResponse> confirmPairing(
+    $0.ConfirmPairingRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$confirmPairing, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.PairedDevices> listPairedDevices(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listPairedDevices, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.CommandResponse> removePairedDevice(
+    $0.RemovePairedDeviceRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$removePairedDevice, request, options: options);
+  }
+
+  // method descriptors
+
+  static final _$getBluetoothStatus =
+      $grpc.ClientMethod<$0.Empty, $0.BluetoothStatus>(
+          '/carnine.BluetoothService/GetBluetoothStatus',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.BluetoothStatus.fromBuffer);
+  static final _$setBluetoothEnabled =
+      $grpc.ClientMethod<$0.SetBluetoothEnabledRequest, $0.BluetoothStatus>(
+          '/carnine.BluetoothService/SetBluetoothEnabled',
+          ($0.SetBluetoothEnabledRequest value) => value.writeToBuffer(),
+          $0.BluetoothStatus.fromBuffer);
+  static final _$streamBluetoothEvents =
+      $grpc.ClientMethod<$0.Empty, $0.BluetoothEvent>(
+          '/carnine.BluetoothService/StreamBluetoothEvents',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.BluetoothEvent.fromBuffer);
+  static final _$startPairing =
+      $grpc.ClientMethod<$0.Empty, $0.CommandResponse>(
+          '/carnine.BluetoothService/StartPairing',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.CommandResponse.fromBuffer);
+  static final _$cancelPairing =
+      $grpc.ClientMethod<$0.Empty, $0.CommandResponse>(
+          '/carnine.BluetoothService/CancelPairing',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.CommandResponse.fromBuffer);
+  static final _$confirmPairing =
+      $grpc.ClientMethod<$0.ConfirmPairingRequest, $0.CommandResponse>(
+          '/carnine.BluetoothService/ConfirmPairing',
+          ($0.ConfirmPairingRequest value) => value.writeToBuffer(),
+          $0.CommandResponse.fromBuffer);
+  static final _$listPairedDevices =
+      $grpc.ClientMethod<$0.Empty, $0.PairedDevices>(
+          '/carnine.BluetoothService/ListPairedDevices',
+          ($0.Empty value) => value.writeToBuffer(),
+          $0.PairedDevices.fromBuffer);
+  static final _$removePairedDevice =
+      $grpc.ClientMethod<$0.RemovePairedDeviceRequest, $0.CommandResponse>(
+          '/carnine.BluetoothService/RemovePairedDevice',
+          ($0.RemovePairedDeviceRequest value) => value.writeToBuffer(),
+          $0.CommandResponse.fromBuffer);
+}
+
+@$pb.GrpcServiceName('carnine.BluetoothService')
+abstract class BluetoothServiceBase extends $grpc.Service {
+  $core.String get $name => 'carnine.BluetoothService';
+
+  BluetoothServiceBase() {
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.BluetoothStatus>(
+        'GetBluetoothStatus',
+        getBluetoothStatus_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.BluetoothStatus value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.SetBluetoothEnabledRequest, $0.BluetoothStatus>(
+            'SetBluetoothEnabled',
+            setBluetoothEnabled_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.SetBluetoothEnabledRequest.fromBuffer(value),
+            ($0.BluetoothStatus value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.BluetoothEvent>(
+        'StreamBluetoothEvents',
+        streamBluetoothEvents_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.BluetoothEvent value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.CommandResponse>(
+        'StartPairing',
+        startPairing_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.CommandResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.CommandResponse>(
+        'CancelPairing',
+        cancelPairing_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.CommandResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.ConfirmPairingRequest, $0.CommandResponse>(
+            'ConfirmPairing',
+            confirmPairing_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.ConfirmPairingRequest.fromBuffer(value),
+            ($0.CommandResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.PairedDevices>(
+        'ListPairedDevices',
+        listPairedDevices_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.PairedDevices value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.RemovePairedDeviceRequest, $0.CommandResponse>(
+            'RemovePairedDevice',
+            removePairedDevice_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.RemovePairedDeviceRequest.fromBuffer(value),
+            ($0.CommandResponse value) => value.writeToBuffer()));
+  }
+
+  $async.Future<$0.BluetoothStatus> getBluetoothStatus_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return getBluetoothStatus($call, await $request);
+  }
+
+  $async.Future<$0.BluetoothStatus> getBluetoothStatus(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.BluetoothStatus> setBluetoothEnabled_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetBluetoothEnabledRequest> $request) async {
+    return setBluetoothEnabled($call, await $request);
+  }
+
+  $async.Future<$0.BluetoothStatus> setBluetoothEnabled(
+      $grpc.ServiceCall call, $0.SetBluetoothEnabledRequest request);
+
+  $async.Stream<$0.BluetoothEvent> streamBluetoothEvents_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async* {
+    yield* streamBluetoothEvents($call, await $request);
+  }
+
+  $async.Stream<$0.BluetoothEvent> streamBluetoothEvents(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.CommandResponse> startPairing_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return startPairing($call, await $request);
+  }
+
+  $async.Future<$0.CommandResponse> startPairing(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.CommandResponse> cancelPairing_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return cancelPairing($call, await $request);
+  }
+
+  $async.Future<$0.CommandResponse> cancelPairing(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.CommandResponse> confirmPairing_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ConfirmPairingRequest> $request) async {
+    return confirmPairing($call, await $request);
+  }
+
+  $async.Future<$0.CommandResponse> confirmPairing(
+      $grpc.ServiceCall call, $0.ConfirmPairingRequest request);
+
+  $async.Future<$0.PairedDevices> listPairedDevices_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return listPairedDevices($call, await $request);
+  }
+
+  $async.Future<$0.PairedDevices> listPairedDevices(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.CommandResponse> removePairedDevice_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RemovePairedDeviceRequest> $request) async {
+    return removePairedDevice($call, await $request);
+  }
+
+  $async.Future<$0.CommandResponse> removePairedDevice(
+      $grpc.ServiceCall call, $0.RemovePairedDeviceRequest request);
+}

@@ -118,8 +118,12 @@ pub fn spawn(mut events: mpsc::Receiver<PcmEvent>, output: Arc<dyn PhoneOutput>)
 }
 
 /// The phone through the player's mixer, captured from bluealsa.
+/// The name of the phone with an address, as BlueZ knows it.
+pub type NameLookup = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 pub struct PlayerOutput {
     player: Arc<MediaPlayer>,
+    names: Option<NameLookup>,
     /// Sets the phone to full volume when it starts playing.
     remote: Option<DbusRemote>,
     buffer: Duration,
@@ -130,10 +134,12 @@ impl PlayerOutput {
     pub fn new(
         player: Arc<MediaPlayer>,
         remote: Option<DbusRemote>,
+        names: Option<NameLookup>,
         config: &BluetoothConfig,
     ) -> Self {
         Self {
             player,
+            names,
             remote,
             buffer: Duration::from_millis(u64::from(config.buffer_ms)),
             gain_db: config.phone_gain_db,
@@ -162,8 +168,13 @@ impl PlayerOutput {
 
 impl PhoneOutput for PlayerOutput {
     fn start(&self, pcm: &PhonePcm) -> Result<()> {
+        let name = self
+            .names
+            .as_ref()
+            .and_then(|names| names(&pcm.address))
+            .unwrap_or_else(|| pcm.address.clone());
         self.player
-            .start_phone(self.stream_start(pcm), &pcm.address)?;
+            .start_phone(self.stream_start(pcm), &pcm.address, &name)?;
         if let Some(remote) = &self.remote {
             remote.full_volume(&pcm.address);
         }

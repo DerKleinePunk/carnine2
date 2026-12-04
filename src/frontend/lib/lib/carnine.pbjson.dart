@@ -83,6 +83,21 @@ final $typed_data.Uint8List libraryEventTypeDescriptor = $convert.base64Decode(
     'EiEKHUxJQlJBUllfTUVUQURBVEFfVE9PTF9NSVNTSU5HEAwSFAoQUExBWUxJU1RfUkVOQU1FRB'
     'ANEhQKEFBMQVlMSVNUX0RFTEVURUQQDhIaChZQTEFZTElTVF9FTlRSWV9SRU1PVkVEEA8=');
 
+@$core.Deprecated('Use playbackSourceDescriptor instead')
+const PlaybackSource$json = {
+  '1': 'PlaybackSource',
+  '2': [
+    {'1': 'PLAYBACK_SOURCE_UNSPECIFIED', '2': 0},
+    {'1': 'PLAYBACK_SOURCE_LIBRARY', '2': 1},
+    {'1': 'PLAYBACK_SOURCE_PHONE', '2': 2},
+  ],
+};
+
+/// Descriptor for `PlaybackSource`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List playbackSourceDescriptor = $convert.base64Decode(
+    'Cg5QbGF5YmFja1NvdXJjZRIfChtQTEFZQkFDS19TT1VSQ0VfVU5TUEVDSUZJRUQQABIbChdQTE'
+    'FZQkFDS19TT1VSQ0VfTElCUkFSWRABEhkKFVBMQVlCQUNLX1NPVVJDRV9QSE9ORRAC');
+
 @$core.Deprecated('Use playerEventTypeDescriptor instead')
 const PlayerEventType$json = {
   '1': 'PlayerEventType',
@@ -97,6 +112,7 @@ const PlayerEventType$json = {
     {'1': 'PLAYER_TRACK_CHANGED', '2': 7},
     {'1': 'PLAYER_ERROR', '2': 8},
     {'1': 'PLAYER_QUEUE_FINISHED', '2': 9},
+    {'1': 'PLAYER_SOURCE_CHANGED', '2': 10},
   ],
 };
 
@@ -106,7 +122,8 @@ final $typed_data.Uint8List playerEventTypeDescriptor = $convert.base64Decode(
     '9QTEFZRVJfU05BUFNIT1QQARIbChdQTEFZRVJfUE9TSVRJT05fQ0hBTkdFRBACEhsKF1BMQVlF'
     'Ul9QTEFZQkFDS19TVEFSVEVEEAMSEgoOUExBWUVSX1JFU1VNRUQQBBIRCg1QTEFZRVJfUEFVU0'
     'VEEAUSEgoOUExBWUVSX1NUT1BQRUQQBhIYChRQTEFZRVJfVFJBQ0tfQ0hBTkdFRBAHEhAKDFBM'
-    'QVlFUl9FUlJPUhAIEhkKFVBMQVlFUl9RVUVVRV9GSU5JU0hFRBAJ');
+    'QVlFUl9FUlJPUhAIEhkKFVBMQVlFUl9RVUVVRV9GSU5JU0hFRBAJEhkKFVBMQVlFUl9TT1VSQ0'
+    'VfQ0hBTkdFRBAK');
 
 @$core.Deprecated('Use repeatModeDescriptor instead')
 const RepeatMode$json = {
@@ -291,6 +308,53 @@ final $typed_data.Uint8List installSettingKindDescriptor = $convert.base64Decode
     'TkRfSU5URUdFUhACEh8KG0lOU1RBTExfU0VUVElOR19LSU5EX0NIT0lDRRADEh0KGUlOU1RBTE'
     'xfU0VUVElOR19LSU5EX1RFWFQQBBIjCh9JTlNUQUxMX1NFVFRJTkdfS0lORF9TT1VORF9DQVJE'
     'EAU=');
+
+@$core.Deprecated('Use bluetoothEventTypeDescriptor instead')
+const BluetoothEventType$json = {
+  '1': 'BluetoothEventType',
+  '2': [
+    {'1': 'BLUETOOTH_EVENT_TYPE_UNSPECIFIED', '2': 0},
+    {'1': 'BLUETOOTH_STATUS_SNAPSHOT', '2': 1},
+    {'1': 'BLUETOOTH_PAIRING_WINDOW_OPENED', '2': 2},
+    {'1': 'BLUETOOTH_CONFIRM_PASSKEY', '2': 3},
+    {'1': 'BLUETOOTH_PAIRED', '2': 4},
+    {'1': 'BLUETOOTH_PAIRING_FAILED', '2': 5},
+    {'1': 'BLUETOOTH_PAIRING_WINDOW_CLOSED', '2': 6},
+    {'1': 'BLUETOOTH_DEVICE_CONNECTED', '2': 7},
+    {'1': 'BLUETOOTH_DEVICE_DISCONNECTED', '2': 8},
+    {'1': 'BLUETOOTH_ADAPTER_UNAVAILABLE', '2': 9},
+    {'1': 'BLUETOOTH_ADAPTER_AVAILABLE', '2': 10},
+    {'1': 'BLUETOOTH_ENABLED_CHANGED', '2': 11},
+  ],
+};
+
+/// Descriptor for `BluetoothEventType`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List bluetoothEventTypeDescriptor = $convert.base64Decode(
+    'ChJCbHVldG9vdGhFdmVudFR5cGUSJAogQkxVRVRPT1RIX0VWRU5UX1RZUEVfVU5TUEVDSUZJRU'
+    'QQABIdChlCTFVFVE9PVEhfU1RBVFVTX1NOQVBTSE9UEAESIwofQkxVRVRPT1RIX1BBSVJJTkdf'
+    'V0lORE9XX09QRU5FRBACEh0KGUJMVUVUT09USF9DT05GSVJNX1BBU1NLRVkQAxIUChBCTFVFVE'
+    '9PVEhfUEFJUkVEEAQSHAoYQkxVRVRPT1RIX1BBSVJJTkdfRkFJTEVEEAUSIwofQkxVRVRPT1RI'
+    'X1BBSVJJTkdfV0lORE9XX0NMT1NFRBAGEh4KGkJMVUVUT09USF9ERVZJQ0VfQ09OTkVDVEVEEA'
+    'cSIQodQkxVRVRPT1RIX0RFVklDRV9ESVNDT05ORUNURUQQCBIhCh1CTFVFVE9PVEhfQURBUFRF'
+    'Ul9VTkFWQUlMQUJMRRAJEh8KG0JMVUVUT09USF9BREFQVEVSX0FWQUlMQUJMRRAKEh0KGUJMVU'
+    'VUT09USF9FTkFCTEVEX0NIQU5HRUQQCw==');
+
+@$core.Deprecated('Use pairingFailureDescriptor instead')
+const PairingFailure$json = {
+  '1': 'PairingFailure',
+  '2': [
+    {'1': 'PAIRING_FAILURE_UNSPECIFIED', '2': 0},
+    {'1': 'PAIRING_FAILURE_REJECTED', '2': 1},
+    {'1': 'PAIRING_FAILURE_TIMEOUT', '2': 2},
+    {'1': 'PAIRING_FAILURE_CANCELLED', '2': 3},
+  ],
+};
+
+/// Descriptor for `PairingFailure`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List pairingFailureDescriptor = $convert.base64Decode(
+    'Cg5QYWlyaW5nRmFpbHVyZRIfChtQQUlSSU5HX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIcChhQQU'
+    'lSSU5HX0ZBSUxVUkVfUkVKRUNURUQQARIbChdQQUlSSU5HX0ZBSUxVUkVfVElNRU9VVBACEh0K'
+    'GVBBSVJJTkdfRkFJTFVSRV9DQU5DRUxMRUQQAw==');
 
 @$core.Deprecated('Use audioOutputDescriptor instead')
 const AudioOutput$json = {
@@ -1024,6 +1088,15 @@ const PlayerState$json = {
       '10': 'repeatMode'
     },
     {'1': 'shuffle_enabled', '3': 7, '4': 1, '5': 8, '10': 'shuffleEnabled'},
+    {
+      '1': 'source',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.PlaybackSource',
+      '10': 'source'
+    },
+    {'1': 'phone_name', '3': 9, '4': 1, '5': 9, '10': 'phoneName'},
   ],
 };
 
@@ -1033,7 +1106,9 @@ final $typed_data.Uint8List playerStateDescriptor = $convert.base64Decode(
     'gJUgltZWRpYVBhdGgSHwoLcG9zaXRpb25fbXMYAyABKANSCnBvc2l0aW9uTXMSHwoLZHVyYXRp'
     'b25fbXMYBCABKANSCmR1cmF0aW9uTXMSHwoLcGxheWxpc3RfaWQYBSABKARSCnBsYXlsaXN0SW'
     'QSNAoLcmVwZWF0X21vZGUYBiABKA4yEy5jYXJuaW5lLlJlcGVhdE1vZGVSCnJlcGVhdE1vZGUS'
-    'JwoPc2h1ZmZsZV9lbmFibGVkGAcgASgIUg5zaHVmZmxlRW5hYmxlZA==');
+    'JwoPc2h1ZmZsZV9lbmFibGVkGAcgASgIUg5zaHVmZmxlRW5hYmxlZBIvCgZzb3VyY2UYCCABKA'
+    '4yFy5jYXJuaW5lLlBsYXliYWNrU291cmNlUgZzb3VyY2USHQoKcGhvbmVfbmFtZRgJIAEoCVIJ'
+    'cGhvbmVOYW1l');
 
 @$core.Deprecated('Use playerEventDescriptor instead')
 const PlayerEvent$json = {
@@ -2389,3 +2464,144 @@ final $typed_data.Uint8List saveInstallSettingsRequestDescriptor =
         'ChpTYXZlSW5zdGFsbFNldHRpbmdzUmVxdWVzdBIaCghwYXNzd29yZBgBIAEoCVIIcGFzc3dvcm'
         'QSNwoHY2hhbmdlcxgCIAMoCzIdLmNhcm5pbmUuSW5zdGFsbFNldHRpbmdDaGFuZ2VSB2NoYW5n'
         'ZXMSGgoIbGFuZ3VhZ2UYAyABKAlSCGxhbmd1YWdl');
+
+@$core.Deprecated('Use bluetoothStatusDescriptor instead')
+const BluetoothStatus$json = {
+  '1': 'BluetoothStatus',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+    {'1': 'available', '3': 2, '4': 1, '5': 8, '10': 'available'},
+    {
+      '1': 'pairing_seconds_left',
+      '3': 3,
+      '4': 1,
+      '5': 13,
+      '10': 'pairingSecondsLeft'
+    },
+    {'1': 'connected_device', '3': 4, '4': 1, '5': 9, '10': 'connectedDevice'},
+  ],
+};
+
+/// Descriptor for `BluetoothStatus`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List bluetoothStatusDescriptor = $convert.base64Decode(
+    'Cg9CbHVldG9vdGhTdGF0dXMSGAoHZW5hYmxlZBgBIAEoCFIHZW5hYmxlZBIcCglhdmFpbGFibG'
+    'UYAiABKAhSCWF2YWlsYWJsZRIwChRwYWlyaW5nX3NlY29uZHNfbGVmdBgDIAEoDVIScGFpcmlu'
+    'Z1NlY29uZHNMZWZ0EikKEGNvbm5lY3RlZF9kZXZpY2UYBCABKAlSD2Nvbm5lY3RlZERldmljZQ'
+    '==');
+
+@$core.Deprecated('Use setBluetoothEnabledRequestDescriptor instead')
+const SetBluetoothEnabledRequest$json = {
+  '1': 'SetBluetoothEnabledRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetBluetoothEnabledRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBluetoothEnabledRequestDescriptor =
+    $convert.base64Decode(
+        'ChpTZXRCbHVldG9vdGhFbmFibGVkUmVxdWVzdBIYCgdlbmFibGVkGAEgASgIUgdlbmFibGVk');
+
+@$core.Deprecated('Use confirmPairingRequestDescriptor instead')
+const ConfirmPairingRequest$json = {
+  '1': 'ConfirmPairingRequest',
+  '2': [
+    {'1': 'accept', '3': 1, '4': 1, '5': 8, '10': 'accept'},
+  ],
+};
+
+/// Descriptor for `ConfirmPairingRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List confirmPairingRequestDescriptor =
+    $convert.base64Decode(
+        'ChVDb25maXJtUGFpcmluZ1JlcXVlc3QSFgoGYWNjZXB0GAEgASgIUgZhY2NlcHQ=');
+
+@$core.Deprecated('Use removePairedDeviceRequestDescriptor instead')
+const RemovePairedDeviceRequest$json = {
+  '1': 'RemovePairedDeviceRequest',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+  ],
+};
+
+/// Descriptor for `RemovePairedDeviceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List removePairedDeviceRequestDescriptor =
+    $convert.base64Decode(
+        'ChlSZW1vdmVQYWlyZWREZXZpY2VSZXF1ZXN0EhgKB2FkZHJlc3MYASABKAlSB2FkZHJlc3M=');
+
+@$core.Deprecated('Use bluetoothDeviceDescriptor instead')
+const BluetoothDevice$json = {
+  '1': 'BluetoothDevice',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'connected', '3': 3, '4': 1, '5': 8, '10': 'connected'},
+  ],
+};
+
+/// Descriptor for `BluetoothDevice`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List bluetoothDeviceDescriptor = $convert.base64Decode(
+    'Cg9CbHVldG9vdGhEZXZpY2USGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcxISCgRuYW1lGAIgAS'
+    'gJUgRuYW1lEhwKCWNvbm5lY3RlZBgDIAEoCFIJY29ubmVjdGVk');
+
+@$core.Deprecated('Use pairedDevicesDescriptor instead')
+const PairedDevices$json = {
+  '1': 'PairedDevices',
+  '2': [
+    {
+      '1': 'devices',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.carnine.BluetoothDevice',
+      '10': 'devices'
+    },
+    {'1': 'max_devices', '3': 2, '4': 1, '5': 13, '10': 'maxDevices'},
+  ],
+};
+
+/// Descriptor for `PairedDevices`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List pairedDevicesDescriptor = $convert.base64Decode(
+    'Cg1QYWlyZWREZXZpY2VzEjIKB2RldmljZXMYASADKAsyGC5jYXJuaW5lLkJsdWV0b290aERldm'
+    'ljZVIHZGV2aWNlcxIfCgttYXhfZGV2aWNlcxgCIAEoDVIKbWF4RGV2aWNlcw==');
+
+@$core.Deprecated('Use bluetoothEventDescriptor instead')
+const BluetoothEvent$json = {
+  '1': 'BluetoothEvent',
+  '2': [
+    {
+      '1': 'event',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.BluetoothEventType',
+      '10': 'event'
+    },
+    {
+      '1': 'status',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.carnine.BluetoothStatus',
+      '10': 'status'
+    },
+    {'1': 'seconds', '3': 3, '4': 1, '5': 13, '10': 'seconds'},
+    {'1': 'passkey', '3': 4, '4': 1, '5': 9, '10': 'passkey'},
+    {'1': 'device', '3': 5, '4': 1, '5': 9, '10': 'device'},
+    {
+      '1': 'failure',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.PairingFailure',
+      '10': 'failure'
+    },
+  ],
+};
+
+/// Descriptor for `BluetoothEvent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List bluetoothEventDescriptor = $convert.base64Decode(
+    'Cg5CbHVldG9vdGhFdmVudBIxCgVldmVudBgBIAEoDjIbLmNhcm5pbmUuQmx1ZXRvb3RoRXZlbn'
+    'RUeXBlUgVldmVudBIwCgZzdGF0dXMYAiABKAsyGC5jYXJuaW5lLkJsdWV0b290aFN0YXR1c1IG'
+    'c3RhdHVzEhgKB3NlY29uZHMYAyABKA1SB3NlY29uZHMSGAoHcGFzc2tleRgEIAEoCVIHcGFzc2'
+    'tleRIWCgZkZXZpY2UYBSABKAlSBmRldmljZRIxCgdmYWlsdXJlGAYgASgOMhcuY2FybmluZS5Q'
+    'YWlyaW5nRmFpbHVyZVIHZmFpbHVyZQ==');

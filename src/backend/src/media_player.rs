@@ -10,7 +10,8 @@ use tokio::sync::broadcast;
 
 use crate::audio_engine::{AudioEngine, Playback, RetryingAudioEngine, StreamStart};
 use crate::carnine::{
-    AudioEvent, AudioEventType, PlayerEvent, PlayerEventType, PlayerState, RepeatMode,
+    AudioEvent, AudioEventType, PlaybackSource, PlayerEvent, PlayerEventType, PlayerState,
+    RepeatMode,
 };
 use crate::cpal_audio_engine::CpalAudioEngine;
 
@@ -72,6 +73,8 @@ struct PhonePlayback {
     playback: Box<dyn Playback>,
     /// The phone's Bluetooth address.
     address: String,
+    /// What the phone calls itself, for the player state.
+    name: String,
 }
 
 /// The phone's own play and pause (AVRCP), by its address.
@@ -150,7 +153,7 @@ impl MediaPlayer {
     /// Plays the phone (#225). The last source started wins: the own music
     /// pauses where it is and does not come back on its own. Under a
     /// running announcement the phone starts lowered like the music.
-    pub fn start_phone(&self, start: StreamStart, address: &str) -> Result<()> {
+    pub fn start_phone(&self, start: StreamStart, address: &str, name: &str) -> Result<()> {
         let previous = self
             .phone
             .lock()
@@ -195,7 +198,9 @@ impl MediaPlayer {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(PhonePlayback {
             playback,
             address: address.to_owned(),
+            name: name.to_owned(),
         });
+        self.publish(PlayerEventType::PlayerSourceChanged, "phone playing");
         Ok(())
     }
 
@@ -212,6 +217,7 @@ impl MediaPlayer {
             if let Err(error) = phone.playback.stop() {
                 tracing::warn!(%error, "stopping the phone failed");
             }
+            self.publish(PlayerEventType::PlayerSourceChanged, "phone stopped");
         }
     }
 
@@ -294,6 +300,10 @@ impl MediaPlayer {
         if let Err(error) = phone.playback.stop() {
             tracing::warn!(%error, "stopping the phone failed");
         }
+        self.publish(
+            PlayerEventType::PlayerSourceChanged,
+            "the own music takes over",
+        );
     }
 
     pub fn set_announcement_levels(&self, levels: AnnouncementLevels) {
@@ -703,8 +713,24 @@ impl MediaPlayer {
             .unwrap_or_default()
     }
 
+    /// Name of the phone playing now.
+    pub fn phone_name(&self) -> Option<String> {
+        self.phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .map(|phone| phone.name.clone())
+    }
+
     pub fn player_state(&self) -> PlayerState {
+        let phone_name = self.phone_name();
         PlayerState {
+            source: if phone_name.is_some() {
+                PlaybackSource::Phone
+            } else {
+                PlaybackSource::Library
+            } as i32,
+            phone_name: phone_name.unwrap_or_default(),
             status: self.state().to_string(),
             media_path: self.media_path(),
             position_ms: self.position_ms(),
@@ -1979,7 +2005,10 @@ mod tests {
     fn at_music_level_0_the_phone_pauses_for_the_announcement_and_plays_on() {
         let levels = Levels::new();
         let asked = remote(&levels);
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         announce_silent(&levels);
         assert_eq!(*asked.lock().unwrap(), [format!("pause {PHONE}")]);
         // A second announcement does not pause twice.
@@ -2003,7 +2032,10 @@ mod tests {
     fn above_music_level_0_the_phone_is_only_lowered() {
         let levels = Levels::new();
         let asked = remote(&levels);
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         levels.player.set_announcement_levels(AnnouncementLevels {
             volume: 1.0,
             music_under: 0.3,
@@ -2032,7 +2064,10 @@ mod tests {
     fn own_music_during_the_announcement_keeps_the_phone_paused() {
         let levels = Levels::new();
         let asked = remote(&levels);
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         announce_silent(&levels);
         levels.player.execute("play", "").unwrap();
         levels.finish("/run/a.wav");
@@ -2048,7 +2083,10 @@ mod tests {
     fn with_rear_speakers_the_phone_plays_on_under_the_announcement() {
         let levels = Levels::with_rear_speakers();
         let asked = remote(&levels);
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         announce_silent(&levels);
         assert!(asked.lock().unwrap().is_empty());
     }
@@ -2078,7 +2116,10 @@ mod tests {
     fn the_phone_pauses_the_own_music_which_does_not_come_back_on_its_own() {
         let levels = Levels::new();
         levels.take();
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         assert_eq!(levels.take(), [(levels.track.clone(), 0.0)], "paused");
         assert_eq!(levels.player.state(), "paused");
         assert_eq!(levels.player.phone_address().as_deref(), Some(PHONE));
@@ -2094,12 +2135,47 @@ mod tests {
     }
 
     #[test]
+    fn the_player_state_says_when_the_phone_plays_and_which() {
+        use crate::carnine::{PlaybackSource, PlayerEventType};
+
+        let levels = Levels::new();
+        let mut events = levels.player.subscribe_events();
+        assert_eq!(
+            levels.player.player_state().source,
+            PlaybackSource::Library as i32
+        );
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
+        let state = levels.player.player_state();
+        assert_eq!(state.source, PlaybackSource::Phone as i32);
+        assert_eq!(state.phone_name, "Pixel");
+        assert_eq!(state.status, "paused", "the own music, paused");
+
+        levels.player.stop_phone();
+        let state = levels.player.player_state();
+        assert_eq!(state.source, PlaybackSource::Library as i32);
+        assert!(state.phone_name.is_empty());
+
+        let mut seen = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            seen.push(event.event);
+        }
+        let changes = seen
+            .iter()
+            .filter(|event| **event == PlayerEventType::PlayerSourceChanged as i32)
+            .count();
+        assert_eq!(changes, 2, "started and stopped: {seen:?}");
+    }
+
+    #[test]
     fn a_phone_that_fails_to_start_leaves_the_music_playing() {
         let levels = Levels::new();
         levels.take();
         assert!(levels
             .player
-            .start_phone(phone_start(false), PHONE)
+            .start_phone(phone_start(false), PHONE, "Pixel")
             .is_err());
         assert!(levels.take().is_empty());
         assert_eq!(levels.player.state(), "playing");
@@ -2114,7 +2190,10 @@ mod tests {
         levels
             .player
             .set_phone_remote(Box::new(RecordingRemote(record)));
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         levels.take();
 
         levels.player.execute("play", "").unwrap();
@@ -2127,7 +2206,10 @@ mod tests {
         assert_eq!(levels.player.phone_address(), None);
 
         // A new track takes over from the phone as well.
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         levels.take();
         levels.player.execute("play", &levels.track).unwrap();
         assert!(levels.take().contains(&("phone".to_string(), -1.0)));
@@ -2137,11 +2219,14 @@ mod tests {
     #[test]
     fn a_second_phone_start_replaces_the_first() {
         let levels = Levels::new();
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         levels.take();
         levels
             .player
-            .start_phone(phone_start(true), "11:22:33:44:55:66")
+            .start_phone(phone_start(true), "11:22:33:44:55:66", "Pixel")
             .unwrap();
         assert_eq!(levels.take(), [("phone".to_string(), -1.0)]);
         assert_eq!(
@@ -2157,7 +2242,10 @@ mod tests {
             volume: 1.0,
             music_under: 0.3,
         });
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         levels.take();
         assert!(levels
             .player
@@ -2181,7 +2269,10 @@ mod tests {
             .play_announcement("/run/a.wav", AnnouncementPriority::Maneuver)
             .unwrap());
         levels.take();
-        levels.player.start_phone(phone_start(true), PHONE).unwrap();
+        levels
+            .player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
         assert!(levels.take().contains(&("phone".to_string(), 0.3)));
     }
 

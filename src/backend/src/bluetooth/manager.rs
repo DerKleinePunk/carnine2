@@ -84,6 +84,10 @@ pub enum BluetoothEvent {
     },
     AdapterUnavailable,
     AdapterAvailable,
+    /// Switched on or off by the driver.
+    EnabledChanged {
+        enabled: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -438,6 +442,13 @@ impl<B: Bluez> Manager<B> {
             Command::ConfirmPairing(accept, reply) => {
                 let _ = reply.send(self.confirm(accept).await);
             }
+            // Without an adapter BlueZ knows no devices; say why.
+            Command::PairedDevices(reply) if !self.available => {
+                let _ = reply.send(Err(BluetoothError::Unavailable));
+            }
+            Command::RemoveDevice(_, reply) if !self.available => {
+                let _ = reply.send(Err(BluetoothError::Unavailable));
+            }
             Command::PairedDevices(reply) => {
                 let result = self.paired().await.map_err(BluetoothError::from);
                 let _ = reply.send(result);
@@ -462,6 +473,7 @@ impl<B: Bluez> Manager<B> {
         self.saved.enabled = Some(enabled);
         self.persist();
         info!(enabled, "bluetooth: switched by the driver");
+        self.emit(BluetoothEvent::EnabledChanged { enabled });
         if !enabled && self.window.is_some() {
             self.close_window(None).await;
         }
@@ -702,4 +714,4 @@ fn seconds_until(deadline: Instant) -> u32 {
 
 #[cfg(test)]
 #[path = "manager_tests.rs"]
-mod tests;
+pub(crate) mod tests;
