@@ -130,10 +130,11 @@ das Fenster mit der Oberfläche. Beim ersten Mal dauert das lange (siehe oben).
 Oberfläche und Backend zusammen. Läuft CarNine schon, lehnt ein zweiter Start
 ab.
 
-**Nach dem ersten Start:** Die Musikbibliothek ist zunächst leer. Auf der
-Seite **Medien** die Kachel **BIBLIOTHEK** öffnen und einmal **RESCAN**
-drücken ([Medien](medien.md#bibliothek)), dann liest CarNine den Musikordner
-ein (#286).
+**Musik:** Bei jedem Start liest CarNine den Musikordner im Hintergrund
+ein. Bei viel Musik dauert das etwas; bis dahin fehlen Lieder in der
+Bibliothek. Kommt während des Laufs neue Musik in den Ordner, auf der
+Seite **Medien** die Kachel **BIBLIOTHEK** öffnen und **RESCAN** drücken
+([Medien](medien.md#bibliothek)).
 
 **Neue Fassung holen:**
 
