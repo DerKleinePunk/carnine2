@@ -145,14 +145,14 @@ pub async fn start(
 }
 
 /// The phone's name from BlueZ, for the player state; asked from the
-/// phone-audio thread, which is not one of the runtime's.
-fn name_lookup(bluez: Arc<dbus::DbusBluez>) -> phone_audio::NameLookup {
-    use api::Bluez;
-
+/// phone-audio thread, which is not one of the runtime's. The time limit is
+/// made inside `block_on`: made outside, on that thread, it panics with "no
+/// reactor running" (carnine-pc 04.12.2026, the phone never played).
+fn name_lookup<B: api::Bluez>(bluez: Arc<B>) -> phone_audio::NameLookup {
     let runtime = tokio::runtime::Handle::current();
     Box::new(move |address| {
         let devices = runtime
-            .block_on(tokio::time::timeout(CALL_TIMEOUT, bluez.devices()))
+            .block_on(async { tokio::time::timeout(CALL_TIMEOUT, bluez.devices()).await })
             .ok()?
             .ok()?;
         devices
@@ -165,6 +165,22 @@ fn name_lookup(bluez: Arc<dbus::DbusBluez>) -> phone_audio::NameLookup {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As in the backend: asked from a plain thread, not the runtime's.
+    #[test]
+    fn the_phone_name_is_found_from_a_plain_thread() {
+        use crate::bluetooth::manager::tests::FakeBluez;
+
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let fake = FakeBluez::default();
+        fake.add_device("AA:BB:CC:DD:EE:0F", "Galaxy A55 5G", true);
+        let lookup = runtime.block_on(async { name_lookup(Arc::new(fake)) });
+        let found =
+            std::thread::spawn(move || (lookup("aa:bb:cc:dd:ee:0f"), lookup("11:22:33:44:55:66")))
+                .join()
+                .expect("the lookup does not panic");
+        assert_eq!(found, (Some("Galaxy A55 5G".to_string()), None));
+    }
 
     #[test]
     fn settings_follow_the_configuration() {
