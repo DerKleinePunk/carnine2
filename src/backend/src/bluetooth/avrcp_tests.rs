@@ -165,6 +165,7 @@ async fn commands_are_queued_without_waiting() {
     remote.pause(PHONE);
     remote.play(PHONE);
     remote.control(PhoneCommand::Next, None);
+    remote.stop(PHONE);
     remote.full_volume(PHONE);
     let expected = [
         RemoteCommand::Control {
@@ -178,6 +179,10 @@ async fn commands_are_queued_without_waiting() {
         RemoteCommand::Control {
             command: PhoneCommand::Next,
             address: None,
+        },
+        RemoteCommand::Control {
+            command: PhoneCommand::Stop,
+            address: Some(PHONE.into()),
         },
         RemoteCommand::FullVolume(PHONE.into()),
     ];

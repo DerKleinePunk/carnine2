@@ -79,8 +79,13 @@ struct PhonePlayback {
 
 /// The phone's own play and pause (AVRCP), by its address.
 pub trait PhoneRemote: Send + Sync {
+    /// Held for a moment, played on afterwards (announcements).
     fn pause(&self, address: &str);
     fn play(&self, address: &str);
+    /// Let go for good (the own music took over). Spotify keeps playing
+    /// after an AVRCP Pause and sends sound again after ~15 s; after Stop
+    /// it stays quiet (Michael's phone test 04.12.2026, decision A).
+    fn stop(&self, address: &str);
 }
 
 /// Which announcement wins when two meet: a turn instruction cuts an
@@ -296,7 +301,7 @@ impl MediaPlayer {
             return;
         };
         tracing::info!(address = %phone.address, "phone: the own music takes over");
-        self.with_phone_remote(|remote| remote.pause(&phone.address));
+        self.with_phone_remote(|remote| remote.stop(&phone.address));
         if let Err(error) = phone.playback.stop() {
             tracing::warn!(%error, "stopping the phone failed");
         }
@@ -1977,6 +1982,9 @@ mod tests {
         fn play(&self, address: &str) {
             self.0.lock().unwrap().push(format!("play {address}"));
         }
+        fn stop(&self, address: &str) {
+            self.0.lock().unwrap().push(format!("stop {address}"));
+        }
     }
 
     fn remote(levels: &Levels) -> Arc<Mutex<Vec<String>>> {
@@ -2202,7 +2210,7 @@ mod tests {
             [("phone".to_string(), -1.0), (levels.track.clone(), 1.0)],
             "the phone stops before the music comes back"
         );
-        assert_eq!(*asked.lock().unwrap(), [format!("pause {PHONE}")]);
+        assert_eq!(*asked.lock().unwrap(), [format!("stop {PHONE}")]);
         assert_eq!(levels.player.phone_address(), None);
 
         // A new track takes over from the phone as well.

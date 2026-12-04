@@ -39,6 +39,7 @@ trait MediaPlayer1 {
     fn pause(&self) -> zbus::Result<()>;
     fn next(&self) -> zbus::Result<()>;
     fn previous(&self) -> zbus::Result<()>;
+    fn stop(&self) -> zbus::Result<()>;
 }
 
 #[zbus::proxy(interface = "org.bluez.MediaTransport1", default_service = "org.bluez")]
@@ -57,6 +58,7 @@ pub enum PhoneCommand {
     Pause,
     Next,
     Previous,
+    Stop,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,6 +269,10 @@ impl PhoneRemote for DbusRemote {
     fn play(&self, address: &str) {
         self.control(PhoneCommand::Play, Some(address.to_owned()));
     }
+
+    fn stop(&self, address: &str) {
+        self.control(PhoneCommand::Stop, Some(address.to_owned()));
+    }
 }
 
 async fn objects(connection: &Connection) -> Result<Objects> {
@@ -312,6 +318,7 @@ async fn run(connection: &Connection, command: &RemoteCommand) -> Result<()> {
                 PhoneCommand::Pause => player.pause().await?,
                 PhoneCommand::Next => player.next().await?,
                 PhoneCommand::Previous => player.previous().await?,
+                PhoneCommand::Stop => player.stop().await?,
             }
         }
         RemoteCommand::FullVolume(address) => {
