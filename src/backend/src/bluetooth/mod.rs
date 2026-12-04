@@ -14,8 +14,13 @@ use crate::config::BluetoothConfig;
 use crate::database::{Database, SavedBluetoothState};
 
 pub mod api;
+// Used once the capture feeds the mixer, the next part of #225.
+#[allow(dead_code)]
+pub mod bluealsa;
 pub mod dbus;
 pub mod manager;
+#[allow(dead_code)]
+pub mod pacer;
 
 #[allow(unused_imports)]
 pub use manager::{
