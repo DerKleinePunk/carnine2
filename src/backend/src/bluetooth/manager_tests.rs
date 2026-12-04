@@ -1,0 +1,725 @@
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anyhow::{bail, Result};
+use tokio::sync::{broadcast, mpsc, oneshot};
+
+use super::*;
+use crate::bluetooth::api::{AdapterInfo, AgentRequest, Bluez, BluezSignal, DeviceInfo};
+
+const PHONE: &str = "AA:BB:CC:DD:EE:01";
+const OTHER: &str = "AA:BB:CC:DD:EE:02";
+
+#[derive(Default)]
+struct FakeState {
+    adapter: bool,
+    powered: bool,
+    alias: String,
+    window_open: bool,
+    agent: bool,
+    devices: Vec<DeviceInfo>,
+    calls: Vec<String>,
+    /// A call whose name starts with this never answers.
+    hang: Option<&'static str>,
+    /// A call whose name starts with this fails.
+    fail: Option<&'static str>,
+}
+
+#[derive(Clone, Default)]
+struct FakeBluez(Arc<Mutex<FakeState>>);
+
+impl FakeBluez {
+    fn with_adapter() -> Self {
+        let fake = Self::default();
+        fake.0.lock().unwrap().adapter = true;
+        fake
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
+        self.0.lock().unwrap()
+    }
+
+    fn add_device(&self, address: &str, name: &str, paired: bool) {
+        self.state().devices.push(DeviceInfo {
+            address: address.to_owned(),
+            name: name.to_owned(),
+            paired,
+            trusted: paired,
+            connected: false,
+        });
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.state().calls.clone()
+    }
+
+    async fn enter(&self, call: String) -> Result<()> {
+        let (hang, fail) = {
+            let mut state = self.state();
+            state.calls.push(call.clone());
+            (
+                state.hang.is_some_and(|prefix| call.starts_with(prefix)),
+                state.fail.is_some_and(|prefix| call.starts_with(prefix)),
+            )
+        };
+        if hang {
+            std::future::pending::<()>().await;
+        }
+        if fail {
+            bail!("refused");
+        }
+        Ok(())
+    }
+}
+
+impl Bluez for FakeBluez {
+    async fn adapter(&self) -> Result<Option<AdapterInfo>> {
+        self.enter("adapter".into()).await?;
+        let state = self.state();
+        Ok(state.adapter.then(|| AdapterInfo {
+            address: "00:11:22:33:44:55".into(),
+            powered: state.powered,
+        }))
+    }
+    async fn set_powered(&self, on: bool) -> Result<()> {
+        self.enter(format!("powered {on}")).await?;
+        self.state().powered = on;
+        Ok(())
+    }
+    async fn set_alias(&self, name: &str) -> Result<()> {
+        self.enter(format!("alias {name}")).await?;
+        self.state().alias = name.to_owned();
+        Ok(())
+    }
+    async fn set_pairing_window(&self, open: bool, seconds: u32) -> Result<()> {
+        self.enter(format!("window {open} {seconds}")).await?;
+        self.state().window_open = open;
+        Ok(())
+    }
+    async fn register_agent(&self) -> Result<()> {
+        self.enter("register agent".into()).await?;
+        self.state().agent = true;
+        Ok(())
+    }
+    async fn unregister_agent(&self) -> Result<()> {
+        self.enter("unregister agent".into()).await?;
+        self.state().agent = false;
+        Ok(())
+    }
+    async fn devices(&self) -> Result<Vec<DeviceInfo>> {
+        self.enter("devices".into()).await?;
+        Ok(self.state().devices.clone())
+    }
+    async fn set_trusted(&self, address: &str, trusted: bool) -> Result<()> {
+        self.enter(format!("trusted {address} {trusted}")).await?;
+        for device in &mut self.state().devices {
+            if device.address == address {
+                device.trusted = trusted;
+            }
+        }
+        Ok(())
+    }
+    async fn remove_device(&self, address: &str) -> Result<()> {
+        self.enter(format!("remove {address}")).await?;
+        self.state()
+            .devices
+            .retain(|device| device.address != address);
+        Ok(())
+    }
+    async fn connect(&self, address: &str) -> Result<()> {
+        self.enter(format!("connect {address}")).await
+    }
+}
+
+struct Rig {
+    fake: FakeBluez,
+    handle: BluetoothHandle,
+    events: broadcast::Receiver<BluetoothEvent>,
+    agent: mpsc::Sender<AgentRequest>,
+    signals: mpsc::Sender<BluezSignal>,
+    saved: Arc<Mutex<Vec<Saved>>>,
+    /// What the start reported.
+    start_events: Vec<BluetoothEvent>,
+}
+
+fn settings() -> Settings {
+    Settings {
+        name: "carnine".into(),
+        pairing_window: Duration::from_secs(120),
+        max_paired_devices: 2,
+        call_timeout: Duration::from_secs(5),
+        connect_timeout: Duration::from_secs(15),
+    }
+}
+
+/// The agent's answer to BlueZ. A request nobody answers fails the test
+/// instead of hanging it; the limit is beyond the pairing window.
+async fn answered(answer: oneshot::Receiver<bool>) -> bool {
+    tokio::time::timeout(Duration::from_secs(600), answer)
+        .await
+        .expect("BlueZ got no answer")
+        .expect("the answer was dropped")
+}
+
+async fn rig_with(fake: FakeBluez, enabled: bool, saved: Saved) -> Rig {
+    let (agent, agent_receiver) = mpsc::channel(4);
+    let (signals, signal_receiver) = mpsc::channel(4);
+    let saves = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&saves);
+    let handle = spawn(
+        Arc::new(fake.clone()),
+        settings(),
+        enabled,
+        saved,
+        Box::new(move |saved: &Saved| sink.lock().unwrap().push(saved.clone())),
+        agent_receiver,
+        signal_receiver,
+    );
+    let mut events = handle.subscribe();
+    // Let the start finish before the test acts.
+    handle.status().await.unwrap();
+    let mut start_events = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        start_events.push(event);
+    }
+    Rig {
+        fake,
+        handle,
+        events,
+        agent,
+        signals,
+        saved: saves,
+        start_events,
+    }
+}
+
+async fn rig() -> Rig {
+    rig_with(FakeBluez::with_adapter(), true, Saved::default()).await
+}
+
+impl Rig {
+    fn drain(&mut self) -> Vec<BluetoothEvent> {
+        let mut events = Vec::new();
+        while let Ok(event) = self.events.try_recv() {
+            events.push(event);
+        }
+        events
+    }
+
+    async fn confirm_request(&self, address: &str, passkey: u32) -> oneshot::Receiver<bool> {
+        let (reply, answer) = oneshot::channel();
+        self.agent
+            .send(AgentRequest::Confirm {
+                address: address.into(),
+                passkey,
+                reply,
+            })
+            .await
+            .unwrap();
+        // The request is handled before the next command.
+        self.handle.status().await.unwrap();
+        answer
+    }
+
+    async fn authorize(&self, address: &str, uuid: &str) -> bool {
+        let (reply, answer) = oneshot::channel();
+        self.agent
+            .send(AgentRequest::AuthorizeService {
+                address: address.into(),
+                uuid: uuid.into(),
+                reply,
+            })
+            .await
+            .unwrap();
+        answered(answer).await
+    }
+
+    async fn signal(&self, signal: BluezSignal) {
+        self.signals.send(signal).await.unwrap();
+        self.handle.status().await.unwrap();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn start_switches_the_adapter_on_named_and_closed() {
+    let rig = rig().await;
+    assert_eq!(rig.start_events, [BluetoothEvent::AdapterAvailable]);
+    let state = rig.fake.state();
+    assert!(state.powered);
+    assert_eq!(state.alias, "carnine");
+    assert!(!state.window_open);
+    assert!(!state.agent, "the agent only exists in the window");
+    // Closed first, whatever a crash left open.
+    assert_eq!(
+        state.calls[..2],
+        ["adapter".to_string(), "window false 0".to_string()]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn switched_off_by_default_the_radio_stays_off() {
+    let rig = rig_with(FakeBluez::with_adapter(), false, Saved::default()).await;
+    assert!(!rig.fake.state().powered);
+    assert!(!rig
+        .fake
+        .calls()
+        .iter()
+        .any(|call| call.starts_with("alias")));
+    assert_eq!(
+        rig.handle.start_pairing().await,
+        Err(BluetoothError::Disabled)
+    );
+    assert!(!rig.handle.status().await.unwrap().enabled);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_the_driver_switched_wins_over_the_default() {
+    let saved = Saved {
+        enabled: Some(true),
+        last_device: None,
+    };
+    let rig = rig_with(FakeBluez::with_adapter(), false, saved).await;
+    assert!(rig.fake.state().powered);
+}
+
+#[tokio::test(start_paused = true)]
+async fn switching_on_and_off_is_saved_and_applied() {
+    let rig = rig_with(FakeBluez::with_adapter(), false, Saved::default()).await;
+    let status = rig.handle.set_enabled(true).await.unwrap();
+    assert!(status.enabled);
+    assert!(rig.fake.state().powered);
+    rig.handle.set_enabled(false).await.unwrap();
+    assert!(!rig.fake.state().powered);
+    let saved: Vec<_> = rig
+        .saved
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|saved| saved.enabled)
+        .collect();
+    assert_eq!(saved, [Some(true), Some(false)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_last_phone_is_reconnected_at_start() {
+    let saved = Saved {
+        enabled: None,
+        last_device: Some(PHONE.into()),
+    };
+    let rig = rig_with(FakeBluez::with_adapter(), true, saved).await;
+    tokio::task::yield_now().await;
+    assert!(rig.fake.calls().contains(&format!("connect {PHONE}")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_phone_that_does_not_answer_does_not_hold_up_the_rest() {
+    let fake = FakeBluez::with_adapter();
+    fake.state().hang = Some("connect");
+    let saved = Saved {
+        enabled: None,
+        last_device: Some(PHONE.into()),
+    };
+    let rig = rig_with(fake, true, saved).await;
+    // Commands are answered while the connect hangs.
+    assert!(rig.handle.status().await.unwrap().enabled);
+    rig.handle.start_pairing().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_passkey_confirmed_on_the_screen_pairs_the_phone() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55 von Michael", false);
+    rig.handle.start_pairing().await.unwrap();
+    assert!(rig.fake.state().window_open);
+    assert!(rig.fake.state().agent);
+    assert!(rig.fake.calls().contains(&"window true 120".to_string()));
+
+    let answer = rig.confirm_request(PHONE, 30525).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await, "BlueZ gets the yes");
+
+    rig.fake.state().devices[0].paired = true;
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingWindowOpened { seconds: 120 },
+            BluetoothEvent::ConfirmPasskey {
+                passkey: "030525".into(),
+                device: "A55 von Michael".into()
+            },
+            BluetoothEvent::Paired {
+                device: "A55 von Michael".into()
+            },
+            BluetoothEvent::PairingWindowClosed,
+        ]
+    );
+    let state = rig.fake.state();
+    assert!(state.devices[0].trusted, "a paired phone is trusted");
+    assert!(!state.window_open);
+    assert!(!state.agent);
+    drop(state);
+    assert_eq!(
+        rig.saved
+            .lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .last_device
+            .as_deref(),
+        Some(PHONE)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn codes_that_do_not_match_refuse_and_close() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 111_111).await;
+    rig.handle.confirm_pairing(false).await.unwrap();
+    assert!(!answered(answer).await);
+    let events = rig.drain();
+    assert_eq!(
+        events[events.len() - 2..],
+        [
+            BluetoothEvent::PairingFailed {
+                reason: FailReason::Rejected
+            },
+            BluetoothEvent::PairingWindowClosed
+        ]
+    );
+    assert!(!rig.fake.state().window_open);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pairing_outside_the_window_is_refused() {
+    let mut rig = rig().await;
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    assert!(!answered(answer).await);
+    assert!(rig
+        .drain()
+        .iter()
+        .all(|event| !matches!(event, BluetoothEvent::ConfirmPasskey { .. })));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_pairing_at_the_same_time_is_refused() {
+    let rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let first = rig.confirm_request(PHONE, 1).await;
+    let second = rig.confirm_request(OTHER, 2).await;
+    assert!(!answered(second).await);
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(first).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_window_runs_out_and_refuses_what_waits() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 42).await;
+    tokio::time::sleep(Duration::from_secs(121)).await;
+    assert!(!answered(answer).await);
+    let events = rig.drain();
+    assert_eq!(
+        events[events.len() - 2..],
+        [
+            BluetoothEvent::PairingFailed {
+                reason: FailReason::Timeout
+            },
+            BluetoothEvent::PairingWindowClosed
+        ]
+    );
+    assert!(!rig.fake.state().window_open);
+    assert!(!rig.fake.state().agent);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unused_window_just_closes() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    assert_eq!(rig.handle.status().await.unwrap().pairing_seconds_left, 60);
+    tokio::time::sleep(Duration::from_secs(61)).await;
+    assert_eq!(rig.handle.status().await.unwrap().pairing_seconds_left, 0);
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingWindowOpened { seconds: 120 },
+            BluetoothEvent::PairingWindowClosed
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_tap_keeps_the_open_window() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    rig.handle.start_pairing().await.unwrap();
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingWindowOpened { seconds: 120 },
+            BluetoothEvent::PairingWindowOpened { seconds: 90 }
+        ]
+    );
+    assert_eq!(
+        rig.fake
+            .calls()
+            .iter()
+            .filter(|call| *call == "register agent")
+            .count(),
+        1
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancel_on_the_screen_closes_without_a_failure() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 7).await;
+    rig.handle.cancel_pairing().await.unwrap();
+    assert!(!answered(answer).await);
+    let events = rig.drain();
+    assert_eq!(events.last(), Some(&BluetoothEvent::PairingWindowClosed));
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, BluetoothEvent::PairingFailed { .. })));
+    assert_eq!(
+        rig.handle.confirm_pairing(true).await,
+        Err(BluetoothError::NothingToConfirm)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_phone_cancelling_fails_but_keeps_the_window() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let _answer = rig.confirm_request(PHONE, 7).await;
+    rig.agent.send(AgentRequest::Cancel).await.unwrap();
+    rig.handle.status().await.unwrap();
+    assert_eq!(
+        rig.drain().last(),
+        Some(&BluetoothEvent::PairingFailed {
+            reason: FailReason::Cancelled
+        })
+    );
+    assert!(rig.fake.state().window_open, "the driver may try again");
+    assert_eq!(
+        rig.handle.confirm_pairing(true).await,
+        Err(BluetoothError::NothingToConfirm)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_paired_list_is_limited() {
+    let rig = rig().await;
+    rig.fake.add_device(PHONE, "one", true);
+    rig.fake.add_device(OTHER, "two", true);
+    rig.fake
+        .add_device("AA:BB:CC:DD:EE:03", "seen, not paired", false);
+    assert_eq!(
+        rig.handle.start_pairing().await,
+        Err(BluetoothError::Limit(2))
+    );
+    assert!(!rig.fake.state().window_open);
+    assert_eq!(rig.handle.paired_devices().await.unwrap().len(), 2);
+    rig.handle.remove_device(OTHER).await.unwrap();
+    rig.handle.start_pairing().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn removing_forgets_the_last_phone() {
+    let saved = Saved {
+        enabled: None,
+        last_device: Some(PHONE.into()),
+    };
+    let rig = rig_with(FakeBluez::with_adapter(), true, saved).await;
+    rig.fake.add_device(PHONE, "one", true);
+    rig.handle.remove_device(PHONE).await.unwrap();
+    assert_eq!(rig.saved.lock().unwrap().last().unwrap().last_device, None);
+    assert_eq!(
+        rig.handle.remove_device(PHONE).await,
+        Err(BluetoothError::NotFound(PHONE.into()))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_audio_and_remote_control_for_paired_phones() {
+    let rig = rig().await;
+    rig.fake.add_device(PHONE, "one", true);
+    rig.fake.add_device(OTHER, "stranger", false);
+    for uuid in ALLOWED_SERVICES {
+        assert!(rig.authorize(PHONE, uuid).await, "{uuid}");
+    }
+    assert!(
+        rig.authorize(PHONE, "0000110B-0000-1000-8000-00805F9B34FB")
+            .await
+    );
+    for refused in [
+        "0000112d-0000-1000-8000-00805f9b34fb", // SIM access
+        "0000112f-0000-1000-8000-00805f9b34fb", // phone book
+        "00001105-0000-1000-8000-00805f9b34fb", // OBEX files
+        "00001115-0000-1000-8000-00805f9b34fb", // network
+        "0000111e-0000-1000-8000-00805f9b34fb", // hands-free
+    ] {
+        assert!(!rig.authorize(PHONE, refused).await, "{refused}");
+    }
+    assert!(
+        !rig.authorize(OTHER, ALLOWED_SERVICES[0]).await,
+        "not paired"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn connected_phones_are_reported_and_remembered() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.signal(BluezSignal::Connected {
+        address: PHONE.into(),
+    })
+    .await;
+    assert_eq!(
+        rig.handle
+            .status()
+            .await
+            .unwrap()
+            .connected_device
+            .as_deref(),
+        Some("A55")
+    );
+    assert_eq!(
+        rig.saved
+            .lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .last_device
+            .as_deref(),
+        Some(PHONE)
+    );
+    rig.signal(BluezSignal::Disconnected {
+        address: PHONE.into(),
+    })
+    .await;
+    assert_eq!(rig.handle.status().await.unwrap().connected_device, None);
+    let events = rig.drain();
+    assert!(events.contains(&BluetoothEvent::DeviceConnected {
+        device: "A55".into()
+    }));
+    assert!(events.contains(&BluetoothEvent::DeviceDisconnected {
+        device: "A55".into()
+    }));
+}
+
+#[tokio::test(start_paused = true)]
+async fn without_an_adapter_nothing_breaks() {
+    let mut rig = rig_with(FakeBluez::default(), true, Saved::default()).await;
+    let status = rig.handle.status().await.unwrap();
+    assert!(status.enabled);
+    assert!(!status.available);
+    assert_eq!(
+        rig.handle.start_pairing().await,
+        Err(BluetoothError::Unavailable)
+    );
+    // Switching works and is saved; it applies when an adapter comes.
+    rig.handle.set_enabled(true).await.unwrap();
+    assert!(!rig
+        .fake
+        .calls()
+        .iter()
+        .any(|call| call.starts_with("powered")));
+    rig.fake.state().adapter = true;
+    rig.signal(BluezSignal::AdapterAdded).await;
+    assert!(rig.handle.status().await.unwrap().available);
+    assert!(rig.fake.state().powered);
+    assert_eq!(rig.start_events, [BluetoothEvent::AdapterUnavailable]);
+    assert_eq!(rig.drain(), [BluetoothEvent::AdapterAvailable]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn bluetoothd_going_away_closes_the_window_and_refuses_what_waits() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 5).await;
+    rig.drain();
+    let calls_before = rig.fake.calls().len();
+    rig.signal(BluezSignal::AdapterRemoved).await;
+    assert!(!answered(answer).await);
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingWindowClosed,
+            BluetoothEvent::AdapterUnavailable
+        ]
+    );
+    // No BlueZ calls into a gone adapter.
+    assert_eq!(rig.fake.calls().len(), calls_before);
+    assert_eq!(rig.handle.status().await.unwrap().pairing_seconds_left, 0);
+    // The old window's end passes without a second close.
+    tokio::time::sleep(Duration::from_secs(200)).await;
+    rig.handle.status().await.unwrap();
+    assert!(rig.drain().is_empty());
+    assert_eq!(rig.fake.calls().len(), calls_before);
+    assert_eq!(
+        rig.handle.start_pairing().await,
+        Err(BluetoothError::Unavailable)
+    );
+    rig.signal(BluezSignal::AdapterAdded).await;
+    rig.handle.start_pairing().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hanging_bluetoothd_gets_an_error_in_time() {
+    let rig = rig().await;
+    rig.fake.state().hang = Some("register agent");
+    let result = rig.handle.start_pairing().await;
+    match result {
+        Err(BluetoothError::Bluez(error)) => {
+            assert!(error.contains("no answer within 5000 ms"), "{error}")
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(!rig.fake.state().window_open);
+    // The manager still answers.
+    rig.handle.status().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_window_unregisters_the_agent_again() {
+    let rig = rig().await;
+    rig.fake.state().fail = Some("window true");
+    assert!(matches!(
+        rig.handle.start_pairing().await,
+        Err(BluetoothError::Bluez(_))
+    ));
+    assert!(!rig.fake.state().agent);
+    assert_eq!(rig.handle.status().await.unwrap().pairing_seconds_left, 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_pairing_outside_the_window_is_not_trusted() {
+    let rig = rig().await;
+    rig.fake.add_device(PHONE, "one", true);
+    rig.fake.state().devices[0].trusted = false;
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+    assert!(!rig.fake.state().devices[0].trusted);
+}
+
+#[tokio::test(start_paused = true)]
+async fn switching_off_closes_an_open_window() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.handle.set_enabled(false).await.unwrap();
+    assert!(!rig.fake.state().window_open);
+    assert!(!rig.fake.state().powered);
+    assert!(rig.drain().contains(&BluetoothEvent::PairingWindowClosed));
+}

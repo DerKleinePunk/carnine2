@@ -30,6 +30,7 @@ mod audio_mixer;
 mod audio_output;
 mod audio_source;
 mod audio_volume;
+mod bluetooth;
 mod camera;
 mod config;
 mod controls;
@@ -2323,6 +2324,11 @@ async fn run() -> Result<()> {
         Arc::clone(&media_player),
     )));
 
+    // Kept for as long as the server runs; the manager stops with its last
+    // handle. The gRPC service follows (#225).
+    let _bluetooth =
+        bluetooth::start(&configuration.bluetooth, &configuration.media.database_path).await;
+
     let socket_mode = configuration.server.socket_permissions()?;
     if socket_mode != config::DEFAULT_SOCKET_MODE {
         // Loud on purpose: this is a deliberate weakening of the only thing
@@ -2641,6 +2647,7 @@ mod tests {
             display: Default::default(),
             voice: Default::default(),
             reverse_gear: Default::default(),
+            bluetooth: Default::default(),
             ui_drop_in_error: None,
         }
     }

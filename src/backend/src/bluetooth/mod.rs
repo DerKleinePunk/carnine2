@@ -1,0 +1,153 @@
+//! Bluetooth for music from the phone (#225): pairing with passkey
+//! comparison in a window the driver opens, the paired phones, and later
+//! the phone as a sound source and AVRCP.
+//! Plan: flutter_local_map docs/plan-musik-vom-handy.md.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+use tracing::{info, warn};
+
+use crate::config::BluetoothConfig;
+use crate::database::{Database, SavedBluetoothState};
+
+pub mod api;
+pub mod dbus;
+pub mod manager;
+
+#[allow(unused_imports)]
+pub use manager::{
+    BluetoothError, BluetoothEvent, BluetoothHandle, FailReason, Saved, Settings, Status,
+};
+
+/// Limit for each BlueZ call; bluetoothd answers in milliseconds when it
+/// is well.
+const CALL_TIMEOUT: Duration = Duration::from_secs(5);
+/// Limit for reconnecting the last phone at start; a phone out of reach
+/// takes BlueZ several seconds to give up on.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+
+pub fn settings(config: &BluetoothConfig) -> Settings {
+    Settings {
+        name: config.name.trim().to_owned(),
+        pairing_window: Duration::from_secs(u64::from(config.pairing_window_seconds)),
+        max_paired_devices: config.max_paired_devices,
+        call_timeout: CALL_TIMEOUT,
+        connect_timeout: CONNECT_TIMEOUT,
+    }
+}
+
+fn saved_from(state: SavedBluetoothState) -> Saved {
+    Saved {
+        enabled: state.enabled,
+        last_device: state.last_device,
+    }
+}
+
+fn state_from(saved: &Saved) -> SavedBluetoothState {
+    SavedBluetoothState {
+        enabled: saved.enabled,
+        last_device: saved.last_device.clone(),
+    }
+}
+
+fn load(database: &Path) -> Saved {
+    Database::open(database)
+        .and_then(|database| database.load_bluetooth_state())
+        .map(saved_from)
+        .unwrap_or_else(|error| {
+            warn!(error = %format!("{error:#}"), "bluetooth state not readable, using [bluetooth]");
+            Saved::default()
+        })
+}
+
+fn saver(database: PathBuf) -> manager::SaveFn {
+    Box::new(move |saved| {
+        let result = Database::open(&database)
+            .and_then(|database| database.save_bluetooth_state(&state_from(saved)));
+        if let Err(error) = result {
+            warn!(error = %format!("{error:#}"), "bluetooth state not saved");
+        }
+    })
+}
+
+/// Starts Bluetooth on the system bus. Without a system bus (WSL, a
+/// container) there is no Bluetooth and the backend runs on; without
+/// bluetoothd the manager waits for its adapter to appear.
+pub async fn start(config: &BluetoothConfig, database: &Path) -> Option<BluetoothHandle> {
+    let connection = match zbus::Connection::system().await {
+        Ok(connection) => connection,
+        Err(error) => {
+            info!(%error, "bluetooth: no system bus, Bluetooth is off");
+            return None;
+        }
+    };
+    let (agent_requests, agent) = mpsc::channel(4);
+    if let Err(error) = dbus::serve_agent(&connection, agent_requests).await {
+        warn!(error = %format!("{error:#}"), "bluetooth: no agent, Bluetooth is off");
+        return None;
+    }
+    let (signal_sender, signals) = mpsc::channel(32);
+    dbus::spawn_signals(connection.clone(), signal_sender);
+    Some(manager::spawn(
+        Arc::new(dbus::DbusBluez::new(connection)),
+        settings(config),
+        config.enabled,
+        load(database),
+        saver(database.to_path_buf()),
+        agent,
+        signals,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_follow_the_configuration() {
+        let config = BluetoothConfig {
+            enabled: true,
+            name: "  Jeep  ".into(),
+            pairing_window_seconds: 90,
+            max_paired_devices: 3,
+        };
+        let settings = settings(&config);
+        assert_eq!(settings.name, "Jeep");
+        assert_eq!(settings.pairing_window, Duration::from_secs(90));
+        assert_eq!(settings.max_paired_devices, 3);
+        assert_eq!(settings.call_timeout, CALL_TIMEOUT);
+        assert_eq!(settings.connect_timeout, CONNECT_TIMEOUT);
+    }
+
+    #[test]
+    fn the_state_is_saved_and_read_back() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-bluetooth-{}.sqlite3", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(load(&path), Saved::default());
+        let saved = Saved {
+            enabled: Some(true),
+            last_device: Some("AA:BB:CC:DD:EE:0F".into()),
+        };
+        saver(path.clone())(&saved);
+        assert_eq!(load(&path), saved);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn an_unreadable_database_falls_back_to_the_configuration() {
+        let dir =
+            std::env::temp_dir().join(format!("carnine-bluetooth-dir-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // A directory is no database: nothing loaded, saving only warns.
+        assert_eq!(load(&dir), Saved::default());
+        saver(dir.clone())(&Saved {
+            enabled: Some(true),
+            last_device: None,
+        });
+        let _ = std::fs::remove_dir(&dir);
+    }
+}
