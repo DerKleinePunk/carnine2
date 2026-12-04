@@ -19,10 +19,12 @@ set -euo pipefail
 #
 # Settings, all optional:
 #   CARNINE_MAPS_DIR        map folder (default ~/carnine-maps)
-#   CARNINE_MAP_TILES       MBTiles file (default: the first *.mbtiles there)
+#   CARNINE_MAP_TILES       MBTiles file (default: map.mbtiles there, else the
+#                           first *.mbtiles other than contours.mbtiles)
 #   CARNINE_NAMES_DATABASE  place names index (default: the first *_names.db there)
 #   CARNINE_MEDIA_DIR       music folder (default ~/Musik, else a sample song)
-#   CARNINE_REPLAY_FILE     NMEA tour for an own position (default: the one in local_map)
+#   CARNINE_REPLAY_FILE     NMEA tour for an own position (default: GPS-Adnan-Tour.txt
+#                           in the map folder, else the one in local_map)
 #   CARNINE_BUILD_JOBS      parallel compile jobs for the backend (default 2)
 # Own settings for the backend go into build/linux-dev/config.d/*.toml; the
 # config.toml beside it is written anew on every start.
@@ -44,8 +46,8 @@ MIN_RUST="1.88.0"
 MIN_DART="3.12.2"
 # Packages for Debian 13 (trixie). pulseaudio-utils brings pactl, which the
 # backend sets the volume with when amixer has no "PCM" control (PipeWire or
-# PulseAudio desktops).
-APT_PACKAGES="build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg alsa-utils pulseaudio-utils rsync git curl unzip xz-utils"
+# PulseAudio desktops); psmisc brings fuser, which tells a running backend.
+APT_PACKAGES="build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg alsa-utils pulseaudio-utils psmisc rsync git curl unzip xz-utils"
 
 MODE=build
 case "${1:-}" in
@@ -76,7 +78,7 @@ check_tools() {
   # Tool from a Debian package: command, then package.
   for tool in cc:build-essential clang:clang cmake:cmake ninja:ninja-build \
     pkg-config:pkg-config protoc:protobuf-compiler ffmpeg:ffmpeg ffprobe:ffmpeg \
-    amixer:alsa-utils rsync:rsync git:git curl:curl unzip:unzip xz:xz-utils; do
+    amixer:alsa-utils fuser:psmisc rsync:rsync git:git curl:curl unzip:unzip xz:xz-utils; do
     command -v "${tool%%:*}" >/dev/null 2>&1 || missing_packages+=("${tool#*:}")
   done
   if command -v pkg-config >/dev/null 2>&1; then
@@ -190,11 +192,20 @@ for tool in ffmpeg ffprobe amixer; do
   fi
 done
 
-# Map data: given, or the first file of its kind in the map folder.
+# Map data: given, or found in the map folder. The map package names the map
+# map.mbtiles and puts contours.mbtiles beside it, which the frontend reads
+# by itself and which must never become the map.
 first_file() {
-  find "$MAPS_DIR" -maxdepth 1 -type f -name "$1" 2>/dev/null | sort | head -n 1
+  find "$MAPS_DIR" -maxdepth 1 -type f -name "$1" ! -name contours.mbtiles 2>/dev/null | sort | head -n 1
 }
-MAP_TILES="${CARNINE_MAP_TILES:-$(first_file '*.mbtiles')}"
+MAP_TILES="${CARNINE_MAP_TILES:-}"
+if [[ -z "$MAP_TILES" ]]; then
+  if [[ -f "$MAPS_DIR/map.mbtiles" ]]; then
+    MAP_TILES="$MAPS_DIR/map.mbtiles"
+  else
+    MAP_TILES="$(first_file '*.mbtiles')"
+  fi
+fi
 NAMES_DATABASE="${CARNINE_NAMES_DATABASE:-$(first_file '*_names.db')}"
 if [[ -z "$MAP_TILES" || ! -f "$MAP_TILES" ]]; then
   log "WARNING: no map found (put an .mbtiles file into $MAPS_DIR or set CARNINE_MAP_TILES); the map stays empty"
@@ -205,7 +216,9 @@ if [[ -z "$NAMES_DATABASE" || ! -f "$NAMES_DATABASE" ]]; then
   NAMES_DATABASE=""
 fi
 MAP_REGION=""
-if [[ -n "$MAP_TILES" ]]; then
+# The file name says the region (hessen.mbtiles); the package's map.mbtiles
+# does not.
+if [[ -n "$MAP_TILES" && "$(basename "$MAP_TILES")" != map.mbtiles ]]; then
   MAP_REGION="$(basename "$MAP_TILES" .mbtiles)"
 fi
 
@@ -219,10 +232,13 @@ if [[ ! -d "$MEDIA_DIR" ]]; then
   fi
 fi
 
-# An own position: the replay tour local_map ships, from the revision the
-# frontend resolved (pub writes the hash with or without quotes). Without it
-# the map has no position.
+# An own position: the tour of the map package, else the one local_map ships,
+# from the revision the frontend resolved (pub writes the hash with or without
+# quotes). Without it the map has no position.
 REPLAY_FILE="${CARNINE_REPLAY_FILE:-}"
+if [[ -z "$REPLAY_FILE" && -f "$MAPS_DIR/GPS-Adnan-Tour.txt" ]]; then
+  REPLAY_FILE="$MAPS_DIR/GPS-Adnan-Tour.txt"
+fi
 if [[ -z "$REPLAY_FILE" ]]; then
   LOCAL_MAP_REF="$(grep -A6 '^  local_map:' "$FRONTEND_STAGING_DIR/pubspec.lock" 2>/dev/null | sed -n 's/^ *resolved-ref: "\{0,1\}\([0-9a-f]*\)"\{0,1\}$/\1/p')"
   REPLAY_FILE="${PUB_CACHE:-$HOME/.pub-cache}/git/flutter_local_map-$LOCAL_MAP_REF/scripts/GpsTest/GPS-Adnan-Tour.txt"
