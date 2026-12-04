@@ -93,6 +93,11 @@ impl Bluez for FakeBluez {
     }
     async fn set_pairing_window(&self, open: bool, seconds: u32) -> Result<()> {
         self.enter(format!("window {open} {seconds}")).await?;
+        // Like BlueZ: Discoverable and Pairable need a powered adapter
+        // (org.bluez.Error.Failed "Not Powered", seen on carnine-pc).
+        if !self.state().powered {
+            bail!("Not Powered");
+        }
         self.state().window_open = open;
         Ok(())
     }
@@ -253,10 +258,16 @@ async fn start_switches_the_adapter_on_named_and_closed() {
     assert_eq!(state.alias, "carnine");
     assert!(!state.window_open);
     assert!(!state.agent, "the agent only exists in the window");
-    // Closed first, whatever a crash left open.
+    // Powered first (BlueZ refuses the window on an adapter that is off,
+    // as the fake does), then closed, whatever a crash left open.
     assert_eq!(
-        state.calls[..2],
-        ["adapter".to_string(), "window false 0".to_string()]
+        state.calls[..4],
+        [
+            "adapter".to_string(),
+            "powered true".to_string(),
+            "window false 0".to_string(),
+            "alias carnine".to_string()
+        ]
     );
 }
 

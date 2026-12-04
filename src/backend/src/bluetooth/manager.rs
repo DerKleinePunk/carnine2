@@ -346,15 +346,18 @@ impl<B: Bluez> Manager<B> {
     }
 
     async fn bring_up(&mut self) -> Result<()> {
-        // Never pairable or visible on its own, whatever a crash left.
-        self.call("closing pairing", self.bluez.set_pairing_window(false, 0))
-            .await?;
         if !self.enabled {
+            // Switched off the adapter is neither visible nor pairable.
             self.call("switching the adapter off", self.bluez.set_powered(false))
                 .await?;
             return Ok(());
         }
+        // Power first: BlueZ refuses Discoverable/Pairable on an adapter
+        // that is off ("Not Powered", carnine-pc 04.12.2026).
         self.call("switching the adapter on", self.bluez.set_powered(true))
+            .await?;
+        // Never pairable or visible on its own, whatever a crash left.
+        self.call("closing pairing", self.bluez.set_pairing_window(false, 0))
             .await?;
         self.call(
             "setting the name",
