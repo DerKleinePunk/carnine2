@@ -17,6 +17,8 @@ pub mod api;
 // Used once the capture feeds the mixer, the next part of #225.
 #[allow(dead_code)]
 pub mod bluealsa;
+#[allow(dead_code)]
+pub mod capture;
 pub mod dbus;
 pub mod manager;
 #[allow(dead_code)]

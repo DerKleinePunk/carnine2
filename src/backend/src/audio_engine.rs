@@ -1,7 +1,25 @@
 use std::sync::Mutex;
 
 use anyhow::Result;
+use ringbuf::HeapCons;
 use tracing::{info, warn};
+
+/// A live source the mixer plays from a ring, e.g. the phone (#225). The
+/// engine owns it for as long as the playback runs.
+pub trait StreamSource: Send {
+    /// True once the source ended on its own and its ring was played.
+    fn is_finished(&self) -> bool {
+        false
+    }
+    fn stop(self: Box<Self>) -> Result<()>;
+}
+
+/// Starts a [`StreamSource`] at the mixer's sample rate, giving the ring's
+/// consumer to the mixer.
+// Used by the phone (#225) once the player starts it; remove then.
+#[allow(dead_code)]
+pub type StreamStart =
+    Box<dyn FnOnce(u32) -> Result<(Box<dyn StreamSource>, HeapCons<f32>)> + Send>;
 
 pub trait AudioEngine: Send + Sync {
     fn start(&self, input_path: &str) -> Result<Box<dyn Playback>>;
@@ -13,6 +31,14 @@ pub trait AudioEngine: Send + Sync {
     fn start_at(&self, input_path: &str, position_ms: i64) -> Result<Box<dyn Playback>> {
         let _ = position_ms;
         self.start(input_path)
+    }
+
+    /// Plays a live source, e.g. the phone (#225). An engine without a
+    /// mixer cannot.
+    #[allow(dead_code)] // until the player starts the phone (#225)
+    fn start_stream(&self, start: StreamStart) -> Result<Box<dyn Playback>> {
+        drop(start);
+        anyhow::bail!("this audio engine plays no live streams")
     }
 
     /// False while there is no output device to play on.
@@ -134,6 +160,10 @@ impl AudioEngine for RetryingAudioEngine {
 
     fn start_at(&self, input_path: &str, position_ms: i64) -> Result<Box<dyn Playback>> {
         self.with_engine(|engine| engine.start_at(input_path, position_ms))
+    }
+
+    fn start_stream(&self, start: StreamStart) -> Result<Box<dyn Playback>> {
+        self.with_engine(|engine| engine.start_stream(start))
     }
 
     fn shutdown(&self) -> Result<()> {

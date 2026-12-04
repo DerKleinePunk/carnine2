@@ -56,6 +56,9 @@ name = "cpal_engine_adapter_spike"
 [dependencies]
 anyhow = "1.0"
 chrono = "0.4"
+# Capture of the phone through bluealsa (#225); cpal cannot open the
+# device by name. Already in the tree through cpal.
+alsa = "0.11"
 cpal = "0.18"
 futures-util = "0.3"
 # statvfs for the disk usage in system_metrics; std exposes no free-space API.
