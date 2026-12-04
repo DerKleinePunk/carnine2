@@ -1,0 +1,147 @@
+# 28 – Music from the Phone (Bluetooth A2DP + AVRCP)
+
+**Status:** image and backend on `feature/handy-musik` (#225), planned for
+0.25.0; merged into `feature/backend` only after the 0.24.0 tag. The UI is
+#284. Not yet tried with a phone on the device; the parts without a radio
+are covered by unit tests. Binding plan: flutter_local_map
+`docs/plan-musik-vom-handy.md` (Fassung 4b), pairing shared with
+`docs/plan-ble-kopplung.md` (Fassung 3).
+
+The driver pairs a phone once by comparing a six-digit code on the car's
+screen with the one on the phone. From then on the phone's music plays
+through CarNine: through the backend's own mixer, so announcements still
+lower it and the AC-3 and four-speaker outputs work as for the own music.
+The phone's buttons (play, pause, next, previous) and its track show on
+the media page.
+
+## Who does what
+
+| Part | Where | Job |
+|---|---|---|
+| bluetoothd (BlueZ 5.82) | image, `resources/debos/carnine-bluetooth.sh` | the radio, pairing, profiles; only pairable while the backend opens the window |
+| bluez-alsa (`bluealsa -p a2dp-sink`) | image | receives the phone's A2DP stream and offers it as an ALSA PCM; `bluealsa-aplay` is masked, nothing else touches the sound card |
+| Pairing manager | backend, `src/backend/src/bluetooth/manager.rs` | the rules: window, code, limit, trusted, reconnect; behind the `Bluez` trait |
+| BlueZ side | `bluetooth/dbus.rs` | the trait over zbus, the agent `org.bluez.Agent1`, BlueZ's signals |
+| Phone streams | `bluetooth/bluealsa.rs`, `phone_audio.rs` | which phone sends sound (`Running`), start and stop |
+| Capture and buffer | `bluetooth/capture.rs`, `pacer.rs` | ALSA capture of the bluealsa PCM, buffer, clock, gain, limiter |
+| Player | `src/backend/src/media_player.rs` | the source rules and announcements |
+| Remote control | `bluetooth/avrcp.rs` | AVRCP: play, pause, next, previous, track, full volume |
+| gRPC | `bluetooth/service.rs` | `BluetoothService` for the UI |
+
+## Pairing
+
+- Bluetooth is **off** by default (`[bluetooth] enabled = false`); the
+  driver switches it on in the options, which is saved in the media
+  database (schema 17, table `bluetooth_state`) and wins over the file.
+- "Handy koppeln" opens a window of `pairing_window_seconds` (120 s): the
+  car is visible and pairable only then (`AlwaysPairable = false`,
+  `DiscoverableTimeout` set). A tap while it is open keeps it.
+- The agent (capability **DisplayYesNo**) is registered only while the
+  window is open. `RequestConfirmation` becomes the event
+  `BLUETOOTH_CONFIRM_PASSKEY` with the six digits (zero-padded); the
+  backend waits for `ConfirmPairing(true|false)` until the window ends.
+  Just Works, PIN and passkey entry are refused, also by the image
+  (`SecureConnections = only`, `JustWorksRepairing = never`).
+- One request at a time; a second phone asking meanwhile is refused.
+- A paired phone is set trusted and remembered as the last phone, which is
+  connected again at start. Services are authorized only for paired phones
+  and only A2DP and AVRCP (UUIDs 110b, 110c, 110d, 110e).
+- At `max_paired_devices` (5) the window does not open
+  (`RESOURCE_EXHAUSTED`); one has to be removed first.
+- Every BlueZ call has its own limit (5 s, reconnecting 15 s). Without an
+  adapter, or when bluetoothd stops, nothing crashes: the backend reports
+  `BLUETOOTH_ADAPTER_UNAVAILABLE` and sets the adapter up again when it
+  comes back.
+
+## The phone as a sound source
+
+- bluez-alsa 4.x exports each stream as `org.bluealsa.PCM1` through the
+  ObjectManager at `/org/bluealsa` (the plan's `PCMAdded` is the 3.x
+  name). A phone's music is transport `A2DP-sink`, mode `source`, rate in
+  `Sampling` (44.1 kHz SBC in the pre-test).
+- A connected phone has its PCM all the time; only when sound flows
+  (`Running`) does it become the source, so connecting alone never pauses
+  the own music.
+- The backend captures `bluealsa:DEV=<address>,PROFILE=a2dp` with the
+  alsa crate (cpal cannot open the device by name) on its own thread.
+- The phone sends in bursts every 130–145 ms on its own clock. The pacer
+  keeps `buffer_ms` (500) ahead, converts to the mixer's rate and speeds up
+  or slows down by at most 0.5 % from the fill averaged over 4 s. When it
+  runs dry it fades out within 10 ms and fades in again once half the
+  buffer is there. Missing time, the longest gap and dropouts are logged
+  once a minute when there were any ("phone: sound missing in the last
+  minute").
+- A feed thread keeps the mixer's ring at 40 ms; the mixer never waits.
+- Level: when the phone starts, its AVRCP volume goes to full
+  (`MediaTransport1.Volume = 127`); then `phone_gain_db` (default +10 dB,
+  from the hearing test of 2026-11-23) with a soft limiter that bends
+  everything above 0.8 and never goes above 0.98.
+- The mixer takes stream sources by whole frames only (since 10ea5d8, also
+  in 0.24.0 as PR #283): half a frame in the ring used to swap left and
+  right.
+
+## Rules between the sources
+
+- **The last one started wins.** The phone starting pauses the own music
+  where it is; it does not come back on its own when the phone stops.
+- Playing or resuming the own music stops the phone's sound and pauses the
+  phone (AVRCP).
+- **Announcements** lower the phone like the music (`music_under_percent`,
+  also when it starts under one). At 0 % the phone is paused over AVRCP and
+  played again afterwards, only if this pause was the backend's and the own
+  music did not take over meanwhile. With rear speakers the phone plays on
+  there, like the music.
+- `PlayerState.source` says `PLAYBACK_SOURCE_PHONE` with `phone_name`; a
+  change goes out as `PLAYER_SOURCE_CHANGED`.
+
+## Configuration
+
+```toml
+[bluetooth]
+enabled = false                # the driver switches it in the options
+name = "carnine"               # what phones show
+pairing_window_seconds = 120   # 30 to 600
+max_paired_devices = 5         # 1 to 20
+a2dp = true                    # music from the phone through the mixer
+buffer_ms = 500                # 100 to 1500; more rides out longer gaps, delays as much
+phone_gain_db = 10.0           # -20 to 20
+```
+
+The image sets `/etc/bluetooth/main.conf` (`ControllerMode = dual`,
+`SecureConnections = only`, `JustWorksRepairing = never`, `Privacy =
+device`, `AlwaysPairable = false`, `DiscoverableTimeout`/`PairableTimeout
+= 120`, `Name = carnine`, `Class = 0x240420`), runs bluetoothd with
+`--noplugin=sap` and bluealsa as `a2dp-sink` only, unblocks Bluetooth in
+rfkill at boot and lets the backend want (not require) `bluetooth.service`.
+The built-in WLAN stays on; a USB WLAN stick (RTL8822BU) is only installed.
+
+## gRPC and the command line
+
+`BluetoothService` in `src/proto/carnine.proto`: `GetBluetoothStatus`,
+`SetBluetoothEnabled`, `StreamBluetoothEvents` (status snapshot first),
+`StartPairing`, `CancelPairing`, `ConfirmPairing`, `ListPairedDevices`,
+`RemovePairedDevice`, `ControlPhone`, `GetPhoneTrack`. Without a system
+bus the service still answers: `available = false`, FAILED_PRECONDITION
+for actions, an empty track.
+
+`media_grpc_client` (examples): `bt-status`, `bt-enable on|off`,
+`bt-events [count]`, `bt-pair`, `bt-pair-cancel`, `bt-confirm yes|no`,
+`bt-devices`, `bt-remove <address>`, `bt-phone play|pause|next|previous`,
+`bt-track`; `state` shows the source. Pairing by hand: `bt-events` in one
+shell, `bt-pair` in another, then `bt-confirm yes` once the code matches
+the phone.
+
+## Tests
+
+Unit tests without a radio: the manager against a fake BlueZ (window,
+code, refusals, limit, reconnect, adapter gone, hanging bluetoothd), the
+D-Bus translation and the agent, the pacer with a simulated phone (bursts
+below the buffer play without a pause, a 0.6 s gap at 500 ms is one pause
+with fades, a clock off by 0.1 % plays ten minutes without a dropout), the
+capture through the real engine, the source rules and announcements in the
+player, AVRCP path finding and the service end to end through the manager.
+Each part was counter-checked by planting mistakes.
+
+Still to do on the device: pairing, sound, announcements over the phone's
+music, AVRCP, getting in and out of the car, bluetoothd restart, the phone
+as hotspot at the same time, four-speaker and AC-3 output.
