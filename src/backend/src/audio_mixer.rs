@@ -1,5 +1,8 @@
 use anyhow::{bail, Result};
-use ringbuf::{traits::Consumer, HeapCons};
+use ringbuf::{
+    traits::{Consumer, Observer},
+    HeapCons,
+};
 
 pub const CHANNELS: usize = 2;
 /// Front left/right plus rear left/right, what [`AudioMixer::render_surround`]
@@ -173,8 +176,14 @@ impl AudioMixer {
                     source.position += CHANNELS;
                     values
                 } else if let Some(consumer) = source.consumer.as_mut() {
+                    // Whole frames only: a producer that filled the ring
+                    // up to half a frame must not have its left sample
+                    // played on both sides and every later frame swapped.
+                    if consumer.occupied_len() < CHANNELS {
+                        continue;
+                    }
                     let left = consumer.try_pop().unwrap_or(0.0);
-                    let right = consumer.try_pop().unwrap_or(left);
+                    let right = consumer.try_pop().unwrap_or(0.0);
                     (left, right)
                 } else {
                     continue;
@@ -323,6 +332,31 @@ mod tests {
             occupied_once_muted,
             "a fully muted source must stop draining its ring buffer, not just its audible output"
         );
+    }
+
+    #[test]
+    fn a_stream_with_half_a_frame_waits_for_the_other_half() {
+        use ringbuf::{
+            traits::{Producer, Split},
+            HeapRb,
+        };
+
+        let mut mixer = AudioMixer::new(48_000, 0);
+        let ring = HeapRb::<f32>::new(8);
+        let (mut producer, consumer) = ring.split();
+        // One frame and the left half of the next, as push_slice leaves it
+        // when the ring fills up mid-frame.
+        producer.push_slice(&[0.1, -0.1, 0.2]);
+        mixer.add_stream_source(consumer, 1.0).unwrap();
+
+        let mut output = [9.0; 2 * CHANNELS];
+        mixer.render(&mut output).unwrap();
+        assert_eq!(output, [0.1, -0.1, 0.0, 0.0], "the half frame waits");
+
+        producer.push_slice(&[-0.2, 0.3, -0.3]);
+        let mut output = [9.0; 2 * CHANNELS];
+        mixer.render(&mut output).unwrap();
+        assert_eq!(output, [0.2, -0.2, 0.3, -0.3], "left stays left");
     }
 
     #[test]
