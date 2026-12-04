@@ -23,6 +23,9 @@ struct FakeState {
     hang: Option<&'static str>,
     /// A call whose name starts with this fails.
     fail: Option<&'static str>,
+    /// The next this many calls to power the adapter fail "Busy", as right
+    /// after bluetoothd started (seen on carnine-pc).
+    busy: u32,
 }
 
 #[derive(Clone, Default)]
@@ -57,9 +60,13 @@ impl FakeBluez {
         let (hang, fail) = {
             let mut state = self.state();
             state.calls.push(call.clone());
+            let busy = call.starts_with("powered") && state.busy > 0;
+            if busy {
+                state.busy -= 1;
+            }
             (
                 state.hang.is_some_and(|prefix| call.starts_with(prefix)),
-                state.fail.is_some_and(|prefix| call.starts_with(prefix)),
+                busy || state.fail.is_some_and(|prefix| call.starts_with(prefix)),
             )
         };
         if hang {
@@ -691,6 +698,8 @@ async fn bluetoothd_going_away_closes_the_window_and_refuses_what_waits() {
     rig.drain();
     let calls_before = rig.fake.calls().len();
     rig.signal(BluezSignal::AdapterRemoved).await;
+    // bluetoothd going away is reported twice by BlueZ (seen on carnine-pc).
+    rig.signal(BluezSignal::AdapterRemoved).await;
     assert!(!answered(answer).await);
     assert_eq!(
         rig.drain(),
@@ -763,4 +772,33 @@ async fn switching_off_closes_an_open_window() {
     assert!(!rig.fake.state().window_open);
     assert!(!rig.fake.state().powered);
     assert!(rig.drain().contains(&BluetoothEvent::PairingWindowClosed));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_busy_adapter_right_after_bluetoothd_started_is_set_up_again() {
+    for enabled in [true, false] {
+        let fake = FakeBluez::with_adapter();
+        fake.state().busy = 2;
+        // Switched off: bluetoothd powered the adapter on by itself.
+        fake.state().powered = !enabled;
+        let rig = rig_with(fake, enabled, Saved::default()).await;
+        assert_eq!(rig.fake.state().powered, enabled, "enabled {enabled}");
+        let tries = rig
+            .fake
+            .calls()
+            .iter()
+            .filter(|call| call.starts_with("powered"))
+            .count();
+        assert_eq!(tries, 3, "enabled {enabled}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_stays_busy_is_given_up_on_and_nothing_hangs() {
+    let fake = FakeBluez::with_adapter();
+    fake.state().busy = 100;
+    let rig = rig_with(fake, true, Saved::default()).await;
+    assert!(!rig.fake.state().powered);
+    assert_eq!(rig.start_events, [BluetoothEvent::AdapterAvailable]);
+    rig.handle.status().await.unwrap();
 }

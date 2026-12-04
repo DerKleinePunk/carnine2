@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use anyhow::{anyhow, Context, Result};
 use tokio::sync::{broadcast, mpsc, oneshot};
-use tokio::time::{sleep_until, timeout, Instant};
-use tracing::{info, warn};
+use tokio::time::{sleep, sleep_until, timeout, Instant};
+use tracing::{debug, info, warn};
 
 use super::api::{AgentRequest, Bluez, BluezSignal, DeviceInfo};
 
@@ -211,6 +211,11 @@ impl BluetoothHandle {
     }
 }
 
+/// How often setting the adapter up is tried when it appears.
+const BRING_UP_TRIES: u32 = 5;
+/// Pause between those tries.
+const BRING_UP_RETRY: Duration = Duration::from_secs(1);
+
 /// Where the saved state goes; the database in the backend.
 pub type SaveFn = Box<dyn Fn(&Saved) + Send + Sync>;
 
@@ -339,8 +344,22 @@ impl<B: Bluez> Manager<B> {
             return;
         };
         self.available = true;
-        if let Err(error) = self.bring_up().await {
-            warn!(error = %format!("{error:#}"), adapter = %adapter.address, "bluetooth: setting up the adapter failed");
+        // Right after bluetoothd started, BlueZ answers "Busy" for a moment
+        // while it sets the adapter up itself (carnine-pc 04.12.2026).
+        let mut tries = 1;
+        loop {
+            match self.bring_up().await {
+                Ok(()) => break,
+                Err(error) if tries < BRING_UP_TRIES => {
+                    debug!(error = %format!("{error:#}"), tries, "bluetooth: adapter not ready, trying again");
+                    tries += 1;
+                    sleep(BRING_UP_RETRY).await;
+                }
+                Err(error) => {
+                    warn!(error = %format!("{error:#}"), adapter = %adapter.address, "bluetooth: setting up the adapter failed");
+                    break;
+                }
+            }
         }
         self.emit(BluetoothEvent::AdapterAvailable);
     }
@@ -653,6 +672,11 @@ impl<B: Bluez> Manager<B> {
                 }
             }
             BluezSignal::AdapterRemoved => {
+                // bluetoothd going away says so twice: the adapter's
+                // InterfacesRemoved and its name leaving the bus.
+                if !self.available {
+                    return;
+                }
                 if let Some(pending) = self.pending.take() {
                     let _ = pending.reply.send(false);
                 }
