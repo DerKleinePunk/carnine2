@@ -895,6 +895,35 @@ impl MediaServiceImpl {
         Ok(())
     }
 
+    /// `[media] rescan_on_start` (#286): reads the media folders once in the
+    /// background, as the "Rescan" button would, so a fresh library is
+    /// filled without anyone pressing it. Clients listening on
+    /// `StreamLibraryEvents` see the scan like any other.
+    fn spawn_start_scan(&self) -> tokio::task::JoinHandle<()> {
+        let service = self.clone();
+        tokio::task::spawn_blocking(move || {
+            info!(folders = service.media_folders.len(), "media scan at start");
+            match service.scan_events() {
+                Ok(events) => {
+                    if let Some(last) = events.last() {
+                        info!(
+                            imported = last.imported,
+                            completed = last.event == LibraryEventType::LibraryScanCompleted as i32,
+                            "media scan at start finished"
+                        );
+                    }
+                    for event in events {
+                        if event.event == LibraryEventType::LibraryError as i32 {
+                            warn!(path = %event.path, message = %event.message, "media scan at start");
+                        }
+                        let _ = service.library_events.send(event);
+                    }
+                }
+                Err(error) => warn!(%error, "media scan at start failed"),
+            }
+        })
+    }
+
     /// Makes running scans and imports stop after the current file.
     fn cancel_scans(&self) {
         self.scan_cancel.store(true, Ordering::Relaxed);
@@ -2305,6 +2334,9 @@ async fn run() -> Result<()> {
     audio_volume.start();
     media_service.restore_resume_state()?;
     media_service.spawn_resume_saver();
+    if configuration.media.rescan_on_start {
+        media_service.spawn_start_scan();
+    }
     storage_events::spawn(Arc::new(media_service.clone()));
     let media_player = Arc::clone(&media_service.player);
     MediaPlayer::spawn_completion_watcher(Arc::clone(&media_player));
@@ -3658,6 +3690,50 @@ mod tests {
         assert_eq!(
             events[2].as_ref().expect("complete event").event,
             LibraryEventType::LibraryScanCompleted as i32
+        );
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[tokio::test]
+    async fn start_scan_fills_the_library_and_reports_it() {
+        let folder =
+            std::env::temp_dir().join(format!("carnine-start-scan-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("media folder should be created");
+        std::fs::write(folder.join("start-song.mp3"), b"test").expect("media file");
+        let database_path = folder.join("media.sqlite3");
+        let service = MediaServiceImpl::with_player(
+            MediaPlayer::with_engine(Box::new(FakeAudioEngine)),
+            database_path.clone(),
+            vec![folder.clone()],
+            vec!["mp3".to_string()],
+            "restore_paused".to_string(),
+            PathBuf::from("/tmp/carnine-covers"),
+        );
+        let mut events = service.library_events.subscribe();
+
+        service
+            .spawn_start_scan()
+            .await
+            .expect("start scan should finish");
+
+        let mut kinds = Vec::new();
+        while let Ok(event) = events.try_recv() {
+            kinds.push(event.event);
+        }
+        assert_eq!(
+            kinds,
+            vec![
+                LibraryEventType::LibraryScanStarted as i32,
+                LibraryEventType::LibraryProgress as i32,
+                LibraryEventType::LibraryScanCompleted as i32,
+            ]
+        );
+        let database = database::Database::open(&database_path).expect("database");
+        assert_eq!(
+            database.search_media("").expect("media list").len(),
+            1,
+            "the start scan should have imported the file"
         );
         let _ = std::fs::remove_dir_all(folder);
     }

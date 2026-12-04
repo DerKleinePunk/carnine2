@@ -1809,9 +1809,12 @@ What is missing compared with the car:
   flutter_map. Likewise the reversing camera.
 - **Spoken announcements, GPS mouse, power supply, Bluetooth:** not
   configured.
-- **Music library:** the backend does not scan at start, whatever
-  `rescan_on_start` says (#286). On a fresh start the library is empty until
-  "Rescan" on the media page reads the music folder.
+- **Music library:** the script sets `rescan_on_start = true`, so the backend
+  reads the music folder once in the background at every start (#286); the
+  log says `media scan at start finished` with the number imported. Music
+  added while it runs needs "Rescan" on the media page. The image keeps
+  `rescan_on_start = false`: in the car the library stays in the database and
+  a USB import reads it in.
 - **Volume:** the backend tries `amixer` on the `PCM` control first and falls
   back to `pactl`. A sound card whose mixer calls it differently is set with
   `mixer_control` in a drop-in (see [Audio output](#audio-output)).
