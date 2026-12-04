@@ -103,17 +103,33 @@ impl Follower {
 pub fn spawn(mut events: mpsc::Receiver<PcmEvent>, output: Arc<dyn PhoneOutput>) {
     let started = std::thread::Builder::new()
         .name("phone-audio".into())
-        .spawn(move || {
-            let mut follower = Follower::default();
-            while let Some(event) = events.blocking_recv() {
-                follower.handle(event, output.as_ref());
-            }
-            if follower.playing().is_some() {
-                output.stop();
-            }
-        });
+        .spawn(move || follow(|| events.blocking_recv(), output.as_ref()));
     if let Err(error) = started {
         warn!(%error, "phone: no thread for the phone's sound");
+    }
+}
+
+/// Handles events until there are none. A panic while handling one is
+/// logged and the next event handled: one panic used to end the thread,
+/// and with it the phone's sound until the backend restarted (carnine-pc
+/// 04.12.2026).
+pub(crate) fn follow(mut next: impl FnMut() -> Option<PcmEvent>, output: &dyn PhoneOutput) {
+    let mut follower = Follower::default();
+    while let Some(event) = next() {
+        let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            follower.handle(event.clone(), output)
+        }));
+        if let Err(panic) = handled {
+            let message = panic
+                .downcast_ref::<&str>()
+                .map(|text| text.to_string())
+                .or_else(|| panic.downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            tracing::error!(?event, %message, "phone: handling an event panicked; going on");
+        }
+    }
+    if follower.playing().is_some() {
+        output.stop();
     }
 }
 
@@ -241,6 +257,46 @@ mod tests {
             path: pcm(n, false).path,
             running,
         }
+    }
+
+    /// Panics on the first start, works after.
+    #[derive(Default)]
+    struct Fragile {
+        starts: Mutex<u32>,
+        stops: Mutex<u32>,
+    }
+
+    impl PhoneOutput for Fragile {
+        fn start(&self, _pcm: &PhonePcm) -> Result<()> {
+            let mut starts = self.starts.lock().unwrap();
+            *starts += 1;
+            if *starts == 1 {
+                drop(starts);
+                panic!("no reactor running");
+            }
+            Ok(())
+        }
+        fn stop(&self) {
+            *self.stops.lock().unwrap() += 1;
+        }
+    }
+
+    #[test]
+    fn a_panic_does_not_end_the_phones_sound() {
+        let output = Fragile::default();
+        let mut events = std::collections::VecDeque::from([
+            PcmEvent::Added(pcm(1, true)),
+            running(1, false),
+            running(1, true),
+        ]);
+        follow(|| events.pop_front(), &output);
+        assert_eq!(
+            *output.starts.lock().unwrap(),
+            2,
+            "tried again after the panic"
+        );
+        // It played when the events ran out, so it is stopped.
+        assert_eq!(*output.stops.lock().unwrap(), 1);
     }
 
     #[test]

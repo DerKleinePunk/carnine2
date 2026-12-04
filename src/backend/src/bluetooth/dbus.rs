@@ -312,8 +312,16 @@ impl Bluez for DbusBluez {
     }
 
     async fn devices(&self) -> Result<Vec<DeviceInfo>> {
-        let adapter = self.adapter_path()?;
-        Ok(devices_below(&self.objects().await?, &adapter))
+        let objects = self.objects().await?;
+        // Asked before the manager read the adapter (the phone's name right
+        // after a start, carnine-pc 04.12.2026): find it here.
+        let adapter = match self.adapter_path() {
+            Ok(adapter) => adapter,
+            Err(_) => first_adapter(&objects)
+                .map(|(path, _)| path.as_str().to_owned())
+                .ok_or_else(|| anyhow!("no Bluetooth adapter"))?,
+        };
+        Ok(devices_below(&objects, &adapter))
     }
 
     async fn set_trusted(&self, address: &str, trusted: bool) -> Result<()> {

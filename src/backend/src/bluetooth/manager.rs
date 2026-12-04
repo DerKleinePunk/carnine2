@@ -705,12 +705,31 @@ impl<B: Bluez> Manager<B> {
                 }
                 let device = self.name_of(&address).await;
                 info!(%address, %device, "bluetooth: paired");
-                self.saved.last_device = Some(address);
+                self.saved.last_device = Some(address.clone());
                 self.persist();
-                self.emit(BluetoothEvent::Paired { device });
+                self.emit(BluetoothEvent::Paired {
+                    device: device.clone(),
+                });
                 self.close_window(None).await;
+                // A new phone is connected before it is paired: BlueZ
+                // reports it as a new device that is already connected, not
+                // as a change to Connected (carnine-pc 04.12.2026).
+                let connected = self
+                    .devices()
+                    .await
+                    .ok()
+                    .and_then(|devices| devices.into_iter().find(|known| known.address == address))
+                    .is_some_and(|known| known.connected);
+                if connected && self.connected.as_deref() != Some(address.as_str()) {
+                    info!(%address, %device, "bluetooth: phone connected");
+                    self.connected = Some(address);
+                    self.emit(BluetoothEvent::DeviceConnected { device });
+                }
             }
             BluezSignal::Connected { address } => {
+                if self.connected.as_deref() == Some(address.as_str()) {
+                    return;
+                }
                 let device = self.name_of(&address).await;
                 info!(%address, %device, "bluetooth: phone connected");
                 self.connected = Some(address.clone());

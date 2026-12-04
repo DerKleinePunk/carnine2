@@ -359,6 +359,39 @@ async fn a_phone_that_does_not_answer_does_not_hold_up_the_rest() {
     rig.handle.start_pairing().await.unwrap();
 }
 
+/// As with a new phone on carnine-pc: connected while pairing, with no
+/// Connected signal afterwards.
+#[tokio::test(start_paused = true)]
+async fn a_phone_connected_while_pairing_counts_as_connected() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "Galaxy A55 5G", false);
+    rig.fake.state().devices[0].connected = true;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 375_029).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.fake.state().devices[0].paired = true;
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+    let status = rig.handle.status().await.unwrap();
+    assert_eq!(status.connected_device.as_deref(), Some("Galaxy A55 5G"));
+    let events = rig.drain();
+    assert_eq!(
+        events.last(),
+        Some(&BluetoothEvent::DeviceConnected {
+            device: "Galaxy A55 5G".into()
+        })
+    );
+    // A Connected signal coming after all the same does not report twice.
+    rig.signal(BluezSignal::Connected {
+        address: PHONE.into(),
+    })
+    .await;
+    assert_eq!(rig.drain(), [], "reported once");
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_passkey_confirmed_on_the_screen_pairs_the_phone() {
     let mut rig = rig().await;
