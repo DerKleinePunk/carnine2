@@ -1819,6 +1819,20 @@ What is missing compared with the car:
   back to `pactl`. A sound card whose mixer calls it differently is set with
   `mixer_control` in a drop-in (see [Audio output](#audio-output)).
 
+**Tested in CI:** the workflow `run_linux.sh (Debian 13)`
+(`.github/workflows/run-linux.yml`) does what a new user does on a fresh
+`debian:trixie`: `--check` on the bare system must fail and print the apt
+line, then the script's own apt line, rustup and Flutter 3.47.5, `--check`
+again, and `resources/tools/run-linux/run-linux-smoke.sh` under Xvfb. The
+smoke test builds and starts (first frame of the frontend, start scan imports
+the sample song), checks that a second start is refused, stops with Ctrl+C,
+starts with `--no-build` and closes the frontend; after each stop nothing may
+keep running. It runs without a map folder, so the map path of the script
+(missing data only warns) is covered too. The workflow runs only when
+`run_linux.sh`, the smoke test, the backend, the frontend or `VERSION`
+change, because the two release builds make it the slowest job. The smoke
+test also runs on a real desktop (it needs `DISPLAY`).
+
 ---
 
 ## 7.4 Backend Connectivity and Debugging
