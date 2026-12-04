@@ -190,10 +190,6 @@ class PlayerEventType extends $pb.ProtobufEnum {
   static const PlayerEventType PLAYER_QUEUE_FINISHED =
       PlayerEventType._(9, _omitEnumNames ? '' : 'PLAYER_QUEUE_FINISHED');
 
-  /// The phone started or stopped playing (#225); see PlayerState.source.
-  static const PlayerEventType PLAYER_SOURCE_CHANGED =
-      PlayerEventType._(10, _omitEnumNames ? '' : 'PLAYER_SOURCE_CHANGED');
-
   static const $core.List<PlayerEventType> values = <PlayerEventType>[
     PLAYER_EVENT_TYPE_UNSPECIFIED,
     PLAYER_SNAPSHOT,
@@ -205,11 +201,10 @@ class PlayerEventType extends $pb.ProtobufEnum {
     PLAYER_TRACK_CHANGED,
     PLAYER_ERROR,
     PLAYER_QUEUE_FINISHED,
-    PLAYER_SOURCE_CHANGED,
   ];
 
   static final $core.List<PlayerEventType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 10);
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
   static PlayerEventType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

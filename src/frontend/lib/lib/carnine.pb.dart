@@ -3054,7 +3054,8 @@ class PlayerState extends $pb.GeneratedMessage {
   void clearShuffleEnabled() => $_clearField(7);
 
   /// What plays: the own music or the phone (#225). While the phone plays,
-  /// status and position above are the own music's, paused.
+  /// status and position above are the own music's, paused. A change of the
+  /// source comes as PLAYER_SNAPSHOT with the new state.
   @$pb.TagNumber(8)
   PlaybackSource get source => $_getN(7);
   @$pb.TagNumber(8)

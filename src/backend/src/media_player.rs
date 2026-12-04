@@ -200,7 +200,7 @@ impl MediaPlayer {
             address: address.to_owned(),
             name: name.to_owned(),
         });
-        self.publish(PlayerEventType::PlayerSourceChanged, "phone playing");
+        self.publish(PlayerEventType::PlayerSnapshot, "phone playing");
         Ok(())
     }
 
@@ -217,7 +217,7 @@ impl MediaPlayer {
             if let Err(error) = phone.playback.stop() {
                 tracing::warn!(%error, "stopping the phone failed");
             }
-            self.publish(PlayerEventType::PlayerSourceChanged, "phone stopped");
+            self.publish(PlayerEventType::PlayerSnapshot, "phone stopped");
         }
     }
 
@@ -300,10 +300,7 @@ impl MediaPlayer {
         if let Err(error) = phone.playback.stop() {
             tracing::warn!(%error, "stopping the phone failed");
         }
-        self.publish(
-            PlayerEventType::PlayerSourceChanged,
-            "the own music takes over",
-        );
+        self.publish(PlayerEventType::PlayerSnapshot, "the own music takes over");
     }
 
     pub fn set_announcement_levels(&self, levels: AnnouncementLevels) {
@@ -2158,15 +2155,18 @@ mod tests {
         assert_eq!(state.source, PlaybackSource::Library as i32);
         assert!(state.phone_name.is_empty());
 
-        let mut seen = Vec::new();
+        // Each change is a snapshot with the new source, so the UI needs no
+        // new event type.
+        let mut sources = Vec::new();
         while let Ok(event) = events.try_recv() {
-            seen.push(event.event);
+            if event.event == PlayerEventType::PlayerSnapshot as i32 {
+                sources.push(event.state.unwrap().source);
+            }
         }
-        let changes = seen
-            .iter()
-            .filter(|event| **event == PlayerEventType::PlayerSourceChanged as i32)
-            .count();
-        assert_eq!(changes, 2, "started and stopped: {seen:?}");
+        assert_eq!(
+            sources,
+            [PlaybackSource::Phone as i32, PlaybackSource::Library as i32]
+        );
     }
 
     #[test]

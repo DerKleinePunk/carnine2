@@ -92,7 +92,9 @@ the media page.
   music did not take over meanwhile. With rear speakers the phone plays on
   there, like the music.
 - `PlayerState.source` says `PLAYBACK_SOURCE_PHONE` with `phone_name`; a
-  change goes out as `PLAYER_SOURCE_CHANGED`.
+  change goes out as `PLAYER_SNAPSHOT` with the new state (the UI handles
+  every event type the backend sends; a guard test in the frontend sees
+  to that).
 
 ## Configuration
 

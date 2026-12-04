@@ -495,7 +495,8 @@ message PlayerState {
   RepeatMode repeat_mode = 6;
   bool shuffle_enabled = 7;
   // What plays: the own music or the phone (#225). While the phone plays,
-  // status and position above are the own music's, paused.
+  // status and position above are the own music's, paused. A change of the
+  // source comes as PLAYER_SNAPSHOT with the new state.
   PlaybackSource source = 8;
   // The phone's name while source is PLAYBACK_SOURCE_PHONE.
   string phone_name = 9;
@@ -524,8 +525,6 @@ enum PlayerEventType {
   PLAYER_TRACK_CHANGED = 7;
   PLAYER_ERROR = 8;
   PLAYER_QUEUE_FINISHED = 9;
-  // The phone started or stopped playing (#225); see PlayerState.source.
-  PLAYER_SOURCE_CHANGED = 10;
 }
 
 enum RepeatMode {
