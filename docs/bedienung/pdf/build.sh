@@ -31,6 +31,7 @@ pages=(
   image-schreiben.md
   nach-der-installation.md
   befehle.md
+  linux-pc.md
   lizenzen.md
   begriffe.md
 )

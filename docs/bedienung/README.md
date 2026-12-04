@@ -35,9 +35,11 @@ Die Kapitel 2 bis 6 folgen dem Seitenmenü von oben nach unten.
     Gerätenamen ändern, WLAN einrichten, Kartendaten installieren
 13. [Befehle auf dem Gerät](befehle.md) – alle Befehle, die das Image
     mitbringt, und was von selbst läuft
-14. [Lizenzen](lizenzen.md) – wo die Lizenztexte auf dem Gerät liegen und
+14. [Am Linux-PC ausprobieren](linux-pc.md) – CarNine ohne Gerät in einem
+    Fenster auf Debian 13, mit `run_linux.sh`
+15. [Lizenzen](lizenzen.md) – wo die Lizenztexte auf dem Gerät liegen und
     wie man den Quellcode bekommt
-15. [Begriffe](begriffe.md) – Fachwörter aus dieser Anleitung kurz erklärt
+16. [Begriffe](begriffe.md) – Fachwörter aus dieser Anleitung kurz erklärt
 
 ## Die häufigsten Abläufe
 
