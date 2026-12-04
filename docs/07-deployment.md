@@ -1763,6 +1763,13 @@ export PATH="$HOME/flutter/bin:$PATH"            # Dart >= 3.12.2
 `--check` (and every build) names what is missing and prints the apt line
 above when packages are missing.
 
+Measured in a fresh `debian:trixie` (04.12.2026): rustup and cargo 0.8 GB,
+Flutter 1.2 GB, pub cache 0.4 GB, backend `target/` 0.65 GB,
+`build/linux-dev/` 0.2 GB, about 3.3 GB in the home directory together, plus
+the apt packages and the map data. The map folder has to be writable: the
+backend builds the place search's word index (`*_names.words.fst`) beside the
+names database on the first start.
+
 What the script does:
 
 1. Builds the backend with `cargo build --release --jobs 2`
@@ -1785,10 +1792,10 @@ Overrides, each an environment variable:
 | Variable | Default | Purpose |
 |---|---|---|
 | `CARNINE_MAPS_DIR` | `~/carnine-maps` | Folder with the map data |
-| `CARNINE_MAP_TILES` | first `*.mbtiles` in `CARNINE_MAPS_DIR` | Map tiles; its name becomes `map_region` |
+| `CARNINE_MAP_TILES` | `map.mbtiles` in `CARNINE_MAPS_DIR`, else the first other `*.mbtiles` (never `contours.mbtiles`) | Map tiles; a name other than `map.mbtiles` becomes `map_region`. The frontend reads `contours.mbtiles` beside it by itself, so a whole unpacked map package can go into the folder |
 | `CARNINE_NAMES_DATABASE` | first `*_names.db` in `CARNINE_MAPS_DIR` | Place search index |
 | `CARNINE_MEDIA_DIR` | `~/Musik`, else `build/linux-dev/media` with the test MP3 | Music folder |
-| `CARNINE_REPLAY_FILE` | the tour shipped with the resolved `local_map` revision | NMEA replay for the own position; without it there is none |
+| `CARNINE_REPLAY_FILE` | `GPS-Adnan-Tour.txt` in `CARNINE_MAPS_DIR`, else the tour shipped with the resolved `local_map` revision | NMEA replay for the own position; without it there is none |
 | `CARNINE_BUILD_JOBS` | `2` | Parallel compile jobs of the backend |
 
 What is missing compared with the car:
