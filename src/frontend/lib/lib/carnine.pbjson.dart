@@ -325,6 +325,7 @@ const BluetoothEventType$json = {
     {'1': 'BLUETOOTH_ADAPTER_UNAVAILABLE', '2': 9},
     {'1': 'BLUETOOTH_ADAPTER_AVAILABLE', '2': 10},
     {'1': 'BLUETOOTH_ENABLED_CHANGED', '2': 11},
+    {'1': 'BLUETOOTH_PHONE_TRACK_CHANGED', '2': 12},
   ],
 };
 
@@ -337,7 +338,8 @@ final $typed_data.Uint8List bluetoothEventTypeDescriptor = $convert.base64Decode
     'X1BBSVJJTkdfV0lORE9XX0NMT1NFRBAGEh4KGkJMVUVUT09USF9ERVZJQ0VfQ09OTkVDVEVEEA'
     'cSIQodQkxVRVRPT1RIX0RFVklDRV9ESVNDT05ORUNURUQQCBIhCh1CTFVFVE9PVEhfQURBUFRF'
     'Ul9VTkFWQUlMQUJMRRAJEh8KG0JMVUVUT09USF9BREFQVEVSX0FWQUlMQUJMRRAKEh0KGUJMVU'
-    'VUT09USF9FTkFCTEVEX0NIQU5HRUQQCw==');
+    'VUT09USF9FTkFCTEVEX0NIQU5HRUQQCxIhCh1CTFVFVE9PVEhfUEhPTkVfVFJBQ0tfQ0hBTkdF'
+    'RBAM');
 
 @$core.Deprecated('Use pairingFailureDescriptor instead')
 const PairingFailure$json = {
@@ -355,6 +357,24 @@ final $typed_data.Uint8List pairingFailureDescriptor = $convert.base64Decode(
     'Cg5QYWlyaW5nRmFpbHVyZRIfChtQQUlSSU5HX0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIcChhQQU'
     'lSSU5HX0ZBSUxVUkVfUkVKRUNURUQQARIbChdQQUlSSU5HX0ZBSUxVUkVfVElNRU9VVBACEh0K'
     'GVBBSVJJTkdfRkFJTFVSRV9DQU5DRUxMRUQQAw==');
+
+@$core.Deprecated('Use phoneCommandDescriptor instead')
+const PhoneCommand$json = {
+  '1': 'PhoneCommand',
+  '2': [
+    {'1': 'PHONE_COMMAND_UNSPECIFIED', '2': 0},
+    {'1': 'PHONE_COMMAND_PLAY', '2': 1},
+    {'1': 'PHONE_COMMAND_PAUSE', '2': 2},
+    {'1': 'PHONE_COMMAND_NEXT', '2': 3},
+    {'1': 'PHONE_COMMAND_PREVIOUS', '2': 4},
+  ],
+};
+
+/// Descriptor for `PhoneCommand`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List phoneCommandDescriptor = $convert.base64Decode(
+    'CgxQaG9uZUNvbW1hbmQSHQoZUEhPTkVfQ09NTUFORF9VTlNQRUNJRklFRBAAEhYKElBIT05FX0'
+    'NPTU1BTkRfUExBWRABEhcKE1BIT05FX0NPTU1BTkRfUEFVU0UQAhIWChJQSE9ORV9DT01NQU5E'
+    'X05FWFQQAxIaChZQSE9ORV9DT01NQU5EX1BSRVZJT1VTEAQ=');
 
 @$core.Deprecated('Use audioOutputDescriptor instead')
 const AudioOutput$json = {
@@ -2595,6 +2615,14 @@ const BluetoothEvent$json = {
       '6': '.carnine.PairingFailure',
       '10': 'failure'
     },
+    {
+      '1': 'track',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.carnine.PhoneTrack',
+      '10': 'track'
+    },
   ],
 };
 
@@ -2604,4 +2632,46 @@ final $typed_data.Uint8List bluetoothEventDescriptor = $convert.base64Decode(
     'RUeXBlUgVldmVudBIwCgZzdGF0dXMYAiABKAsyGC5jYXJuaW5lLkJsdWV0b290aFN0YXR1c1IG'
     'c3RhdHVzEhgKB3NlY29uZHMYAyABKA1SB3NlY29uZHMSGAoHcGFzc2tleRgEIAEoCVIHcGFzc2'
     'tleRIWCgZkZXZpY2UYBSABKAlSBmRldmljZRIxCgdmYWlsdXJlGAYgASgOMhcuY2FybmluZS5Q'
-    'YWlyaW5nRmFpbHVyZVIHZmFpbHVyZQ==');
+    'YWlyaW5nRmFpbHVyZVIHZmFpbHVyZRIpCgV0cmFjaxgHIAEoCzITLmNhcm5pbmUuUGhvbmVUcm'
+    'Fja1IFdHJhY2s=');
+
+@$core.Deprecated('Use controlPhoneRequestDescriptor instead')
+const ControlPhoneRequest$json = {
+  '1': 'ControlPhoneRequest',
+  '2': [
+    {
+      '1': 'command',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.PhoneCommand',
+      '10': 'command'
+    },
+  ],
+};
+
+/// Descriptor for `ControlPhoneRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List controlPhoneRequestDescriptor = $convert.base64Decode(
+    'ChNDb250cm9sUGhvbmVSZXF1ZXN0Ei8KB2NvbW1hbmQYASABKA4yFS5jYXJuaW5lLlBob25lQ2'
+    '9tbWFuZFIHY29tbWFuZA==');
+
+@$core.Deprecated('Use phoneTrackDescriptor instead')
+const PhoneTrack$json = {
+  '1': 'PhoneTrack',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'artist', '3': 3, '4': 1, '5': 9, '10': 'artist'},
+    {'1': 'album', '3': 4, '4': 1, '5': 9, '10': 'album'},
+    {'1': 'duration_ms', '3': 5, '4': 1, '5': 13, '10': 'durationMs'},
+    {'1': 'position_ms', '3': 6, '4': 1, '5': 13, '10': 'positionMs'},
+    {'1': 'status', '3': 7, '4': 1, '5': 9, '10': 'status'},
+  ],
+};
+
+/// Descriptor for `PhoneTrack`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List phoneTrackDescriptor = $convert.base64Decode(
+    'CgpQaG9uZVRyYWNrEhgKB2FkZHJlc3MYASABKAlSB2FkZHJlc3MSFAoFdGl0bGUYAiABKAlSBX'
+    'RpdGxlEhYKBmFydGlzdBgDIAEoCVIGYXJ0aXN0EhQKBWFsYnVtGAQgASgJUgVhbGJ1bRIfCgtk'
+    'dXJhdGlvbl9tcxgFIAEoDVIKZHVyYXRpb25NcxIfCgtwb3NpdGlvbl9tcxgGIAEoDVIKcG9zaX'
+    'Rpb25NcxIWCgZzdGF0dXMYByABKAlSBnN0YXR1cw==');

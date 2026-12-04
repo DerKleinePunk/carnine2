@@ -2396,6 +2396,26 @@ class BluetoothServiceClient extends $grpc.Client {
     return $createUnaryCall(_$removePairedDevice, request, options: options);
   }
 
+  /// The phone's own play, pause, next and previous (AVRCP), for the media
+  /// page while PlayerState.source is PLAYBACK_SOURCE_PHONE. Play makes the
+  /// phone the source again (the own music pauses). Answers before the
+  /// phone does; FAILED_PRECONDITION without Bluetooth.
+  $grpc.ResponseFuture<$0.CommandResponse> controlPhone(
+    $0.ControlPhoneRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$controlPhone, request, options: options);
+  }
+
+  /// What the phone plays, as far as it tells; empty address without a
+  /// phone that has a player.
+  $grpc.ResponseFuture<$0.PhoneTrack> getPhoneTrack(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getPhoneTrack, request, options: options);
+  }
+
   // method descriptors
 
   static final _$getBluetoothStatus =
@@ -2438,6 +2458,15 @@ class BluetoothServiceClient extends $grpc.Client {
           '/carnine.BluetoothService/RemovePairedDevice',
           ($0.RemovePairedDeviceRequest value) => value.writeToBuffer(),
           $0.CommandResponse.fromBuffer);
+  static final _$controlPhone =
+      $grpc.ClientMethod<$0.ControlPhoneRequest, $0.CommandResponse>(
+          '/carnine.BluetoothService/ControlPhone',
+          ($0.ControlPhoneRequest value) => value.writeToBuffer(),
+          $0.CommandResponse.fromBuffer);
+  static final _$getPhoneTrack = $grpc.ClientMethod<$0.Empty, $0.PhoneTrack>(
+      '/carnine.BluetoothService/GetPhoneTrack',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.PhoneTrack.fromBuffer);
 }
 
 @$pb.GrpcServiceName('carnine.BluetoothService')
@@ -2507,6 +2536,21 @@ abstract class BluetoothServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.RemovePairedDeviceRequest.fromBuffer(value),
             ($0.CommandResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ControlPhoneRequest, $0.CommandResponse>(
+        'ControlPhone',
+        controlPhone_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ControlPhoneRequest.fromBuffer(value),
+        ($0.CommandResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.PhoneTrack>(
+        'GetPhoneTrack',
+        getPhoneTrack_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.PhoneTrack value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.BluetoothStatus> getBluetoothStatus_Pre(
@@ -2574,4 +2618,20 @@ abstract class BluetoothServiceBase extends $grpc.Service {
 
   $async.Future<$0.CommandResponse> removePairedDevice(
       $grpc.ServiceCall call, $0.RemovePairedDeviceRequest request);
+
+  $async.Future<$0.CommandResponse> controlPhone_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ControlPhoneRequest> $request) async {
+    return controlPhone($call, await $request);
+  }
+
+  $async.Future<$0.CommandResponse> controlPhone(
+      $grpc.ServiceCall call, $0.ControlPhoneRequest request);
+
+  $async.Future<$0.PhoneTrack> getPhoneTrack_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return getPhoneTrack($call, await $request);
+  }
+
+  $async.Future<$0.PhoneTrack> getPhoneTrack(
+      $grpc.ServiceCall call, $0.Empty request);
 }

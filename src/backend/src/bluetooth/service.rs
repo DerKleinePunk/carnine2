@@ -3,18 +3,25 @@
 //! `available = false` and FAILED_PRECONDITION for every action.
 
 use std::pin::Pin;
+use std::sync::Arc;
 
 use tokio_stream::{Stream, StreamExt};
 use tonic::{Request, Response, Status as GrpcStatus};
 use tracing::info;
 
 use super::api::DeviceInfo;
+use super::avrcp::{DbusRemote, PhoneCommand, PhoneTrack};
 use super::manager::{BluetoothError, BluetoothEvent, BluetoothHandle, FailReason, Status};
 use crate::carnine as proto;
+
+/// The address of the phone the player plays, if any.
+pub type PlayingPhone = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
 pub struct BluetoothServiceImpl {
     handle: Option<BluetoothHandle>,
     max_devices: u32,
+    remote: Option<DbusRemote>,
+    playing_phone: Option<PlayingPhone>,
 }
 
 impl BluetoothServiceImpl {
@@ -22,7 +29,26 @@ impl BluetoothServiceImpl {
         Self {
             handle,
             max_devices: u32::try_from(max_devices).unwrap_or(u32::MAX),
+            remote: None,
+            playing_phone: None,
         }
+    }
+
+    /// The phone's remote control (AVRCP), when music from the phone is on.
+    pub fn with_phone(mut self, remote: DbusRemote, playing_phone: PlayingPhone) -> Self {
+        self.remote = Some(remote);
+        self.playing_phone = Some(playing_phone);
+        self
+    }
+
+    fn remote(&self) -> Result<&DbusRemote, GrpcStatus> {
+        self.remote
+            .as_ref()
+            .ok_or_else(|| GrpcStatus::failed_precondition("music from the phone is off"))
+    }
+
+    fn playing_phone(&self) -> Option<String> {
+        self.playing_phone.as_ref().and_then(|playing| playing())
     }
 
     fn handle(&self) -> Result<&BluetoothHandle, GrpcStatus> {
@@ -121,6 +147,28 @@ pub(crate) fn event_to_proto(
     out
 }
 
+pub(crate) fn track_to_proto(track: PhoneTrack) -> proto::PhoneTrack {
+    proto::PhoneTrack {
+        address: track.address,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        duration_ms: track.duration_ms,
+        position_ms: track.position_ms,
+        status: track.status,
+    }
+}
+
+fn command_from_proto(command: i32) -> Option<PhoneCommand> {
+    match proto::PhoneCommand::try_from(command).ok()? {
+        proto::PhoneCommand::Play => Some(PhoneCommand::Play),
+        proto::PhoneCommand::Pause => Some(PhoneCommand::Pause),
+        proto::PhoneCommand::Next => Some(PhoneCommand::Next),
+        proto::PhoneCommand::Previous => Some(PhoneCommand::Previous),
+        proto::PhoneCommand::Unspecified => None,
+    }
+}
+
 fn device_to_proto(device: DeviceInfo) -> proto::BluetoothDevice {
     proto::BluetoothDevice {
         address: device.address,
@@ -185,8 +233,9 @@ impl proto::bluetooth_service_server::BluetoothService for BluetoothServiceImpl 
             status: Some(status),
             ..snapshot
         };
+        let status_handle = handle.clone();
         let changes = events.filter_map(Result::ok).then(move |event| {
-            let handle = handle.clone();
+            let handle = status_handle.clone();
             async move {
                 let status = handle
                     .status()
@@ -196,9 +245,32 @@ impl proto::bluetooth_service_server::BluetoothService for BluetoothServiceImpl 
                 Ok(event_to_proto(&event, status))
             }
         });
+        let tracks: EventStream = match &self.remote {
+            Some(remote) => {
+                let tracks =
+                    tokio_stream::wrappers::BroadcastStream::new(remote.subscribe_tracks());
+                Box::pin(tracks.filter_map(Result::ok).then(move |track| {
+                    let handle = handle.clone();
+                    async move {
+                        let status = handle
+                            .status()
+                            .await
+                            .map(|status| status_to_proto(&status))
+                            .unwrap_or_default();
+                        Ok(proto::BluetoothEvent {
+                            event: proto::BluetoothEventType::BluetoothPhoneTrackChanged as i32,
+                            status: Some(status),
+                            track: Some(track_to_proto(track)),
+                            ..Default::default()
+                        })
+                    }
+                }))
+            }
+            None => Box::pin(tokio_stream::empty()),
+        };
         info!("bluetooth event stream opened");
         Ok(Response::new(Box::pin(
-            tokio_stream::iter([Ok(snapshot)]).chain(changes),
+            tokio_stream::iter([Ok(snapshot)]).chain(changes.merge(tracks)),
         )))
     }
 
@@ -252,6 +324,35 @@ impl proto::bluetooth_service_server::BluetoothService for BluetoothServiceImpl 
             devices: devices.into_iter().map(device_to_proto).collect(),
             max_devices: self.max_devices,
         }))
+    }
+
+    async fn control_phone(
+        &self,
+        request: Request<proto::ControlPhoneRequest>,
+    ) -> Result<Response<proto::CommandResponse>, GrpcStatus> {
+        let command = command_from_proto(request.into_inner().command)
+            .ok_or_else(|| GrpcStatus::invalid_argument("no phone command given"))?;
+        // The phone the player plays, else the one that plays at all.
+        self.remote()?.control(command, self.playing_phone());
+        Ok(done("sent to the phone"))
+    }
+
+    async fn get_phone_track(
+        &self,
+        _request: Request<proto::Empty>,
+    ) -> Result<Response<proto::PhoneTrack>, GrpcStatus> {
+        let Some(remote) = &self.remote else {
+            return Ok(Response::new(proto::PhoneTrack::default()));
+        };
+        // bluetoothd not there or not answering: no phone, as without one.
+        let track = remote
+            .track(self.playing_phone().as_deref())
+            .await
+            .unwrap_or_else(|error| {
+                tracing::debug!(error = %format!("{error:#}"), "bluetooth: no phone track");
+                None
+            });
+        Ok(Response::new(track.map(track_to_proto).unwrap_or_default()))
     }
 
     async fn remove_paired_device(

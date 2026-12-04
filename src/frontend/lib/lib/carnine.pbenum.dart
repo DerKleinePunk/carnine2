@@ -596,6 +596,11 @@ class BluetoothEventType extends $pb.ProtobufEnum {
       BluetoothEventType._(
           11, _omitEnumNames ? '' : 'BLUETOOTH_ENABLED_CHANGED');
 
+  /// track: the phone's title, artist, status or position changed.
+  static const BluetoothEventType BLUETOOTH_PHONE_TRACK_CHANGED =
+      BluetoothEventType._(
+          12, _omitEnumNames ? '' : 'BLUETOOTH_PHONE_TRACK_CHANGED');
+
   static const $core.List<BluetoothEventType> values = <BluetoothEventType>[
     BLUETOOTH_EVENT_TYPE_UNSPECIFIED,
     BLUETOOTH_STATUS_SNAPSHOT,
@@ -609,10 +614,11 @@ class BluetoothEventType extends $pb.ProtobufEnum {
     BLUETOOTH_ADAPTER_UNAVAILABLE,
     BLUETOOTH_ADAPTER_AVAILABLE,
     BLUETOOTH_ENABLED_CHANGED,
+    BLUETOOTH_PHONE_TRACK_CHANGED,
   ];
 
   static final $core.List<BluetoothEventType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 11);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static BluetoothEventType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -648,6 +654,34 @@ class PairingFailure extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const PairingFailure._(super.value, super.name);
+}
+
+class PhoneCommand extends $pb.ProtobufEnum {
+  static const PhoneCommand PHONE_COMMAND_UNSPECIFIED =
+      PhoneCommand._(0, _omitEnumNames ? '' : 'PHONE_COMMAND_UNSPECIFIED');
+  static const PhoneCommand PHONE_COMMAND_PLAY =
+      PhoneCommand._(1, _omitEnumNames ? '' : 'PHONE_COMMAND_PLAY');
+  static const PhoneCommand PHONE_COMMAND_PAUSE =
+      PhoneCommand._(2, _omitEnumNames ? '' : 'PHONE_COMMAND_PAUSE');
+  static const PhoneCommand PHONE_COMMAND_NEXT =
+      PhoneCommand._(3, _omitEnumNames ? '' : 'PHONE_COMMAND_NEXT');
+  static const PhoneCommand PHONE_COMMAND_PREVIOUS =
+      PhoneCommand._(4, _omitEnumNames ? '' : 'PHONE_COMMAND_PREVIOUS');
+
+  static const $core.List<PhoneCommand> values = <PhoneCommand>[
+    PHONE_COMMAND_UNSPECIFIED,
+    PHONE_COMMAND_PLAY,
+    PHONE_COMMAND_PAUSE,
+    PHONE_COMMAND_NEXT,
+    PHONE_COMMAND_PREVIOUS,
+  ];
+
+  static final $core.List<PhoneCommand?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static PhoneCommand? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const PhoneCommand._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

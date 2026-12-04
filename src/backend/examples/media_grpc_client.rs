@@ -136,6 +136,8 @@ async fn main() -> Result<()> {
         "bt-confirm" => confirm_pairing(&endpoint).await?,
         "bt-devices" => list_paired_devices(&endpoint).await?,
         "bt-remove" => remove_paired_device(&endpoint).await?,
+        "bt-phone" => control_phone(&endpoint).await?,
+        "bt-track" => phone_track(&endpoint).await?,
         unknown => bail!("unknown command: {unknown}"),
     }
     Ok(())
@@ -1690,6 +1692,12 @@ async fn stream_bluetooth_events(endpoint: &str) -> Result<()> {
             carnine::BluetoothEventType::BluetoothPairingFailed => {
                 line.push_str(&format!(" failure={:?}", event.failure()));
             }
+            carnine::BluetoothEventType::BluetoothPhoneTrackChanged => {
+                if let Some(track) = &event.track {
+                    line.push(' ');
+                    line.push_str(&track_line(track));
+                }
+            }
             _ if !event.device.is_empty() => line.push_str(&format!(" device={:?}", event.device)),
             _ => {}
         }
@@ -1773,5 +1781,53 @@ async fn remove_paired_device(endpoint: &str) -> Result<()> {
         .await?
         .into_inner();
     println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+fn track_line(track: &carnine::PhoneTrack) -> String {
+    format!(
+        "phone={} status={:?} title={:?} artist={:?} album={:?} position_ms={} duration_ms={}",
+        track.address,
+        track.status,
+        track.title,
+        track.artist,
+        track.album,
+        track.position_ms,
+        track.duration_ms
+    )
+}
+
+/// `bt-phone play|pause|next|previous`: the phone's own buttons (AVRCP).
+async fn control_phone(endpoint: &str) -> Result<()> {
+    let command = match env::args().nth(3).as_deref() {
+        Some("play") => carnine::PhoneCommand::Play,
+        Some("pause") => carnine::PhoneCommand::Pause,
+        Some("next") => carnine::PhoneCommand::Next,
+        Some("previous") => carnine::PhoneCommand::Previous,
+        _ => bail!("bt-phone needs play, pause, next or previous"),
+    };
+    let response = bluetooth_client(endpoint)
+        .await?
+        .control_phone(carnine::ControlPhoneRequest {
+            command: command as i32,
+        })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-track`: what the phone plays, as far as it tells.
+async fn phone_track(endpoint: &str) -> Result<()> {
+    let track = bluetooth_client(endpoint)
+        .await?
+        .get_phone_track(Empty {})
+        .await?
+        .into_inner();
+    if track.address.is_empty() {
+        println!("no phone with a player");
+    } else {
+        println!("{}", track_line(&track));
+    }
     Ok(())
 }

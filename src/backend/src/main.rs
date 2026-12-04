@@ -2324,9 +2324,9 @@ async fn run() -> Result<()> {
         Arc::clone(&media_player),
     )));
 
-    // The service keeps the handle for as long as the server runs; the
-    // manager stops with its last handle (#225).
-    let bluetooth_handle = bluetooth::start(
+    // The service keeps the manager's handle for as long as the server
+    // runs; the manager stops with its last handle (#225).
+    let bluetooth_service = bluetooth::start(
         &configuration.bluetooth,
         &configuration.media.database_path,
         Arc::clone(&media_player),
@@ -2386,12 +2386,7 @@ async fn run() -> Result<()> {
             carnine::navigation_service_server::NavigationServiceServer::new(navigation_service),
         )
         .add_service(
-            carnine::bluetooth_service_server::BluetoothServiceServer::new(
-                bluetooth::service::BluetoothServiceImpl::new(
-                    bluetooth_handle,
-                    configuration.bluetooth.max_paired_devices,
-                ),
-            ),
+            carnine::bluetooth_service_server::BluetoothServiceServer::new(bluetooth_service),
         )
         .add_service(carnine::control_service_server::ControlServiceServer::new(
             controls::ControlServiceImpl::new(Arc::clone(&control_hub)),

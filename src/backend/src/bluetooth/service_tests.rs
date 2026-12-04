@@ -287,3 +287,111 @@ async fn the_paired_list_and_removing_go_through() {
         .into_inner();
     assert!(list.devices.is_empty());
 }
+
+#[tokio::test]
+async fn phone_commands_go_to_the_phone_the_player_plays() {
+    use crate::bluetooth::avrcp::{DbusRemote, PhoneCommand, RemoteCommand};
+
+    let rig = rig().await;
+    let (remote, mut commands, _tracks) = DbusRemote::detached();
+    let service = BluetoothServiceImpl::new(Some(rig.handle.clone()), 2)
+        .with_phone(remote, std::sync::Arc::new(|| Some(PHONE.to_string())));
+    for (command, expected) in [
+        (proto::PhoneCommand::Play, PhoneCommand::Play),
+        (proto::PhoneCommand::Pause, PhoneCommand::Pause),
+        (proto::PhoneCommand::Next, PhoneCommand::Next),
+        (proto::PhoneCommand::Previous, PhoneCommand::Previous),
+    ] {
+        service
+            .control_phone(Request::new(proto::ControlPhoneRequest {
+                command: command as i32,
+            }))
+            .await
+            .unwrap();
+        assert_eq!(
+            commands.recv().await,
+            Some(RemoteCommand::Control {
+                command: expected,
+                address: Some(PHONE.into())
+            })
+        );
+    }
+    let unspecified = service
+        .control_phone(Request::new(proto::ControlPhoneRequest { command: 0 }))
+        .await
+        .unwrap_err();
+    assert_eq!(unspecified.code(), Code::InvalidArgument);
+    // Without a remote (no bus) the track is empty.
+    let track = service
+        .get_phone_track(Request::new(proto::Empty {}))
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(track, proto::PhoneTrack::default());
+}
+
+#[tokio::test]
+async fn without_music_from_the_phone_phone_commands_are_refused() {
+    let service = without_bluetooth();
+    let error = service
+        .control_phone(Request::new(proto::ControlPhoneRequest {
+            command: proto::PhoneCommand::Play as i32,
+        }))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Code::FailedPrecondition);
+    let track = service
+        .get_phone_track(Request::new(proto::Empty {}))
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(track.address.is_empty());
+}
+
+#[tokio::test]
+async fn track_changes_come_on_the_event_stream() {
+    use crate::bluetooth::avrcp::{DbusRemote, PhoneTrack};
+
+    let rig = rig().await;
+    let (remote, _commands, tracks) = DbusRemote::detached();
+    let service = BluetoothServiceImpl::new(Some(rig.handle.clone()), 2)
+        .with_phone(remote, std::sync::Arc::new(|| None));
+    let mut events = service
+        .stream_bluetooth_events(Request::new(proto::Empty {}))
+        .await
+        .unwrap()
+        .into_inner();
+    next(&mut events).await;
+    tracks
+        .send(PhoneTrack {
+            address: PHONE.into(),
+            title: "Hier kommt Alex".into(),
+            status: "playing".into(),
+            ..PhoneTrack::default()
+        })
+        .unwrap();
+    let event = next(&mut events).await;
+    assert_eq!(
+        event.event,
+        proto::BluetoothEventType::BluetoothPhoneTrackChanged as i32
+    );
+    let track = event.track.unwrap();
+    assert_eq!(
+        (
+            track.address.as_str(),
+            track.title.as_str(),
+            track.status.as_str()
+        ),
+        (PHONE, "Hier kommt Alex", "playing")
+    );
+    assert!(event.status.is_some());
+    // Manager events still come too.
+    service
+        .start_pairing(Request::new(proto::Empty {}))
+        .await
+        .unwrap();
+    assert_eq!(
+        next(&mut events).await.event,
+        proto::BluetoothEventType::BluetoothPairingWindowOpened as i32
+    );
+}

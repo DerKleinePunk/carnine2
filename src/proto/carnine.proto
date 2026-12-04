@@ -1094,6 +1094,14 @@ service BluetoothService {
   rpc ConfirmPairing (ConfirmPairingRequest) returns (CommandResponse);
   rpc ListPairedDevices (Empty) returns (PairedDevices);
   rpc RemovePairedDevice (RemovePairedDeviceRequest) returns (CommandResponse);
+  // The phone's own play, pause, next and previous (AVRCP), for the media
+  // page while PlayerState.source is PLAYBACK_SOURCE_PHONE. Play makes the
+  // phone the source again (the own music pauses). Answers before the
+  // phone does; FAILED_PRECONDITION without Bluetooth.
+  rpc ControlPhone (ControlPhoneRequest) returns (CommandResponse);
+  // What the phone plays, as far as it tells; empty address without a
+  // phone that has a player.
+  rpc GetPhoneTrack (Empty) returns (PhoneTrack);
 }
 
 message BluetoothStatus {
@@ -1152,6 +1160,8 @@ enum BluetoothEventType {
   BLUETOOTH_ADAPTER_AVAILABLE = 10;
   // Switched on or off; see status.
   BLUETOOTH_ENABLED_CHANGED = 11;
+  // track: the phone's title, artist, status or position changed.
+  BLUETOOTH_PHONE_TRACK_CHANGED = 12;
 }
 
 enum PairingFailure {
@@ -1172,4 +1182,32 @@ message BluetoothEvent {
   string passkey = 4;
   string device = 5;
   PairingFailure failure = 6;
+  PhoneTrack track = 7;
+}
+
+enum PhoneCommand {
+  PHONE_COMMAND_UNSPECIFIED = 0;
+  PHONE_COMMAND_PLAY = 1;
+  PHONE_COMMAND_PAUSE = 2;
+  PHONE_COMMAND_NEXT = 3;
+  PHONE_COMMAND_PREVIOUS = 4;
+}
+
+message ControlPhoneRequest {
+  PhoneCommand command = 1;
+}
+
+message PhoneTrack {
+  // The phone's address; empty without a phone.
+  string address = 1;
+  string title = 2;
+  string artist = 3;
+  string album = 4;
+  // 0 when the phone does not tell.
+  uint32 duration_ms = 5;
+  // As of this message; the phone reports it on changes only.
+  uint32 position_ms = 6;
+  // "playing", "paused", "stopped", "forward-seek", "reverse-seek",
+  // "error", or empty.
+  string status = 7;
 }

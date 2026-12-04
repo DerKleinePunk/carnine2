@@ -80,31 +80,39 @@ fn saver(database: PathBuf) -> manager::SaveFn {
     })
 }
 
-/// Starts Bluetooth on the system bus. Without a system bus (WSL, a
-/// container) there is no Bluetooth and the backend runs on; without
-/// bluetoothd the manager waits for its adapter to appear.
+/// Starts Bluetooth on the system bus and returns its gRPC service. Without
+/// a system bus (WSL, a container) there is no Bluetooth and the backend
+/// runs on, the service saying so; without bluetoothd the manager waits for
+/// its adapter to appear.
 pub async fn start(
     config: &BluetoothConfig,
     database: &Path,
     player: Arc<MediaPlayer>,
-) -> Option<BluetoothHandle> {
+) -> service::BluetoothServiceImpl {
+    let without = service::BluetoothServiceImpl::new(None, config.max_paired_devices);
     let connection = match zbus::Connection::system().await {
         Ok(connection) => connection,
         Err(error) => {
             info!(%error, "bluetooth: no system bus, Bluetooth is off");
-            return None;
+            return without;
         }
     };
     let (agent_requests, agent) = mpsc::channel(4);
     if let Err(error) = dbus::serve_agent(&connection, agent_requests).await {
         warn!(error = %format!("{error:#}"), "bluetooth: no agent, Bluetooth is off");
-        return None;
+        return without;
     }
     let (signal_sender, signals) = mpsc::channel(32);
     dbus::spawn_signals(connection.clone(), signal_sender);
     let bluez = Arc::new(dbus::DbusBluez::new(connection.clone()));
+    let mut phone = None;
     if config.a2dp {
         let remote = avrcp::DbusRemote::spawn(connection.clone());
+        let playing_player = Arc::clone(&player);
+        phone = Some((
+            remote.clone(),
+            Arc::new(move || playing_player.phone_address()) as service::PlayingPhone,
+        ));
         player.set_phone_remote(Box::new(remote.clone()));
         let (pcm_sender, pcms) = mpsc::channel(16);
         bluealsa::spawn_watch(connection.clone(), pcm_sender);
@@ -120,7 +128,7 @@ pub async fn start(
     } else {
         info!("bluetooth: music from the phone is off ([bluetooth] a2dp)");
     }
-    Some(manager::spawn(
+    let handle = manager::spawn(
         bluez,
         settings(config),
         config.enabled,
@@ -128,7 +136,12 @@ pub async fn start(
         saver(database.to_path_buf()),
         agent,
         signals,
-    ))
+    );
+    let service = service::BluetoothServiceImpl::new(Some(handle), config.max_paired_devices);
+    match phone {
+        Some((remote, playing_phone)) => service.with_phone(remote, playing_phone),
+        None => service,
+    }
 }
 
 /// The phone's name from BlueZ, for the player state; asked from the

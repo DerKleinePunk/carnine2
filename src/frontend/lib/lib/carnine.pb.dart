@@ -7627,6 +7627,7 @@ class BluetoothEvent extends $pb.GeneratedMessage {
     $core.String? passkey,
     $core.String? device,
     PairingFailure? failure,
+    PhoneTrack? track,
   }) {
     final result = create();
     if (event != null) result.event = event;
@@ -7635,6 +7636,7 @@ class BluetoothEvent extends $pb.GeneratedMessage {
     if (passkey != null) result.passkey = passkey;
     if (device != null) result.device = device;
     if (failure != null) result.failure = failure;
+    if (track != null) result.track = track;
     return result;
   }
 
@@ -7660,6 +7662,8 @@ class BluetoothEvent extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'device')
     ..aE<PairingFailure>(6, _omitFieldNames ? '' : 'failure',
         enumValues: PairingFailure.values)
+    ..aOM<PhoneTrack>(7, _omitFieldNames ? '' : 'track',
+        subBuilder: PhoneTrack.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7737,6 +7741,202 @@ class BluetoothEvent extends $pb.GeneratedMessage {
   $core.bool hasFailure() => $_has(5);
   @$pb.TagNumber(6)
   void clearFailure() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  PhoneTrack get track => $_getN(6);
+  @$pb.TagNumber(7)
+  set track(PhoneTrack value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasTrack() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearTrack() => $_clearField(7);
+  @$pb.TagNumber(7)
+  PhoneTrack ensureTrack() => $_ensure(6);
+}
+
+class ControlPhoneRequest extends $pb.GeneratedMessage {
+  factory ControlPhoneRequest({
+    PhoneCommand? command,
+  }) {
+    final result = create();
+    if (command != null) result.command = command;
+    return result;
+  }
+
+  ControlPhoneRequest._();
+
+  factory ControlPhoneRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory ControlPhoneRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ControlPhoneRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aE<PhoneCommand>(1, _omitFieldNames ? '' : 'command',
+        enumValues: PhoneCommand.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ControlPhoneRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ControlPhoneRequest copyWith(void Function(ControlPhoneRequest) updates) =>
+      super.copyWith((message) => updates(message as ControlPhoneRequest))
+          as ControlPhoneRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static ControlPhoneRequest create() => ControlPhoneRequest._();
+  @$core.override
+  ControlPhoneRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static ControlPhoneRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ControlPhoneRequest>(create);
+  static ControlPhoneRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  PhoneCommand get command => $_getN(0);
+  @$pb.TagNumber(1)
+  set command(PhoneCommand value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommand() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommand() => $_clearField(1);
+}
+
+class PhoneTrack extends $pb.GeneratedMessage {
+  factory PhoneTrack({
+    $core.String? address,
+    $core.String? title,
+    $core.String? artist,
+    $core.String? album,
+    $core.int? durationMs,
+    $core.int? positionMs,
+    $core.String? status,
+  }) {
+    final result = create();
+    if (address != null) result.address = address;
+    if (title != null) result.title = title;
+    if (artist != null) result.artist = artist;
+    if (album != null) result.album = album;
+    if (durationMs != null) result.durationMs = durationMs;
+    if (positionMs != null) result.positionMs = positionMs;
+    if (status != null) result.status = status;
+    return result;
+  }
+
+  PhoneTrack._();
+
+  factory PhoneTrack.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory PhoneTrack.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PhoneTrack',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'artist')
+    ..aOS(4, _omitFieldNames ? '' : 'album')
+    ..aI(5, _omitFieldNames ? '' : 'durationMs', fieldType: $pb.PbFieldType.OU3)
+    ..aI(6, _omitFieldNames ? '' : 'positionMs', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(7, _omitFieldNames ? '' : 'status')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PhoneTrack clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PhoneTrack copyWith(void Function(PhoneTrack) updates) =>
+      super.copyWith((message) => updates(message as PhoneTrack)) as PhoneTrack;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static PhoneTrack create() => PhoneTrack._();
+  @$core.override
+  PhoneTrack createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static PhoneTrack getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PhoneTrack>(create);
+  static PhoneTrack? _defaultInstance;
+
+  /// The phone's address; empty without a phone.
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get artist => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set artist($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasArtist() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearArtist() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get album => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set album($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAlbum() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAlbum() => $_clearField(4);
+
+  /// 0 when the phone does not tell.
+  @$pb.TagNumber(5)
+  $core.int get durationMs => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set durationMs($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDurationMs() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDurationMs() => $_clearField(5);
+
+  /// As of this message; the phone reports it on changes only.
+  @$pb.TagNumber(6)
+  $core.int get positionMs => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set positionMs($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPositionMs() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPositionMs() => $_clearField(6);
+
+  /// "playing", "paused", "stopped", "forward-seek", "reverse-seek",
+  /// "error", or empty.
+  @$pb.TagNumber(7)
+  $core.String get status => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set status($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasStatus() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearStatus() => $_clearField(7);
 }
 
 const $core.bool _omitFieldNames =
