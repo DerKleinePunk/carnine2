@@ -1732,6 +1732,83 @@ Known differences from the Pi:
 - The frontend logs `NOTIFY_SOCKET is not set` because systemd does not start
   it here. This is harmless.
 
+### 3.5 Run on a Linux Desktop (Debian 13, GTK window)
+
+`./run_linux.sh` builds and runs CarNine on an x86_64 desktop with Debian 13
+(trixie): the backend natively, the frontend as a normal GTK window of
+1024x600 (window_manager keeps it at that size). It needs neither the emb
+workspace nor ivi-homescreen nor root; nothing is installed and no service is
+set up.
+
+```bash
+./run_linux.sh             # check the tools, build what changed, start both
+./run_linux.sh --no-build  # start the last build again
+./run_linux.sh --check     # only check the tools
+```
+
+Closing the window or Ctrl+C in the terminal stops the frontend and the
+backend.
+
+**What it needs once:**
+
+```bash
+sudo apt install build-essential clang cmake ninja-build pkg-config \
+  libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg \
+  alsa-utils pulseaudio-utils rsync git curl unzip xz-utils
+curl -sSf https://sh.rustup.rs | sh              # Rust >= 1.88; trixie's 1.85 is too old
+git clone -b 3.47.5 https://github.com/flutter/flutter.git ~/flutter
+export PATH="$HOME/flutter/bin:$PATH"            # Dart >= 3.12.2
+```
+
+`--check` (and every build) names what is missing and prints the apt line
+above when packages are missing.
+
+What the script does:
+
+1. Builds the backend with `cargo build --release --jobs 2`
+   (`CARNINE_BUILD_JOBS` changes the 2; few jobs spare the memory of small
+   machines).
+2. Copies `src/frontend` to `build/linux-dev/frontend`, adds the GTK runner
+   there with `flutter create --platforms=linux` (only the first time; the
+   repository has no `linux/` folder and gets none) and runs
+   `flutter build linux --release`. The protobuf stubs in `lib/` are used as
+   they are, so `protoc-gen-dart` is not needed.
+3. Writes `build/linux-dev/config.toml` anew on every start: socket,
+   database, covers, logs and volume state all in `build/linux-dev/`, voice
+   output off, the demo controls of the "Technik" page. Own settings go into
+   `build/linux-dev/config.d/*.toml`, which the script does not touch.
+4. Starts the backend, waits for its socket and starts the frontend with
+   `CARNINE_SOCKET_PATH`, `CARNINE_MAP_TILES` and `CARNINE_LOG_PATH`.
+
+Overrides, each an environment variable:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CARNINE_MAPS_DIR` | `~/carnine-maps` | Folder with the map data |
+| `CARNINE_MAP_TILES` | first `*.mbtiles` in `CARNINE_MAPS_DIR` | Map tiles; its name becomes `map_region` |
+| `CARNINE_NAMES_DATABASE` | first `*_names.db` in `CARNINE_MAPS_DIR` | Place search index |
+| `CARNINE_MEDIA_DIR` | `~/Musik`, else `build/linux-dev/media` with the test MP3 | Music folder |
+| `CARNINE_REPLAY_FILE` | the tour shipped with the resolved `local_map` revision | NMEA replay for the own position; without it there is none |
+| `CARNINE_BUILD_JOBS` | `2` | Parallel compile jobs of the backend |
+
+What is missing compared with the car:
+
+- **Routing:** there is no Valhalla for x86_64 Debian, so the map shows no
+  route and destination guidance does not start. The replay tour still moves
+  the own position, but its line is not drawn: map-matching it needs Valhalla,
+  so the backend logs `replay route failed … Valhalla unreachable` now and
+  then, which is expected here.
+- **MapLibre:** it is a platform view of ivi-homescreen; the map is
+  flutter_map. Likewise the reversing camera.
+- **Spoken announcements, GPS mouse, power supply, Bluetooth:** not
+  configured.
+- **Music library:** the backend does not scan at start, whatever
+  `rescan_on_start` says (#286). On a fresh start the library is empty until
+  "Rescan" on the media page reads the music folder.
+- **Volume:** the backend tries `amixer` on the `PCM` control first and falls
+  back to `pactl`. A sound card whose mixer calls it differently is set with
+  `mixer_control` in a drop-in (see [Audio output](#audio-output)).
+
 ---
 
 ## 7.4 Backend Connectivity and Debugging
