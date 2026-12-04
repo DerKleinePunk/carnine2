@@ -2,9 +2,12 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Result};
-use ringbuf::traits::Consumer;
+use ringbuf::traits::{Consumer, Observer};
 
 use super::*;
+
+/// The output period, as the cpal engine uses by default.
+const PERIOD: Duration = Duration::from_millis(50);
 
 /// Hands out scripted reads, then fails like a removed PCM.
 struct FakeDevice {
@@ -41,7 +44,8 @@ fn settings() -> PacerSettings {
     PacerSettings {
         source_rate: 48_000,
         output_rate: 48_000,
-        buffer: Duration::from_millis(100),
+        // As configured by default; it has to be more than the ring.
+        buffer: Duration::from_millis(500),
         gain_db: 0.0,
     }
 }
@@ -55,20 +59,30 @@ fn reads(frames: usize, l: i16, r: i16) -> VecDeque<Vec<i16>> {
     samples.chunks(2_400).map(<[i16]>::to_vec).collect()
 }
 
-/// Plays the ring like the mixer would, 48000 frames a second, until
-/// `done` or the time is up. An empty ring plays silence.
+/// Plays the ring like the cpal output does: a whole period (2400 frames
+/// at 48 kHz) at once, period after period in real time, until `done` or
+/// the time is up. What the ring lacks plays as silence. Taking a little
+/// every 2 ms instead hid that a 40 ms ring cannot serve 50 ms periods.
 fn drain(consumer: &mut HeapCons<f32>, limit: Duration, done: impl Fn() -> bool) -> Vec<f32> {
+    let period_frames = (PERIOD.as_secs_f64() * 48_000.0) as usize;
     let start = Instant::now();
     let mut played = Vec::new();
+    let mut periods = 0u32;
     while start.elapsed() < limit && !done() {
-        let due = (start.elapsed().as_secs_f64() * 48_000.0) as usize * 2;
-        while played.len() < due {
-            match consumer.try_pop() {
-                Some(sample) => played.push(sample),
-                None => played.push(0.0),
+        // Whole frames only, as the mixer takes them: popping on after an
+        // empty ring can catch half a frame the feeder is pushing and swap
+        // left and right from then on (seen under load).
+        for _ in 0..period_frames {
+            if consumer.occupied_len() >= 2 {
+                played.push(consumer.try_pop().unwrap());
+                played.push(consumer.try_pop().unwrap());
+            } else {
+                played.extend([0.0, 0.0]);
             }
         }
-        std::thread::sleep(Duration::from_millis(2));
+        periods += 1;
+        let next = start + PERIOD * periods;
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
     }
     played
 }
@@ -81,7 +95,8 @@ fn the_phone_reaches_the_mixer_ring_left_and_right_in_place() {
         idle_forever: false,
         clock: None,
     };
-    let (source, mut consumer) = PhoneSource::start(Box::new(device), 2, settings()).unwrap();
+    let (source, mut consumer) =
+        PhoneSource::start(Box::new(device), 2, settings(), PERIOD).unwrap();
     let source = Box::new(source);
     let played = drain(&mut consumer, Duration::from_secs(5), || {
         source.is_finished()
@@ -93,14 +108,62 @@ fn the_phone_reaches_the_mixer_ring_left_and_right_in_place() {
         .iter()
         .filter(|frame| (frame[0] - 0.5).abs() < 1e-6)
         .collect();
+    // 24000 frames were sent: all but the fades play at full level.
     assert!(
-        full.len() > 20_000,
-        "most of it played at full level: {}",
-        full.len()
+        full.len() > 22_000,
+        "most of it played at full level: {} (played {} frames, {} not silent, first values {:?})",
+        full.len(),
+        played.len() / 2,
+        played
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter(|frame| frame[0] != 0.0)
+            .count(),
+        played
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .find(|frame| frame[0] != 0.0)
     );
     assert!(full.iter().all(|frame| (frame[1] + 0.25).abs() < 1e-6));
     assert!(played.len().is_multiple_of(2));
     source.stop().unwrap();
+}
+
+#[test]
+fn a_phone_that_keeps_sending_plays_without_gaps_in_whole_periods() {
+    // 2 s of phone sound in reads of 25 ms, played in 50 ms periods.
+    let device = FakeDevice {
+        reads: reads(96_000, 16_384, -8_192),
+        idle_forever: true,
+        clock: None,
+    };
+    let (source, mut consumer) =
+        PhoneSource::start(Box::new(device), 2, settings(), PERIOD).unwrap();
+    let played = drain(&mut consumer, Duration::from_millis(1_600), || false);
+    Box::new(source).stop().unwrap();
+    // From the first full frame on, nothing is missing.
+    let lefts: Vec<f32> = played
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|frame| frame[0])
+        .collect();
+    let first = lefts
+        .iter()
+        .position(|left| (left - 0.5).abs() < 1e-6)
+        .expect("the phone was heard");
+    let silent = lefts[first..].iter().filter(|left| **left == 0.0).count();
+    assert_eq!(silent, 0, "gaps after {} frames heard", lefts.len() - first);
+}
+
+#[test]
+fn the_ring_holds_more_than_two_output_periods() {
+    for period in [5, 50, 100, 500] {
+        let period = Duration::from_millis(period);
+        assert!(ring_fill(period) > 2 * period, "{period:?}");
+    }
 }
 
 #[test]
@@ -110,7 +173,7 @@ fn stopping_does_not_wait_for_the_phone() {
         idle_forever: true,
         clock: None,
     };
-    let (source, _consumer) = PhoneSource::start(Box::new(device), 2, settings()).unwrap();
+    let (source, _consumer) = PhoneSource::start(Box::new(device), 2, settings(), PERIOD).unwrap();
     std::thread::sleep(Duration::from_millis(50));
     let started = Instant::now();
     Box::new(source).stop().unwrap();
@@ -124,7 +187,8 @@ fn a_phone_that_never_sent_anything_ends_when_its_pcm_goes() {
         idle_forever: false,
         clock: None,
     };
-    let (source, mut consumer) = PhoneSource::start(Box::new(device), 2, settings()).unwrap();
+    let (source, mut consumer) =
+        PhoneSource::start(Box::new(device), 2, settings(), PERIOD).unwrap();
     let played = drain(&mut consumer, Duration::from_secs(2), || {
         source.is_finished()
     });

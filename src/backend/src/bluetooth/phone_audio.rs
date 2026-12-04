@@ -158,8 +158,12 @@ impl PlayerOutput {
                 buffer,
                 gain_db,
             };
-            let (source, consumer) =
-                PhoneSource::start(Box::new(capture), usize::from(pcm.channels), settings)?;
+            let (source, consumer) = PhoneSource::start(
+                Box::new(capture),
+                usize::from(pcm.channels),
+                settings,
+                Duration::from_millis(u64::from(crate::cpal_audio_engine::period_milliseconds())),
+            )?;
             info!(%device, rate = pcm.rate, output_rate, buffer_ms = buffer.as_millis() as u64, gain_db, "phone: capturing");
             Ok((Box::new(source) as Box<dyn StreamSource>, consumer))
         })

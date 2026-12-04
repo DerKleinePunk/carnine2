@@ -201,7 +201,7 @@ const PERIOD_MILLISECONDS: u32 = 50;
 
 /// The period length, overridable for listening tests through
 /// `CARNINE_AUDIO_PERIOD_MS` (5 to 500 ms; anything else is ignored).
-fn period_milliseconds() -> u32 {
+pub(crate) fn period_milliseconds() -> u32 {
     period_from(std::env::var("CARNINE_AUDIO_PERIOD_MS").ok().as_deref())
 }
 

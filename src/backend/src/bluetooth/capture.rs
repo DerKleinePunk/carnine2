@@ -17,8 +17,17 @@ use super::pacer::{Pacer, PacerSettings};
 use crate::audio_engine::StreamSource;
 use crate::audio_mixer::CHANNELS;
 
-/// What the mixer's ring is kept filled to. Small: the pacer is the buffer.
-pub const RING_FILL: Duration = Duration::from_millis(40);
+/// What the mixer's ring is kept filled to beyond two output periods. The
+/// output takes a whole period at once (50 ms by default, up to 500 with
+/// `CARNINE_AUDIO_PERIOD_MS`); a ring holding less than that left a gap in
+/// every period: with 40 ms against 50, a fifth of the phone was silence
+/// (carnine-pc 04.12.2026). The pacer is the real buffer.
+pub const RING_MARGIN: Duration = Duration::from_millis(20);
+
+/// The ring's fill for an output taking `period` at a time.
+pub fn ring_fill(period: Duration) -> Duration {
+    2 * period + RING_MARGIN
+}
 /// How often the feeder looks at the ring.
 const FEED_INTERVAL: Duration = Duration::from_millis(5);
 /// How long a capture read waits before looking at the stop flag again.
@@ -122,12 +131,14 @@ impl PhoneSource {
         device: Box<dyn CaptureDevice>,
         channels: usize,
         settings: PacerSettings,
+        output_period: Duration,
     ) -> Result<(Self, HeapCons<f32>)> {
         let pacer = Arc::new(Mutex::new(Pacer::new(settings)));
         let stop = Arc::new(AtomicBool::new(false));
         let finished = Arc::new(AtomicBool::new(false));
         let ended = Arc::new(AtomicBool::new(false));
-        let fill_frames = (RING_FILL.as_secs_f64() * f64::from(settings.output_rate)) as usize;
+        let fill_frames =
+            (ring_fill(output_period).as_secs_f64() * f64::from(settings.output_rate)) as usize;
         let ring = HeapRb::<f32>::new(2 * fill_frames * CHANNELS);
         let (producer, consumer) = ring.split();
 
@@ -234,7 +245,12 @@ fn feed_loop(
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             pacer.pull(&mut chunk);
             if ended.load(Ordering::Acquire) && !pacer.is_playing() {
-                // The capture is over and the rest was played or faded.
+                // The capture is over and the pacer's rest was played or
+                // faded; finished once the ring is played out too.
+                drop(pacer);
+                while !producer.is_empty() && !stop.load(Ordering::Acquire) {
+                    thread::sleep(FEED_INTERVAL);
+                }
                 finished.store(true, Ordering::Release);
                 break;
             }
