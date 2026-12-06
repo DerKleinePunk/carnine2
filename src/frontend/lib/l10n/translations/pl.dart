@@ -265,6 +265,17 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Komunikaty',
   AppTextKey.settingsMapTabMap: 'Mapa',
   AppTextKey.settingsFollowZoomTitle: 'Powiększenie podczas śledzenia',
+  AppTextKey.settingsTrafficTitle: 'Informacje drogowe (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Przy aktywnej trasie co 5 minut pobiera korki, zamknięcia i roboty drogowe z Autobahn GmbH (bez konta). Tylko wtedy zapytanie opuszcza samochód.',
+  AppTextKey.settingsTrackTitle: 'Nagrywaj przejazd',
+  AppTextKey.settingsTrackDescription:
+      'Zapisuje pozycje GPS przejazdu do pliku, aby go odtworzyć lub przeanalizować.',
+  AppTextKey.settingsTrackWriting: 'Zapis do {file}',
+  AppTextKey.settingsTrackIdle: 'Nic nie jest zapisywane.',
+  AppTextKey.settingsTrackReplay:
+      'Podczas odtwarzania nic nie jest nagrywane, tylko z odbiornikiem GPS.',
+  AppTextKey.settingsTrackUnavailable: 'Nie skonfigurowano folderu nagrań.',
   AppTextKey.settingsFollowZoomDescription:
       'Jak blisko jest mapa, gdy podąża za samochodem. Im wyższy poziom, tym bliżej. Zmiana działa od razu.',
   AppTextKey.settingsFollowZoomFar: 'daleko',
@@ -307,6 +318,13 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Cel podróży',
   AppTextKey.mapsNextTurnLabel: 'Następny zakręt',
   AppTextKey.mapsArrivalLabel: 'Przyjazd',
+  AppTextKey.mapsTrafficDelay: '+{duration} korka',
+  AppTextKey.mapsTrafficJamAhead: 'Korek za {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Zamknięcie za {distance}',
+  AppTextKey.mapsTrafficInJam: 'W korku, jeszcze {distance}',
+  AppTextKey.mapsTrafficLength: 'długość {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Przejazd jest nagrywany',
   AppTextKey.mapsArrivalTomorrowLabel: 'Przyjazd jutro',
   AppTextKey.mapsDurationLabel: 'Czas trwania',
   AppTextKey.mapsDistanceLabel: 'Odległość',
@@ -327,6 +345,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nie znaleziono trasy',
   AppTextKey.mapsNoPosition: 'Brak pozycji GPS',
   AppTextKey.mapsRouteError: 'Nie udało się obliczyć trasy',
+  AppTextKey.mapsTradeFairNoDestination:
+      'W trybie targowym nie można wybierać własnych celów.',
   AppTextKey.mapsSearchNoResults: 'Brak wyników',
   AppTextKey.mapsTypePlace: 'Miejscowość',
   AppTextKey.mapsTypeRegion: 'Region',

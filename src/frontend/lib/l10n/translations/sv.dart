@@ -261,6 +261,17 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Aviseringar',
   AppTextKey.settingsMapTabMap: 'Karta',
   AppTextKey.settingsFollowZoomTitle: 'Zoom vid följning',
+  AppTextKey.settingsTrafficTitle: 'Trafikinformation (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Hämtar var 5:e minut köer, avstängningar och vägarbeten från Autobahn GmbH när en rutt är aktiv (utan konto). Bara då lämnar en förfrågan bilen.',
+  AppTextKey.settingsTrackTitle: 'Spela in resan',
+  AppTextKey.settingsTrackDescription:
+      'Skriver resans GPS-positioner till en fil, för att spela upp eller analysera den.',
+  AppTextKey.settingsTrackWriting: 'Skriver till {file}',
+  AppTextKey.settingsTrackIdle: 'Inget skrivs.',
+  AppTextKey.settingsTrackReplay:
+      'Under uppspelningen spelas inget in, bara med en GPS-mottagare.',
+  AppTextKey.settingsTrackUnavailable: 'Ingen inspelningsmapp är inställd.',
   AppTextKey.settingsFollowZoomDescription:
       'Hur nära kartan är medan den följer bilen. Ju högre nivå, desto närmare. Ändringen gäller direkt.',
   AppTextKey.settingsFollowZoomFar: 'långt',
@@ -303,6 +314,13 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Ange destination',
   AppTextKey.mapsNextTurnLabel: 'Nästa sväng',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
+  AppTextKey.mapsTrafficDelay: '+{duration} kö',
+  AppTextKey.mapsTrafficJamAhead: 'Kö om {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Avstängning om {distance}',
+  AppTextKey.mapsTrafficInJam: 'I kön, {distance} kvar',
+  AppTextKey.mapsTrafficLength: '{length} lång',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Resan spelas in',
   AppTextKey.mapsArrivalTomorrowLabel: 'Ankomst i morgon',
   AppTextKey.mapsDurationLabel: 'Varaktighet',
   AppTextKey.mapsDistanceLabel: 'Avstånd',
@@ -322,6 +340,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Ingen rutt hittades',
   AppTextKey.mapsNoPosition: 'Ingen GPS-position',
   AppTextKey.mapsRouteError: 'Rutten kunde inte beräknas',
+  AppTextKey.mapsTradeFairNoDestination:
+      'I mässläget går det inte att välja egna mål.',
   AppTextKey.mapsSearchNoResults: 'Inga träffar',
   AppTextKey.mapsTypePlace: 'Ort',
   AppTextKey.mapsTypeRegion: 'Område',

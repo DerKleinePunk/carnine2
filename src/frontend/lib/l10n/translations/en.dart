@@ -261,6 +261,17 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Announcements',
   AppTextKey.settingsMapTabMap: 'Map',
   AppTextKey.settingsFollowZoomTitle: 'Zoom when following',
+  AppTextKey.settingsTrafficTitle: 'Traffic reports (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'With an active route, fetches jams, closures and roadworks from Autobahn GmbH every 5 minutes (no account). Only then does a request leave the car.',
+  AppTextKey.settingsTrackTitle: 'Record the drive',
+  AppTextKey.settingsTrackDescription:
+      'Writes the GPS positions of the drive to a file, to replay or analyse it.',
+  AppTextKey.settingsTrackWriting: 'Writing to {file}',
+  AppTextKey.settingsTrackIdle: 'Nothing is being written.',
+  AppTextKey.settingsTrackReplay:
+      'Nothing is recorded during the replay, only with a GPS receiver.',
+  AppTextKey.settingsTrackUnavailable: 'No recording folder is set up.',
   AppTextKey.settingsFollowZoomDescription:
       'How close the map is while it follows the car. The higher the level, the closer. The change applies at once.',
   AppTextKey.settingsFollowZoomFar: 'far',
@@ -303,6 +314,13 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Enter destination',
   AppTextKey.mapsNextTurnLabel: 'Next Turn',
   AppTextKey.mapsArrivalLabel: 'Arrival',
+  AppTextKey.mapsTrafficDelay: '+{duration} traffic',
+  AppTextKey.mapsTrafficJamAhead: 'Jam in {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Closure in {distance}',
+  AppTextKey.mapsTrafficInJam: 'In the jam, {distance} to go',
+  AppTextKey.mapsTrafficLength: '{length} long',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Drive is being recorded',
   AppTextKey.mapsArrivalTomorrowLabel: 'Arrival tomorrow',
   AppTextKey.mapsDurationLabel: 'Duration',
   AppTextKey.mapsDistanceLabel: 'Distance',
@@ -321,6 +339,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'No route found',
   AppTextKey.mapsNoPosition: 'No GPS position',
   AppTextKey.mapsRouteError: 'Route could not be calculated',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Own destinations are not possible in trade fair mode.',
   AppTextKey.mapsSearchNoResults: 'No results',
   AppTextKey.mapsTypePlace: 'Place',
   AppTextKey.mapsTypeRegion: 'Region',

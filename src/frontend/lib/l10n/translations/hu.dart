@@ -270,6 +270,17 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Közlések',
   AppTextKey.settingsMapTabMap: 'Térkép',
   AppTextKey.settingsFollowZoomTitle: 'Nagyítás követéskor',
+  AppTextKey.settingsTrafficTitle: 'Forgalmi hírek (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Aktív útvonal mellett 5 percenként lekéri a dugókat, lezárásokat és útfelújításokat az Autobahn GmbH-tól (fiók nélkül). Csak ekkor hagy el kérés az autót.',
+  AppTextKey.settingsTrackTitle: 'Út rögzítése',
+  AppTextKey.settingsTrackDescription:
+      'Az út GPS-pozícióit fájlba írja, visszajátszáshoz vagy elemzéshez.',
+  AppTextKey.settingsTrackWriting: 'Írás ide: {file}',
+  AppTextKey.settingsTrackIdle: 'Nincs írás folyamatban.',
+  AppTextKey.settingsTrackReplay:
+      'Visszajátszás közben nincs rögzítés, csak GPS-vevővel.',
+  AppTextKey.settingsTrackUnavailable: 'Nincs beállítva rögzítési mappa.',
   AppTextKey.settingsFollowZoomDescription:
       'Milyen közel van a térkép, amikor követi az autót. Minél magasabb a szint, annál közelebb. A módosítás azonnal érvénybe lép.',
   AppTextKey.settingsFollowZoomFar: 'távol',
@@ -312,6 +323,13 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Adja meg az úticélt',
   AppTextKey.mapsNextTurnLabel: 'Következő kanyar',
   AppTextKey.mapsArrivalLabel: 'Érkezés',
+  AppTextKey.mapsTrafficDelay: '+{duration} dugó',
+  AppTextKey.mapsTrafficJamAhead: 'Dugó {distance} múlva',
+  AppTextKey.mapsTrafficClosedAhead: 'Lezárás {distance} múlva',
+  AppTextKey.mapsTrafficInJam: 'Dugóban, még {distance}',
+  AppTextKey.mapsTrafficLength: '{length} hosszú',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Az út rögzítése folyamatban',
   AppTextKey.mapsArrivalTomorrowLabel: 'Érkezés holnap',
   AppTextKey.mapsDurationLabel: 'Időtartam',
   AppTextKey.mapsDistanceLabel: 'Távolság',
@@ -331,6 +349,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nem található útvonal',
   AppTextKey.mapsNoPosition: 'Nincs GPS-pozíció',
   AppTextKey.mapsRouteError: 'Az útvonal nem számítható ki',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Vásári módban nem adhat meg saját úti célt.',
   AppTextKey.mapsSearchNoResults: 'Nincs találat',
   AppTextKey.mapsTypePlace: 'Település',
   AppTextKey.mapsTypeRegion: 'Terület',

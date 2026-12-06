@@ -9,7 +9,7 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 
 | Kachel | Inhalt |
 |---|---|
-| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Zoom beim Folgen) |
+| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
 | **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
 | **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Version |
@@ -46,8 +46,32 @@ selbst sind in jeder Sprache bedienbar.
 
 ![Karteneinstellungen, Reiter Karte: Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
 
-**Karte** stellt ein, wie nah die Karte ist, wenn sie dem Auto folgt. Ein Regler
-mit den Stufen **14 bis 17** (14 weit, 17 nah). Ab Werk gilt **16**. Die Karte
+**Karte** hat drei Blöcke untereinander; passen sie nicht auf den Schirm,
+lässt sich die Seite schieben. (Das Bild zeigt noch den Stand mit dem Zoom
+allein.)
+
+**Verkehrsmeldungen (Internet)** (#179): ein Schalter, ab Werk **aus**. Ist er
+an und gibt es eine Route, holt CarNine alle 5 Minuten Staus, Sperrungen und
+Baustellen von der Autobahn GmbH, ohne Konto. Das ist der einzige Teil von
+CarNine, der dann eine Anfrage aus dem Auto schickt; ist der Schalter aus,
+geht nichts hinaus. Was auf der Karte erscheint, steht unter
+[Karten, Verkehr auf der Route](karte.md#verkehr-auf-der-route). Die Wahl
+bleibt über Neustarts erhalten. Schlägt das Speichern fehl, springt der
+Schalter zurück und kurz steht „Befehl fehlgeschlagen“.
+
+**Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
+eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade
+passiert: „Schreibt in <Datei>“ oder „Es wird nichts geschrieben.“ Nur eine
+GPS-Maus schreibt; im Replay oder ohne Position entsteht keine Datei, auch wenn
+der Schalter an ist. Im Replay steht dann „Im Replay wird nichts aufgezeichnet,
+nur mit GPS-Empfänger.“ Ohne Aufzeichnungsordner im Backend
+(`navigation.track_directory`) ist der Schalter grau mit „Kein
+Aufzeichnungsordner eingerichtet.“ Die Wahl merkt sich das Backend. Solange in
+eine Datei geschrieben wird, steht auf der Karte oben rechts ein kleines rotes
+**REC**.
+
+**Zoom beim Folgen** stellt ein, wie nah die Karte ist, wenn sie dem Auto
+folgt. Ein Regler mit den Stufen **14 bis 17** (14 weit, 17 nah). Ab Werk gilt **16**. Die Karte
 geht beim Loslassen sofort auf die neue Stufe, und das Backend merkt sie sich
 über Neustarts hinweg. Schlägt das Speichern fehl, springt die Karte zurück und
 kurz steht „Befehl fehlgeschlagen“. Mehr zum Folgen steht unter
@@ -201,10 +225,11 @@ die Seite zu. Das Passwort wird bei jedem Öffnen gefragt.
 klein, woher der Wert kommt: **Vorgabe** oder der Name der Datei, die ihn setzt
 (z. B. `99-ui.toml`), und **gilt nach Neustart**, solange der Wert erst nach
 einem Neustart wirkt. Die Seite kennt selbst keinen Wert: Sie zeigt, was das
-Backend nennt. Überschriften, Bezeichnungen und Hilfe sind deshalb vorerst
-deutsch, auch wenn die Oberfläche eine andere Sprache hat. Das Backend kann
-sie schon in allen Sprachen der Oberfläche liefern; die Seite fragt danach,
-sobald #217 auch im Frontend fertig ist.
+Backend nennt, in der Sprache der Oberfläche (#217): Überschriften,
+Bezeichnungen, Hilfe und die Namen der Auswahl. Die Meldungen der Prüfung
+beim Speichern bleiben, wie das Backend sie schreibt (meist englisch). Wird
+die Sprache umgestellt, während die Seite offen ist, lädt sie die Texte neu;
+ungespeicherte Änderungen bleiben dabei erhalten.
 
 ![Experten, oben Rückwärtsgang: Quelle mit den Knöpfen keine, GPIO-Eingang (gewählt) und Vorführung (über gRPC), die Zeile links markiert und mit „geändert“; darunter GPIO-Chip /dev/gpiochip0 mit „Vorgabe“; unten die Leiste „Geänderte Werte: 1“ mit Verwerfen und Speichern](bilder/optionen-experten.png)
 

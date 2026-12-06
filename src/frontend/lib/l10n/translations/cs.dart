@@ -257,6 +257,17 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Hlášení',
   AppTextKey.settingsMapTabMap: 'Mapa',
   AppTextKey.settingsFollowZoomTitle: 'Přiblížení při sledování',
+  AppTextKey.settingsTrafficTitle: 'Dopravní informace (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Při aktivní trase každých 5 minut načítá kolony, uzavírky a stavby od Autobahn GmbH (bez účtu). Jen tehdy opouští dotaz auto.',
+  AppTextKey.settingsTrackTitle: 'Zaznamenat jízdu',
+  AppTextKey.settingsTrackDescription:
+      'Zapisuje polohy GPS z jízdy do souboru, pro přehrání nebo vyhodnocení.',
+  AppTextKey.settingsTrackWriting: 'Zápis do {file}',
+  AppTextKey.settingsTrackIdle: 'Nic se nezapisuje.',
+  AppTextKey.settingsTrackReplay:
+      'Během přehrávání se nic nezaznamenává, pouze s přijímačem GPS.',
+  AppTextKey.settingsTrackUnavailable: 'Není nastavena složka pro záznamy.',
   AppTextKey.settingsFollowZoomDescription:
       'Jak blízko je mapa, když sleduje auto. Čím vyšší úroveň, tím blíž. Změna se projeví hned.',
   AppTextKey.settingsFollowZoomFar: 'daleko',
@@ -299,6 +310,13 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Zadejte cíl',
   AppTextKey.mapsNextTurnLabel: 'Další zatáčka',
   AppTextKey.mapsArrivalLabel: 'Příjezd',
+  AppTextKey.mapsTrafficDelay: '+{duration} kolona',
+  AppTextKey.mapsTrafficJamAhead: 'Kolona za {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Uzavírka za {distance}',
+  AppTextKey.mapsTrafficInJam: 'V koloně, ještě {distance}',
+  AppTextKey.mapsTrafficLength: 'délka {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Jízda se zaznamenává',
   AppTextKey.mapsArrivalTomorrowLabel: 'Příjezd zítra',
   AppTextKey.mapsDurationLabel: 'Doba trvání',
   AppTextKey.mapsDistanceLabel: 'Vzdálenost',
@@ -317,6 +335,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Trasa nenalezena',
   AppTextKey.mapsNoPosition: 'Žádná poloha GPS',
   AppTextKey.mapsRouteError: 'Trasu nelze vypočítat',
+  AppTextKey.mapsTradeFairNoDestination:
+      'V režimu veletrhu nelze zadat vlastní cíl.',
   AppTextKey.mapsSearchNoResults: 'Žádné výsledky',
   AppTextKey.mapsTypePlace: 'Místo',
   AppTextKey.mapsTypeRegion: 'Oblast',
