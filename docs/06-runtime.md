@@ -194,6 +194,19 @@ language chosen last (#30):
    route set, the frontend fetches the messages itself, through local_map's
    `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
    the route by severity and adds the delay to arrival and duration.
+8. How the lanes before a maneuver are shown (#159, #304, schema 17):
+   `lane_guidance_style` (`LANE_GUIDANCE_STYLE_BANNER`, small at the bottom
+   of the turn card, or `LANE_GUIDANCE_STYLE_LARGE`, large over the map) and
+   `lane_guidance_meters`, from how far before the maneuver. Both stay unset
+   while never saved, and the frontend uses its defaults: banner, 2000 m.
+   Each clears only itself: saving `UNSPECIFIED` resets the style, 0 the
+   distance. An unknown style and a distance outside 200 to 5000 m are
+   refused (`INVALID_ARGUMENT`). Saving the page or the language leaves both
+   as they are. `ui-state` shows them
+   (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
+   `save-lane-guidance <banner|large|default> [meters]` sets them; without
+   meters the distance stays. The options page for them is not built yet
+   (frontend, #159).
 
 ### Scenario 4: Vehicle Data Display (planned)
 
