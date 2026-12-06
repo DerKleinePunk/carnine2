@@ -276,6 +276,53 @@ void main() {
       expect(find.text('14:06', findRichText: true), findsOneWidget);
       expect(find.textContaining('Stau'), findsNothing);
     });
+
+    testWidgets('as wide as the page allows, the track takes the rest', (
+      tester,
+    ) async {
+      await show(tester, 0);
+
+      // At 1024 the bar has room: nothing is scaled.
+      expect(tester.getSize(find.byType(TripStatusBar)).width, 1024);
+      expect(tester.getSize(find.text('ABBRECHEN')).height, greaterThan(0));
+      final box = tester.renderObject<RenderBox>(find.text('ABBRECHEN'));
+      expect(box.localToGlobal(Offset.zero).dx, greaterThan(800));
+    });
+  });
+
+  group('every language fits at night (#266 pull)', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('${locale.languageCode}: arrival tomorrow, long trip', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1024, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          _harness(
+            locale: locale,
+            Center(
+              child: SizedBox(
+                width: 756,
+                child: TripStatusBar(
+                  remainingMeters: 498000,
+                  remainingSeconds: 17000,
+                  share: 0.3,
+                  onCancel: () {},
+                  clock: DateTime(2026, 12, 6, 22),
+                  delaySeconds: 3900,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(TripStatusBar)).width, 756);
+      });
+    }
   });
 
   group('every language fits', () {
@@ -307,6 +354,8 @@ void main() {
                     remainingSeconds: 17000,
                     share: 0.3,
                     onCancel: () {},
+                    // By day: the test must not depend on the hour it runs.
+                    clock: DateTime(2026, 12, 6, 10),
                     delaySeconds: 3900,
                   ),
                 ],
