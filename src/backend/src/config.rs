@@ -1836,4 +1836,111 @@ mod tests {
         assert!(!config.navigation.replay_loop);
         assert_eq!(config.navigation.map_region, "hessen");
     }
+
+    #[test]
+    fn the_environment_moves_the_log_directory_and_the_database() {
+        let (config, _) = Config::load_with_env(|key| match key {
+            "CARNINE_LOG_DIRECTORY" => Some(OsString::from("/tmp/carnine-dev-logs")),
+            "CARNINE_DATABASE_PATH" => Some(OsString::from("/tmp/carnine-dev.sqlite3")),
+            _ => None,
+        })
+        .expect("overridden config should load");
+
+        assert_eq!(
+            config.logging.directory,
+            std::path::PathBuf::from("/tmp/carnine-dev-logs")
+        );
+        assert_eq!(
+            config.media.database_path,
+            std::path::PathBuf::from("/tmp/carnine-dev.sqlite3")
+        );
+    }
+
+    /// Socket mode and TCP address are text; bytes that are no UTF-8 are an
+    /// error naming the variable, not a silent default.
+    #[test]
+    fn environment_values_that_are_not_utf8_are_refused() {
+        use std::os::unix::ffi::OsStringExt;
+        for variable in ["CARNINE_SOCKET_MODE", "CARNINE_TCP_ADDRESS"] {
+            let error = Config::load_with_env(|key| {
+                (key == variable).then(|| OsString::from_vec(vec![b'0', 0xff, b'6']))
+            })
+            .expect_err("no UTF-8, no configuration");
+
+            assert!(
+                error.to_string().contains(variable),
+                "{variable}: {error:#}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_socket_mode_beyond_the_permission_bits_is_refused() {
+        let server = super::ServerConfig {
+            socket_path: std::path::PathBuf::from("/run/carnine/carnine.sock"),
+            tcp_address: None,
+            socket_mode: Some("1660".to_string()),
+        };
+
+        let error = server
+            .socket_permissions()
+            .expect_err("sticky bit is no permission");
+
+        assert!(
+            error.to_string().contains("outside the permission bits"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_empty_disk_path_is_refused() {
+        let path = configuration_in("empty-disk-path");
+        write_drop_in(
+            &path,
+            "50-disks.toml",
+            "[system]\ndisk_paths = [\"/\", \"\"]\n",
+        );
+
+        let error = load_from(&path).expect_err("an empty path measures nothing");
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert!(
+            format!("{error:#}").contains("disk_paths contains an empty path"),
+            "{error:#}"
+        );
+    }
+
+    /// A `config.d` that is a file, not a directory, is an error: silently
+    /// leaving out the drop-ins would start the device without its setup.
+    #[test]
+    fn a_drop_in_path_that_is_no_directory_is_an_error() {
+        let path = configuration_in("drop-in-file");
+        std::fs::write(path.with_extension("d"), "not a directory").unwrap();
+
+        let error = Config::drop_in_files(&path).expect_err("config.d is a file");
+        let loaded = load_from(&path);
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert!(
+            error
+                .to_string()
+                .contains("failed to read configuration drop-ins"),
+            "{error}"
+        );
+        assert!(loaded.is_err(), "the configuration does not load either");
+    }
+
+    #[test]
+    fn a_missing_configuration_file_names_its_path() {
+        let path = std::path::Path::new("/nonexistent/carnine/config.toml");
+
+        let error = Config::layers(path).expect_err("no file, no layers");
+
+        assert!(
+            error
+                .to_string()
+                .contains("failed to read configuration /nonexistent/carnine/config.toml"),
+            "{error}"
+        );
+    }
 }
