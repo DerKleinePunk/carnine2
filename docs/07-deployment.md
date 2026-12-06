@@ -194,7 +194,11 @@ its values, use the page or the CLI below, and by hand only delete the file.
 - **Language** (#217, since 0.23.0): texts come in the
   requested `language`; `SaveInstallSettingsRequest` has `language` too.
   An empty or unknown language and an old client sending `Empty` get German.
-  The texts are in `src/backend/src/install_settings_texts.toml`.
+  The texts are in `src/backend/src/install_settings_texts.toml`. The
+  frontend's expert page asks in the language of the interface (#217
+  frontend, 0.24.0) and loads the texts again when the language changes
+  while the page is open; unsaved edits stay. Validation messages stay as
+  the backend writes them.
 
 ```bash
 media_grpc_client <endpoint> install-settings [<language>]     # values, origin, restart pending
@@ -620,6 +624,13 @@ recording is switched on and whenever the receiver is reopened (unplugged,
 backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
+
+In the frontend the switch is under Options → Map settings → Map (#35,
+0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
+(`track_recording_available`), with the file being written or why nothing
+is written (replay, no position) below it. While a file is written, the map
+shows a small red **REC** in its top right corner. User manual:
+[Optionen, Karteneinstellungen](bedienung/optionen.md#karteneinstellungen).
 
 #### Reversing camera
 
