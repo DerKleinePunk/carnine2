@@ -12,7 +12,7 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 | **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
 | **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
-| **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Version |
+| **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Lizenzen, Version |
 
 ## Karteneinstellungen
 
@@ -25,6 +25,12 @@ Oben zwei Reiter: **Ansagen** und **Karte**. Die Seite öffnet auf **Ansagen**.
 bleibt über Neustarts erhalten, das Backend speichert sie.
 
 - **Sprachansagen:** Die ganze Karte antippen schaltet die Ansagen an oder aus.
+- **Spurhinweise ansagen** (#256), direkt darunter: Sagt nach der
+  Vorankündigung vor Ausfahrten und Abzweigen, welche Spuren richtig sind,
+  z. B. „Die rechten zwei Spuren benutzen.“ Die ganze Karte antippen schaltet
+  um, ab Werk an. Gilt ab der nächsten Routenberechnung (die Route des
+  Replays folgt sofort). Ausgegraut bei ausgeschalteten Ansagen; die Wahl bleibt
+  dabei erhalten. (Das Bild oben zeigt noch den Stand ohne diesen Schalter.)
 - **Lautstärke der Ansagen** (0 bis 100 %): Den Griff ziehen, gesendet wird beim
   Loslassen. Die Stufen sind 5 %.
 - **Musik während einer Ansage** (0 bis 100 %): Wie laut die Musik bleibt,
@@ -181,8 +187,9 @@ ausgegraut und sagt „Dieses Display hat keine Helligkeitsregelung“.
 
 ![System: Wartung mit vier Kacheln (Logansicht, Updates, Passwort ändern, Experten) und Oberfläche mit drei (Neustart, Beenden, Version 0.23.0 vom 2026-11-27)](bilder/optionen-system.png)
 
-Die Seite hat sieben große Kacheln in zwei Gruppen, vier unter **Wartung** und
-drei unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
+Die Seite hat acht große Kacheln in zwei Gruppen, je vier unter **Wartung**
+und unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut. (Das
+Bild zeigt noch den Stand vor der Kachel **Lizenzen**.)
 
 **Wartung**
 
@@ -204,6 +211,11 @@ drei unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
   Neustart von einem Absturz zu unterscheiden (#173).
 - **Beenden** (rot): der **Wartungsmodus**. Fragt nach dem
   [Beenden-Passwort](#beenden-passwort) und beendet dann die Oberfläche.
+  Vorher schaltet sie das Netzteil in den Service-Modus, damit es den Pi
+  nicht abschaltet, während man an der Konsole arbeitet (#233); siehe
+  [Beenden](#beenden).
+- **Lizenzen:** die Lizenztexte der Software, die CarNine mitbringt, siehe
+  [Lizenzen](#lizenzen).
 - **Version:** zeigt die Versionsnummer der Oberfläche und darunter das Datum
   des Builds (z. B. `0.18.0` und `2026-10-14`). Auf einem Gerät mit
   Netzteil-Modul stehen Version und Datum in einer Zeile, darunter die
@@ -312,6 +324,14 @@ außerhalb des Dialogs bricht ab.
 Das **Auge** im Feld zeigt die Eingabe, ein zweiter Tipp blendet sie wieder
 aus. Das Passwort steht sonst nur als Punkte da.
 
+Nach dem richtigen Passwort bittet die Oberfläche das Backend, das Netzteil im
+**Service-Modus** zu halten (Watchdog aus), und wartet darauf höchstens 2
+Sekunden; dann beendet sie sich, auch wenn keine Antwort kam (#233). Ohne
+Netzteil-Modul ändert das nichts. Beim nächsten Start der Oberfläche endet der
+Service-Modus wieder, das Netzteil wacht dann wieder über den Pi. Ein Neustart
+des Backends oder des Pi beendet ihn ebenfalls. **Neustart** (statt Beenden)
+schaltet nichts am Netzteil um.
+
 Ist das Backend nicht erreichbar, beendet sich die Oberfläche **nicht**. Unter
 dem Feld steht „Das Passwort kann gerade nicht geprüft werden. Bitte versuchen
 Sie es gleich noch einmal.“, der Dialog bleibt offen, und ein erneutes
@@ -350,3 +370,25 @@ einmal **Weiter** bzw. **Bestätigen**.
 Zurück auf das Passwort aus der Konfiguration (`config.toml`) geht es mit
 `sudo rm /etc/carnine/config.d/30-exit-password.toml` und einem Neustart des
 Backends (`sudo systemctl restart carnine-backend`).
+
+### Lizenzen
+
+**System → Lizenzen** listet die Lizenztexte der Software, die im Gerät steckt
+(#123). Ein Tipp auf eine Zeile öffnet den Text; der Pfeil oben links führt
+zurück zur Liste („Zurück zu Lizenzen“), von dort zurück zu **System**.
+
+- **Oben** die Texte des Systems, so wie das Backend sie in `/usr/share/doc`
+  findet: Quellcode-Angebot (GPL/LGPL), CarNine Backend, Rust-Bibliotheken im
+  Backend, CarNine Oberfläche, ivi-homescreen, Valhalla und Stimme. Was auf
+  einem Gerät nicht installiert ist, fehlt in der Liste.
+- **Zuletzt** „Flutter und Dart-Pakete“: die Lizenzen der Oberfläche selbst,
+  nach Paket sortiert. Die gibt es immer.
+- Die Überschriften stehen in der Sprache der Oberfläche, die Lizenztexte
+  selbst im Original (meist Englisch). Eine Überschrift, die das Backend neu
+  dazubringt, steht so da, wie es sie schickt (deutsch).
+- **Lange Texte** (die Rust-Bibliotheken haben fast 7000 Zeilen): Die Leiste
+  am rechten Rand lässt sich ziehen, damit ist man sofort an jeder Stelle.
+  Zeilen werden an die Breite angepasst umbrochen.
+- **Backend nicht erreichbar:** Über der Liste steht „Die Lizenzen des Systems
+  sind gerade nicht verfügbar.“ mit **Erneut versuchen**; die Flutter- und
+  Dart-Lizenzen stehen trotzdem darunter.

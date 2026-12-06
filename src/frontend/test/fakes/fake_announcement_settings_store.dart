@@ -52,12 +52,14 @@ class FakeAnnouncementSettingsStore implements AnnouncementSettingsStore {
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) async {
     saves.add(
       [
         if (enabled != null) 'enabled=$enabled',
         if (volumePercent != null) 'volume=$volumePercent',
         if (musicUnderPercent != null) 'musicUnder=$musicUnderPercent',
+        if (laneHints != null) 'laneHints=$laneHints',
       ].join(','),
     );
     await saveGate?.future;
@@ -70,6 +72,7 @@ class FakeAnnouncementSettingsStore implements AnnouncementSettingsStore {
       enabled: enabled,
       volumePercent: volumePercent,
       musicUnderPercent: musicUnderPercent,
+      laneHints: laneHints,
     );
     return settings;
   }

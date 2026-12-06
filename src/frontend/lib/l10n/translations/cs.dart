@@ -72,6 +72,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
       'opětovné připojení.',
   AppTextKey.mediaBackendErrorTitle: 'Chyba',
   AppTextKey.mediaBackendErrorDescription: 'Tento požadavek se nezdařil.',
+  AppTextKey.mediaNothingToPlay:
+      'Není co přehrát – vyberte prosím skladbu nebo playlist.',
   AppTextKey.mediaCommandFailed: 'Příkaz se nezdařil',
   AppTextKey.mediaDismiss: 'Zavřít',
   AppTextKey.mediaLibraryTitle: 'Knihovna',
@@ -206,6 +208,20 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
       'Montážní hodnoty, nutné heslo',
   AppTextKey.settingsExpertsPageSubtitle: 'Hodnoty pro montáž do auta',
   AppTextKey.settingsBackToSystem: 'Zpět na systém',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licence',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Svobodný software v CarNine',
+  AppTextKey.settingsLicensesPageSubtitle: 'Licenční texty obsaženého softwaru',
+  AppTextKey.settingsBackToLicenses: 'Zpět na licence',
+  AppTextKey.settingsLicensesUnavailable:
+      'Licence systému nejsou momentálně k dispozici.',
+  AppTextKey.licenseSourceOffer: 'Nabídka zdrojového kódu (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'Backend CarNine',
+  AppTextKey.licenseRustCrates: 'Knihovny Rust v backendu',
+  AppTextKey.licenseInterface: 'Rozhraní CarNine',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutteru)',
+  AppTextKey.licenseValhalla: 'Valhalla (plánování tras)',
+  AppTextKey.licenseVoice: 'Hlas (hlášení)',
+  AppTextKey.licenseFlutter: 'Balíčky Flutter a Dart',
   AppTextKey.settingsExpertsDefault: 'Výchozí',
   AppTextKey.settingsExpertsRestartPending: 'platí po restartu',
   AppTextKey.settingsExpertsRestartHint:
@@ -279,6 +295,9 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Hudba během hlášení',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Při 0 % se hudba během hlášení zastaví a poté pokračuje od stejného místa. Při 100 % zůstává stejně hlasitá.',
+  AppTextKey.settingsLaneHintsTitle: 'Hlásit doporučené pruhy',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Před výjezdy a rozcestími řekne, které pruhy jsou správné. Platí od příští trasy.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Není nainstalován žádný hlas',
   AppTextKey.settingsAnnouncementsTest: 'Vyzkoušet hlášení',
   AppTextKey.settingsMockDescription:
@@ -309,6 +328,7 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Další možnosti pro {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Zadejte cíl',
   AppTextKey.mapsNextTurnLabel: 'Další zatáčka',
+  AppTextKey.mapsLanesSemantic: 'Správné pruhy: {count} z {total}',
   AppTextKey.mapsArrivalLabel: 'Příjezd',
   AppTextKey.mapsTrafficDelay: '+{duration} kolona',
   AppTextKey.mapsTrafficJamAhead: 'Kolona za {distance}',

@@ -70,6 +70,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
       'Anslutningen till backend bröts. Återansluter automatiskt.',
   AppTextKey.mediaBackendErrorTitle: 'Fel',
   AppTextKey.mediaBackendErrorDescription: 'Denna begäran misslyckades.',
+  AppTextKey.mediaNothingToPlay:
+      'Inget att spela – välj ett spår eller en spellista.',
   AppTextKey.mediaCommandFailed: 'Kommandot misslyckades',
   AppTextKey.mediaDismiss: 'Stäng',
   AppTextKey.mediaLibraryTitle: 'Bibliotek',
@@ -207,6 +209,21 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
       'Monteringsvärden, lösenord krävs',
   AppTextKey.settingsExpertsPageSubtitle: 'Värden för monteringen i bilen',
   AppTextKey.settingsBackToSystem: 'Tillbaka till system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenser',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Fri programvara i CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licenstexter för den medföljande programvaran',
+  AppTextKey.settingsBackToLicenses: 'Tillbaka till licenser',
+  AppTextKey.settingsLicensesUnavailable:
+      'Systemets licenser är inte tillgängliga just nu.',
+  AppTextKey.licenseSourceOffer: 'Erbjudande om källkod (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-bibliotek i backend',
+  AppTextKey.licenseInterface: 'CarNine-gränssnitt',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (ruttberäkning)',
+  AppTextKey.licenseVoice: 'Röst (meddelanden)',
+  AppTextKey.licenseFlutter: 'Flutter- och Dart-paket',
   AppTextKey.settingsExpertsDefault: 'Standard',
   AppTextKey.settingsExpertsRestartPending: 'gäller efter omstart',
   AppTextKey.settingsExpertsRestartHint:
@@ -283,6 +300,9 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik under en avisering',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Vid 0 % pausas musiken under en avisering och fortsätter sedan från samma ställe. Vid 100 % är den lika hög som förut.',
+  AppTextKey.settingsLaneHintsTitle: 'Läs upp körfältshänvisningar',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Säger före avfarter och korsningar vilka körfält som är rätt. Gäller från nästa rutt.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Ingen röst installerad',
   AppTextKey.settingsAnnouncementsTest: 'Testa avisering',
   AppTextKey.settingsMockDescription:
@@ -313,6 +333,7 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Fler alternativ för {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Ange destination',
   AppTextKey.mapsNextTurnLabel: 'Nästa sväng',
+  AppTextKey.mapsLanesSemantic: 'Rätt körfält: {count} av {total}',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} kö',
   AppTextKey.mapsTrafficJamAhead: 'Kö om {distance}',

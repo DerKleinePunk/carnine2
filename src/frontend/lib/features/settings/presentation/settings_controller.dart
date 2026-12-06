@@ -12,6 +12,7 @@ class SettingsController extends ChangeNotifier {
   SettingsSection? _openSection;
   SettingsDevicePage? _openDevicePage;
   bool _expertsOpen = false;
+  bool _licensesOpen = false;
 
   SettingsSection? get openSection => _openSection;
 
@@ -20,6 +21,9 @@ class SettingsController extends ChangeNotifier {
 
   /// "System → Experten" is open (#207); only after the exit password.
   bool get expertsOpen => _expertsOpen;
+
+  /// "System → Lizenzen" is open (#123).
+  bool get licensesOpen => _licensesOpen;
 
   void showSection(SettingsSection section) {
     if (section == _openSection) {
@@ -31,6 +35,7 @@ class SettingsController extends ChangeNotifier {
     _openSection = section;
     _openDevicePage = null;
     _expertsOpen = false;
+    _licensesOpen = false;
     notifyListeners();
   }
 
@@ -54,6 +59,29 @@ class SettingsController extends ChangeNotifier {
     _logger.info('Returning from the expert page');
 
     _expertsOpen = false;
+    notifyListeners();
+  }
+
+  void showLicenses() {
+    if (_licensesOpen) {
+      return;
+    }
+
+    _logger.info('Opening the licences');
+
+    _licensesOpen = true;
+    notifyListeners();
+  }
+
+  /// Back from the licences to "System".
+  void closeLicenses() {
+    if (!_licensesOpen) {
+      return;
+    }
+
+    _logger.info('Returning from the licences');
+
+    _licensesOpen = false;
     notifyListeners();
   }
 
@@ -91,6 +119,7 @@ class SettingsController extends ChangeNotifier {
     _openSection = null;
     _openDevicePage = null;
     _expertsOpen = false;
+    _licensesOpen = false;
     notifyListeners();
   }
 

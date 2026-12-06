@@ -72,6 +72,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
       'automatica in corso.',
   AppTextKey.mediaBackendErrorTitle: 'Errore',
   AppTextKey.mediaBackendErrorDescription: 'Questa richiesta non è riuscita.',
+  AppTextKey.mediaNothingToPlay:
+      'Niente da riprodurre – scelga un brano o una playlist.',
   AppTextKey.mediaCommandFailed: 'Comando non riuscito',
   AppTextKey.mediaDismiss: 'Chiudi',
   AppTextKey.mediaLibraryTitle: 'Libreria',
@@ -214,6 +216,21 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.settingsExpertsPageSubtitle:
       'Valori per l’installazione nel veicolo',
   AppTextKey.settingsBackToSystem: 'Torna a sistema',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenze',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Software libero in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Testi di licenza del software incluso',
+  AppTextKey.settingsBackToLicenses: 'Torna a licenze',
+  AppTextKey.settingsLicensesUnavailable:
+      'Le licenze del sistema non sono disponibili al momento.',
+  AppTextKey.licenseSourceOffer: 'Offerta del codice sorgente (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'Backend di CarNine',
+  AppTextKey.licenseRustCrates: 'Librerie Rust del backend',
+  AppTextKey.licenseInterface: 'Interfaccia di CarNine',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutter)',
+  AppTextKey.licenseValhalla: 'Valhalla (percorsi)',
+  AppTextKey.licenseVoice: 'Voce (annunci)',
+  AppTextKey.licenseFlutter: 'Pacchetti Flutter e Dart',
   AppTextKey.settingsExpertsDefault: 'Predefinito',
   AppTextKey.settingsExpertsRestartPending: 'vale dopo il riavvio',
   AppTextKey.settingsExpertsRestartHint:
@@ -294,6 +311,9 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musica durante un annuncio',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Con 0 % la musica si ferma durante un annuncio e prosegue poi dallo stesso punto. Con 100 % il volume resta invariato.',
+  AppTextKey.settingsLaneHintsTitle: 'Annunciare le corsie',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Prima di uscite e bivi indica quali corsie prendere. Vale dal prossimo percorso.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nessuna voce installata',
   AppTextKey.settingsAnnouncementsTest: 'Prova annuncio',
   AppTextKey.settingsMockDescription:
@@ -324,6 +344,7 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Altre opzioni per {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Inserisca la destinazione',
   AppTextKey.mapsNextTurnLabel: 'Prossima svolta',
+  AppTextKey.mapsLanesSemantic: 'Corsie giuste: {count} su {total}',
   AppTextKey.mapsArrivalLabel: 'Arrivo',
   AppTextKey.mapsTrafficDelay: '+{duration} di coda',
   AppTextKey.mapsTrafficJamAhead: 'Coda tra {distance}',

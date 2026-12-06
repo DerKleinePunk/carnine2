@@ -71,6 +71,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
       'erneut verbunden.',
   AppTextKey.mediaBackendErrorTitle: 'Fehler',
   AppTextKey.mediaBackendErrorDescription: 'Diese Anfrage ist fehlgeschlagen.',
+  AppTextKey.mediaNothingToPlay:
+      'Nichts zum Abspielen – bitte einen Titel oder eine Playlist wählen.',
   AppTextKey.mediaCommandFailed: 'Befehl fehlgeschlagen',
   // "ss" instead of "ß": toUpperCase() has no uppercase mapping for ß, so
   // the button (always rendered upper-case) would otherwise read
@@ -211,6 +213,21 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.settingsDiagnosticsExpertsSubtitle: 'Einbau-Werte, Passwort nötig',
   AppTextKey.settingsExpertsPageSubtitle: 'Werte für den Einbau ins Auto',
   AppTextKey.settingsBackToSystem: 'Zurück zu System',
+  AppTextKey.settingsDiagnosticsLicenses: 'Lizenzen',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Freie Software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Lizenztexte der enthaltenen Software',
+  AppTextKey.settingsBackToLicenses: 'Zurück zu Lizenzen',
+  AppTextKey.settingsLicensesUnavailable:
+      'Die Lizenzen des Systems sind gerade nicht verfügbar.',
+  AppTextKey.licenseSourceOffer: 'Quellcode-Angebot (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine Backend',
+  AppTextKey.licenseRustCrates: 'Rust-Bibliotheken im Backend',
+  AppTextKey.licenseInterface: 'CarNine Oberfläche',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-Embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (Routing)',
+  AppTextKey.licenseVoice: 'Stimme (Ansagen)',
+  AppTextKey.licenseFlutter: 'Flutter und Dart-Pakete',
   AppTextKey.settingsExpertsDefault: 'Vorgabe',
   AppTextKey.settingsExpertsRestartPending: 'gilt nach Neustart',
   AppTextKey.settingsExpertsRestartHint:
@@ -291,6 +308,9 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik während einer Ansage',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Bei 0 % hält die Musik während einer Ansage an und läuft danach an derselben Stelle weiter. Bei 100 % bleibt sie gleich laut.',
+  AppTextKey.settingsLaneHintsTitle: 'Spurhinweise ansagen',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Sagt vor Ausfahrten und Abzweigen, welche Spuren richtig sind. Gilt ab der nächsten Route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Keine Stimme installiert',
   AppTextKey.settingsAnnouncementsTest: 'Ansage testen',
   AppTextKey.settingsMockDescription:
@@ -321,6 +341,7 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Weitere Optionen für {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Ziel eingeben',
   AppTextKey.mapsNextTurnLabel: 'Nächste Abbiegung',
+  AppTextKey.mapsLanesSemantic: 'Richtige Spuren: {count} von {total}',
   AppTextKey.mapsArrivalLabel: 'Ankunft',
   AppTextKey.mapsTrafficDelay: '+{duration} Stau',
   AppTextKey.mapsTrafficJamAhead: 'Stau in {distance}',

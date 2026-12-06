@@ -33,6 +33,15 @@ RoutingManeuver _maneuverFromProto(pb.Maneuver m) => RoutingManeuver(
   verbalAlert: m.hasVerbalAlert() ? m.verbalAlert : null,
   verbalPre: m.hasVerbalPre() ? m.verbalPre : null,
   verbalPost: m.hasVerbalPost() ? m.verbalPost : null,
+  // Valhalla's masks as they are; the library turns them into arrows (#159).
+  lanes: [
+    for (final l in m.lanes)
+      RoutingLane.fromMasks(
+        directions: l.directions,
+        valid: l.valid,
+        active: l.active,
+      ),
+  ],
 );
 
 /// `null` for fixes without a valid position (`FIX_STATE_NO_FIX`); the

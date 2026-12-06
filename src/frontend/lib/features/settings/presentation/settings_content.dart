@@ -12,10 +12,13 @@ import 'package:carnine_frontend/features/maps/presentation/traffic_controller.d
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
+import 'package:carnine_frontend/features/settings/data/flutter_licenses.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/presentation/display_brightness_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/models/settings_option_item.dart';
 import 'package:carnine_frontend/features/settings/presentation/install_values_controller.dart';
+import 'package:carnine_frontend/features/settings/presentation/licenses_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/settings_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/camera_settings_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/system_page.dart';
@@ -23,6 +26,7 @@ import 'package:carnine_frontend/features/settings/presentation/widgets/display_
 import 'package:carnine_frontend/features/settings/presentation/widgets/exit_password_dialog.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/install_values_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/language_flag.dart';
+import 'package:carnine_frontend/features/settings/presentation/widgets/licenses_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/map_settings_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/map_tab.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/settings_choice_button.dart';
@@ -52,6 +56,8 @@ class SettingsContent extends StatefulWidget {
     this.onShowCamera,
     this.powerSupplyController,
     this.installValuesStore,
+    this.licenseSource,
+    this.flutterLicenses,
     this.onPageGuard,
     super.key,
   });
@@ -98,6 +104,13 @@ class SettingsContent extends StatefulWidget {
   /// without one its tile on "System" only shows.
   final InstallValuesStore? installValuesStore;
 
+  /// The licence texts of the system (#123); without one "Lizenzen" shows
+  /// only Flutter's own.
+  final LicenseSource? licenseSource;
+
+  /// Flutter's own licences as one text; tests give their own.
+  final Future<String> Function()? flutterLicenses;
+
   /// Tells the dashboard about unsaved changes on the expert page, so a tap
   /// in the side menu asks first; `null` again when this page goes.
   final ValueChanged<PageGuard?>? onPageGuard;
@@ -136,6 +149,9 @@ class _SettingsContentState extends State<SettingsContent> {
 
   bool get _hasUnsavedExperts => _experts?.hasChanges ?? false;
 
+  /// "Lizenzen" while it is open (#123).
+  LicensesController? _licenses;
+
   @override
   void initState() {
     super.initState();
@@ -151,6 +167,7 @@ class _SettingsContentState extends State<SettingsContent> {
   void dispose() {
     widget.onPageGuard?.call(null);
     _experts?.dispose();
+    _licenses?.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -213,9 +230,38 @@ class _SettingsContentState extends State<SettingsContent> {
       experts: _controller.expertsOpen ? _experts : null,
       onOpenExperts: widget.installValuesStore == null ? null : _openExperts,
       onCloseExperts: _closeExperts,
+      licenses: _controller.licensesOpen ? _licenses : null,
+      onOpenLicenses: _openLicenses,
+      onCloseLicenses: _closeLicenses,
       askPassword: _askPassword,
     );
   }
+
+  void _openLicenses() {
+    _licenses?.dispose();
+    final licenses = LicensesController(
+      source: widget.licenseSource,
+      flutterLicenses: widget.flutterLicenses ?? flutterLicenseText,
+    )..addListener(_onLicensesChanged);
+    _licenses = licenses;
+    unawaited(licenses.load());
+    _controller.showLicenses();
+  }
+
+  /// From a text back to the list, from the list back to "System".
+  void _closeLicenses() {
+    final licenses = _licenses;
+    if (licenses?.selected != null) {
+      licenses?.closeEntry();
+      return;
+    }
+    _controller.closeLicenses();
+    licenses?.dispose();
+    _licenses = null;
+  }
+
+  /// The header's back button follows whether a text is open.
+  void _onLicensesChanged() => setState(() {});
 
   Future<String?> _askPassword() =>
       ExitPasswordDialog.askPassword(context, store: widget.exitPasswordStore);
@@ -337,6 +383,15 @@ const SettingsOptionItem _expertsPageItem = SettingsOptionItem(
   titleKey: AppTextKey.settingsDiagnosticsExperts,
   subtitleKey: AppTextKey.settingsExpertsPageSubtitle,
   semanticLabelKey: AppTextKey.settingsDiagnosticsExperts,
+);
+
+/// Header of "Lizenzen" below "System" (#123).
+const SettingsOptionItem _licensesPageItem = SettingsOptionItem(
+  section: SettingsSection.diagnostics,
+  icon: Icons.gavel,
+  titleKey: AppTextKey.settingsDiagnosticsLicenses,
+  subtitleKey: AppTextKey.settingsLicensesPageSubtitle,
+  semanticLabelKey: AppTextKey.settingsDiagnosticsLicenses,
 );
 
 /// Header of the camera page below "Geräte".
@@ -559,6 +614,9 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.experts,
     required this.onOpenExperts,
     required this.onCloseExperts,
+    required this.licenses,
+    required this.onOpenLicenses,
+    required this.onCloseLicenses,
     required this.askPassword,
     super.key,
   });
@@ -586,38 +644,56 @@ class _SettingsSectionPage extends StatelessWidget {
   final InstallValuesController? experts;
   final VoidCallback? onOpenExperts;
   final VoidCallback onCloseExperts;
+
+  /// "Lizenzen" while it is open below "System" (#123).
+  final LicensesController? licenses;
+  final VoidCallback onOpenLicenses;
+  final VoidCallback onCloseLicenses;
   final Future<String?> Function() askPassword;
 
   @override
   Widget build(BuildContext context) {
     final onDevicePage = devicePage != null;
     final onExperts = experts != null;
+    final openLicenses = licenses;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SettingsPageHeader(
-          item: onExperts
-              ? _expertsPageItem
-              : switch (devicePage) {
-                  SettingsDevicePage.camera => _cameraPageItem,
-                  SettingsDevicePage.display => _displayPageItem,
-                  null => item,
-                },
-          onBack: onExperts
-              ? onCloseExperts
-              : (onDevicePage ? onCloseDevicePage : onBack),
-          backLabelKey: onExperts
-              ? AppTextKey.settingsBackToSystem
-              : (onDevicePage
-                    ? AppTextKey.settingsBackToDevices
-                    : AppTextKey.settingsBackToOptions),
-        ),
+        if (openLicenses != null)
+          _licensesHeader(openLicenses)
+        else
+          _SettingsPageHeader(
+            item: onExperts
+                ? _expertsPageItem
+                : switch (devicePage) {
+                    SettingsDevicePage.camera => _cameraPageItem,
+                    SettingsDevicePage.display => _displayPageItem,
+                    null => item,
+                  },
+            onBack: onExperts
+                ? onCloseExperts
+                : (onDevicePage ? onCloseDevicePage : onBack),
+            backLabelKey: onExperts
+                ? AppTextKey.settingsBackToSystem
+                : (onDevicePage
+                      ? AppTextKey.settingsBackToDevices
+                      : AppTextKey.settingsBackToOptions),
+          ),
         const SizedBox(height: 18),
         Expanded(child: _SettingsPageBody(child: _bodyForSection())),
       ],
     );
   }
+
+  /// Back from a text to the list, from the list to "System".
+  Widget _licensesHeader(LicensesController open) => _SettingsPageHeader(
+    item: _licensesPageItem,
+    onBack: onCloseLicenses,
+    backLabelKey: open.selected == null
+        ? AppTextKey.settingsBackToSystem
+        : AppTextKey.settingsBackToLicenses,
+  );
 
   /// The "Geräte" list, or the camera page below it. The camera row opens
   /// only when there is a backend to keep the settings.
@@ -668,8 +744,12 @@ class _SettingsSectionPage extends StatelessWidget {
     );
   }
 
-  /// "System", or the expert page below it.
+  /// "System", or the expert page or the licences below it.
   Widget _diagnosticsBody() {
+    final openLicenses = licenses;
+    if (openLicenses != null) {
+      return LicensesPage(controller: openLicenses);
+    }
     final open = experts;
     if (open != null) {
       return InstallValuesPage(
@@ -685,6 +765,7 @@ class _SettingsSectionPage extends StatelessWidget {
       onRestart: onRestart,
       onExit: onExit,
       onOpenExperts: onOpenExperts,
+      onOpenLicenses: onOpenLicenses,
     );
   }
 

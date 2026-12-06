@@ -168,8 +168,12 @@ class FakeMediaRepository implements MediaRepository {
   }
 
   @override
-  Future<void> playQueueEntry(int index) async {
-    commands.add('playQueueEntry:$index');
+  Future<void> playQueueEntry(int index, {int? playlistId}) async {
+    commands.add(
+      playlistId == null
+          ? 'playQueueEntry:$index'
+          : 'playQueueEntry:$index@$playlistId',
+    );
     await _maybeThrow();
   }
 

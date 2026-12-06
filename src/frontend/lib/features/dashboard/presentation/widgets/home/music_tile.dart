@@ -13,7 +13,9 @@ import 'package:flutter/material.dart';
 
 /// The music tile of the start page (#94): cover, title, artist, progress and
 /// the buttons previous, play or pause, and next. A tap anywhere else opens
-/// the Medien page. Without a track it says so and the buttons are grey.
+/// the Medien page. Without a track it says so and skipping is grey; play
+/// asks the backend. A message of the player (#252: nothing to play) stands
+/// under the title for as long as the player shows it.
 class MusicTile extends StatelessWidget {
   const MusicTile({required this.controller, required this.onTap, super.key});
 
@@ -31,6 +33,41 @@ class MusicTile extends StatelessWidget {
         title: l10n.text(AppTextKey.homeMusicTitle),
         onTap: onTap,
         child: _Player(player: player),
+      ),
+    );
+  }
+}
+
+/// The artist, "Medien öffnen" without a track, or a message of the player.
+class _SubLine extends StatelessWidget {
+  const _SubLine({required this.player});
+
+  final PlayerController player;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final track = player.currentTrack;
+    final message = player.transientMessageKey;
+    if (message != null) {
+      return Text(
+        l10n.text(message),
+        key: const ValueKey('music-tile-message'),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.labelLarge.copyWith(
+          color: AppColors.error,
+          fontSize: 13,
+        ),
+      );
+    }
+    return Text(
+      track?.artist ?? l10n.text(AppTextKey.homeMusicOpenMedia),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.labelLarge.copyWith(
+        color: track == null ? AppColors.onSurfaceVariant : AppColors.primary,
+        fontSize: 13,
       ),
     );
   }
@@ -69,17 +106,7 @@ class _Player extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      track?.artist ?? l10n.text(AppTextKey.homeMusicOpenMedia),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.labelLarge.copyWith(
-                        color: track == null
-                            ? AppColors.onSurfaceVariant
-                            : AppColors.primary,
-                        fontSize: 13,
-                      ),
-                    ),
+                    _SubLine(player: player),
                   ],
                 ),
               ),
@@ -102,7 +129,8 @@ class _Player extends StatelessWidget {
             ),
             PlayPauseButton(
               isPlaying: player.isPlaying,
-              isEnabled: player.hasTrack && !player.isBusy,
+              // Also without a track: the backend says why nothing plays.
+              isEnabled: !player.isBusy,
               onTap: () => unawaited(player.togglePlayPause()),
               scale: 0.7,
             ),

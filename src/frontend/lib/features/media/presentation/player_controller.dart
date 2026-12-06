@@ -83,6 +83,9 @@ class PlayerController extends ChangeNotifier {
   int? _incompletePlaylistId;
   bool _resolvingFromLibrary = false;
 
+  /// The playlist the backend plays, `null` for a loose track (#252).
+  int? _backendPlaylistId;
+
   StreamSubscription<PlayerEventUpdate>? _subscription;
   Timer? _ticker;
 
@@ -224,13 +227,25 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
+  /// Without a track the backend decides: it starts the last one again
+  /// or answers that there is nothing to play, which is then shown (#252).
   Future<void> togglePlayPause() async {
     if (isPlaying) {
       await _runCommand(_repository.pause);
-    } else if (hasTrack) {
-      await _runCommand(_repository.resume);
+    } else {
+      await _runCommand(
+        _repository.resume,
+        onPrecondition: (error) => _showTransientMessage(
+          error.message.contains(_nothingToPlay)
+              ? AppTextKey.mediaNothingToPlay
+              : AppTextKey.mediaCommandFailed,
+        ),
+      );
     }
   }
+
+  /// How the backend says that play has no track (`media_player.rs`).
+  static const _nothingToPlay = 'nothing to play';
 
   Future<void> playTrack(MediaLibraryTrack track) async {
     if (!track.isPlayable || isBusy) {
@@ -285,11 +300,29 @@ class PlayerController extends ChangeNotifier {
     await _runCommand(() => _repository.seek(delta));
   }
 
+  /// Sends the playlist the list shows with the index; when the backend
+  /// plays another queue by now it refuses, and the list is loaded again
+  /// without a word, for the next tap (#252).
   Future<void> playQueueEntry(int index) async {
     if (isBusy || index < 0 || index >= _queue.tracks.length) {
       return;
     }
-    await _runCommand(() => _repository.playQueueEntry(index));
+    await _runCommand(
+      () => _repository.playQueueEntry(index, playlistId: _queue.playlistId),
+      onPrecondition: (_) => unawaited(_reloadQueue()),
+    );
+  }
+
+  /// The queue the backend reported last, fetched again.
+  Future<void> _reloadQueue() async {
+    final playlistId = _backendPlaylistId;
+    if (playlistId == null) {
+      _useSingleTrackQueue(_mediaPath);
+    } else {
+      await _restorePlaylistIfNeeded(playlistId, force: true);
+    }
+    _currentTrack = _resolveTrack(_mediaPath);
+    notifyListeners();
   }
 
   Future<void> toggleShuffle() async {
@@ -371,6 +404,7 @@ class PlayerController extends ChangeNotifier {
   Future<bool> _runCommand(
     Future<void> Function() command, {
     AppTextKey preconditionKey = AppTextKey.mediaCommandFailed,
+    void Function(MediaBackendException error)? onPrecondition,
   }) async {
     _isCommandInFlight = true;
     notifyListeners();
@@ -386,7 +420,11 @@ class PlayerController extends ChangeNotifier {
       // boundary, a single slow call that hit its deadline, a bad request)
       // is local to this one command and must not tear down the channel.
       if (error.kind == MediaErrorKind.precondition) {
-        _showTransientMessage(preconditionKey);
+        if (onPrecondition != null) {
+          onPrecondition(error);
+        } else {
+          _showTransientMessage(preconditionKey);
+        }
       } else {
         _showTransientMessage(AppTextKey.mediaCommandFailed);
         if (error.kind == MediaErrorKind.offline) {
@@ -454,7 +492,12 @@ class PlayerController extends ChangeNotifier {
     _anchorStartedAt = clock.now();
     _repeatMode = state.repeatMode;
     _shuffleEnabled = state.shuffleEnabled;
-    await _restorePlaylistIfNeeded(state.playlistId);
+    _backendPlaylistId = state.playlistId;
+    if (state.playlistId == null) {
+      _useSingleTrackQueue(state.mediaPath);
+    } else {
+      await _restorePlaylistIfNeeded(state.playlistId);
+    }
     _currentTrack = _resolveTrack(state.mediaPath);
     unawaited(_ensureCoverArtLoaded(_currentTrack));
     _updateShufflePosition(
@@ -590,9 +633,36 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  Future<void> _restorePlaylistIfNeeded(int? playlistId) async {
+  /// A loose track plays (`playlist_id` 0): the list shows just it, not the
+  /// playlist that played before (#252). The library may not know it yet
+  /// right after start-up; the list stays empty then until it does (#81).
+  void _useSingleTrackQueue(String mediaPath) {
+    if (mediaPath.isEmpty) {
+      return;
+    }
+    if (_queue.origin == MediaQueueOrigin.singleTrack &&
+        _queue.indexOfPath(mediaPath) == 0) {
+      return;
+    }
+    _incompletePlaylistId = null;
+    final track = _repository.trackForPath(mediaPath);
+    _queue = track == null
+        ? const MediaQueue.empty()
+        : MediaQueue(
+            origin: MediaQueueOrigin.singleTrack,
+            playlistId: null,
+            playlistName: null,
+            tracks: [track],
+          );
+  }
+
+  Future<void> _restorePlaylistIfNeeded(
+    int? playlistId, {
+    bool force = false,
+  }) async {
     if (playlistId == null ||
-        (_queue.playlistId == playlistId &&
+        (!force &&
+            _queue.playlistId == playlistId &&
             _incompletePlaylistId != playlistId)) {
       return;
     }

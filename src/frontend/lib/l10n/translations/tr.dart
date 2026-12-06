@@ -71,6 +71,8 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
       'bağlanılıyor.',
   AppTextKey.mediaBackendErrorTitle: 'Hata',
   AppTextKey.mediaBackendErrorDescription: 'Bu istek başarısız oldu.',
+  AppTextKey.mediaNothingToPlay:
+      'Çalınacak bir şey yok – lütfen bir parça veya çalma listesi seçin.',
   AppTextKey.mediaCommandFailed: 'Komut başarısız oldu',
   AppTextKey.mediaDismiss: 'Kapat',
   AppTextKey.mediaLibraryTitle: 'Kitaplık',
@@ -208,6 +210,22 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
       'Montaj değerleri, şifre gerekli',
   AppTextKey.settingsExpertsPageSubtitle: 'Araca montaj için değerler',
   AppTextKey.settingsBackToSystem: 'Sisteme dön',
+  AppTextKey.settingsDiagnosticsLicenses: 'Lisanslar',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      "CarNine'daki özgür yazılımlar",
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Dahil edilen yazılımların lisans metinleri',
+  AppTextKey.settingsBackToLicenses: 'Lisanslara dön',
+  AppTextKey.settingsLicensesUnavailable:
+      'Sistem lisansları şu anda kullanılamıyor.',
+  AppTextKey.licenseSourceOffer: 'Kaynak kodu teklifi (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine arka ucu',
+  AppTextKey.licenseRustCrates: 'Arka uçtaki Rust kütüphaneleri',
+  AppTextKey.licenseInterface: 'CarNine arayüzü',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter gömücüsü)',
+  AppTextKey.licenseValhalla: 'Valhalla (rota hesaplama)',
+  AppTextKey.licenseVoice: 'Ses (anonslar)',
+  AppTextKey.licenseFlutter: 'Flutter ve Dart paketleri',
   AppTextKey.settingsExpertsDefault: 'Varsayılan',
   AppTextKey.settingsExpertsRestartPending: 'yeniden başlatınca geçerli',
   AppTextKey.settingsExpertsRestartHint:
@@ -285,6 +303,9 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Anons sırasında müzik',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Müzik, 0 % değerinde anons süresince duraklar ve sonra aynı yerden devam eder; 100 % değerinde ses düzeyi aynı kalır.',
+  AppTextKey.settingsLaneHintsTitle: 'Şerit önerilerini sesli bildir',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Çıkışlardan ve ayrımlardan önce hangi şeritlerin doğru olduğunu söyler. Bir sonraki rotadan itibaren geçerlidir.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Yüklü ses yok',
   AppTextKey.settingsAnnouncementsTest: 'Anonsu dene',
   AppTextKey.settingsMockDescription:
@@ -315,6 +336,7 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: '{letter} için diğer seçenekler',
   AppTextKey.mapsSearchPlaceholder: 'Varış noktası girin',
   AppTextKey.mapsNextTurnLabel: 'Sıradaki dönüş',
+  AppTextKey.mapsLanesSemantic: 'Doğru şeritler: {total} şeritten {count}',
   AppTextKey.mapsArrivalLabel: 'Varış',
   AppTextKey.mapsTrafficDelay: '+{duration} trafik',
   AppTextKey.mapsTrafficJamAhead: '{distance} sonra sıkışıklık',

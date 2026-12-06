@@ -71,6 +71,8 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'forbindelse igen.',
   AppTextKey.mediaBackendErrorTitle: 'Fejl',
   AppTextKey.mediaBackendErrorDescription: 'Denne anmodning mislykkedes.',
+  AppTextKey.mediaNothingToPlay:
+      'Intet at afspille – vælg et nummer eller en playliste.',
   AppTextKey.mediaCommandFailed: 'Kommando mislykkedes',
   AppTextKey.mediaDismiss: 'Luk',
   AppTextKey.mediaLibraryTitle: 'Bibliotek',
@@ -209,6 +211,21 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'Monteringsværdier, adgangskode kræves',
   AppTextKey.settingsExpertsPageSubtitle: 'Værdier til monteringen i bilen',
   AppTextKey.settingsBackToSystem: 'Tilbage til system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenser',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Fri software i CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licenstekster for den medfølgende software',
+  AppTextKey.settingsBackToLicenses: 'Tilbage til licenser',
+  AppTextKey.settingsLicensesUnavailable:
+      'Systemets licenser er ikke tilgængelige lige nu.',
+  AppTextKey.licenseSourceOffer: 'Tilbud om kildekode (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-biblioteker i backend',
+  AppTextKey.licenseInterface: 'CarNine-brugerflade',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (ruteberegning)',
+  AppTextKey.licenseVoice: 'Stemme (meddelelser)',
+  AppTextKey.licenseFlutter: 'Flutter- og Dart-pakker',
   AppTextKey.settingsExpertsDefault: 'Standard',
   AppTextKey.settingsExpertsRestartPending: 'gælder efter genstart',
   AppTextKey.settingsExpertsRestartHint:
@@ -286,6 +303,9 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik under en meddelelse',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Ved 0 % sættes musikken på pause under en meddelelse og fortsætter derefter samme sted. Ved 100 % er den lige høj som før.',
+  AppTextKey.settingsLaneHintsTitle: 'Oplys vognbaner',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Siger før afkørsler og forgreninger, hvilke vognbaner der er de rigtige. Gælder fra næste rute.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Ingen stemme installeret',
   AppTextKey.settingsAnnouncementsTest: 'Test meddelelse',
   AppTextKey.settingsMockDescription:
@@ -317,6 +337,7 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'Flere valgmuligheder for {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Angiv destination',
   AppTextKey.mapsNextTurnLabel: 'Næste sving',
+  AppTextKey.mapsLanesSemantic: 'Rigtige vognbaner: {count} af {total}',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} kø',
   AppTextKey.mapsTrafficJamAhead: 'Kø om {distance}',

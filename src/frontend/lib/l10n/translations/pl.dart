@@ -72,6 +72,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
       'ponowne łączenie.',
   AppTextKey.mediaBackendErrorTitle: 'Błąd',
   AppTextKey.mediaBackendErrorDescription: 'To żądanie nie powiodło się.',
+  AppTextKey.mediaNothingToPlay:
+      'Nie ma nic do odtworzenia – proszę wybrać utwór lub playlistę.',
   AppTextKey.mediaCommandFailed: 'Polecenie nie powiodło się',
   AppTextKey.mediaDismiss: 'Zamknij',
   AppTextKey.mediaLibraryTitle: 'Biblioteka',
@@ -210,6 +212,22 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
       'Wartości montażowe, wymagane hasło',
   AppTextKey.settingsExpertsPageSubtitle: 'Wartości do montażu w samochodzie',
   AppTextKey.settingsBackToSystem: 'Wróć do systemu',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licencje',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      'Wolne oprogramowanie w CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Teksty licencji dołączonego oprogramowania',
+  AppTextKey.settingsBackToLicenses: 'Wróć do licencji',
+  AppTextKey.settingsLicensesUnavailable:
+      'Licencje systemu są w tej chwili niedostępne.',
+  AppTextKey.licenseSourceOffer: 'Oferta kodu źródłowego (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'Backend CarNine',
+  AppTextKey.licenseRustCrates: 'Biblioteki Rust w backendzie',
+  AppTextKey.licenseInterface: 'Interfejs CarNine',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Fluttera)',
+  AppTextKey.licenseValhalla: 'Valhalla (wyznaczanie tras)',
+  AppTextKey.licenseVoice: 'Głos (komunikaty)',
+  AppTextKey.licenseFlutter: 'Pakiety Flutter i Dart',
   AppTextKey.settingsExpertsDefault: 'Domyślne',
   AppTextKey.settingsExpertsRestartPending: 'obowiązuje po restarcie',
   AppTextKey.settingsExpertsRestartHint:
@@ -287,6 +305,9 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Muzyka podczas komunikatu',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Przy 0 % muzyka jest wstrzymywana na czas komunikatu i potem wznawiana w tym samym miejscu. Przy 100 % pozostaje tak samo głośna.',
+  AppTextKey.settingsLaneHintsTitle: 'Ogłaszaj wskazówki pasów',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Przed zjazdami i rozwidleniami podaje, których pasów użyć. Obowiązuje od następnej trasy.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nie zainstalowano głosu',
   AppTextKey.settingsAnnouncementsTest: 'Przetestuj komunikat',
   AppTextKey.settingsMockDescription:
@@ -317,6 +338,7 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Więcej opcji dla {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Cel podróży',
   AppTextKey.mapsNextTurnLabel: 'Następny zakręt',
+  AppTextKey.mapsLanesSemantic: 'Właściwe pasy: {count} z {total}',
   AppTextKey.mapsArrivalLabel: 'Przyjazd',
   AppTextKey.mapsTrafficDelay: '+{duration} korka',
   AppTextKey.mapsTrafficJamAhead: 'Korek za {distance}',

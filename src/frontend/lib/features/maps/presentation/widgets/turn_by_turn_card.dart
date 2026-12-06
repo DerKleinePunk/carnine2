@@ -6,7 +6,22 @@ import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:local_map/local_map.dart';
 
-/// Next maneuver with distance, from the library's [RouteProgress].
+/// The lanes before a maneuver show from this distance on (#159). Enough
+/// on the motorway to move over in time; in town the lanes come only just
+/// before the junction anyway.
+const laneGuidanceMeters = 2000.0;
+
+/// The lanes to show under the maneuver, or `null`: none within
+/// [laneGuidanceMeters], or none of them right. Valhalla sometimes names
+/// lanes without marking one, and grey arrows alone help nobody.
+List<RoutingLane>? lanesToShow(RoutingManeuver maneuver, double meters) {
+  final lanes = maneuver.lanes;
+  if (meters > laneGuidanceMeters || !lanes.any((l) => l.valid)) return null;
+  return lanes;
+}
+
+/// Next maneuver with distance, from the library's [RouteProgress]; within
+/// [laneGuidanceMeters] the lanes below it, the right ones bright (#159).
 class TurnByTurnCard extends StatelessWidget {
   const TurnByTurnCard({
     required this.maneuver,
@@ -27,8 +42,10 @@ class TurnByTurnCard extends StatelessWidget {
     // Street name if the router has one, else the whole instruction.
     final names = maneuver.streetNames;
     final target = names.isNotEmpty ? names.first : maneuver.instruction;
+    final lanes = lanesToShow(maneuver, meters);
 
     return Container(
+      // No wider with lanes: the search field starts 10 px to the right.
       width: 220,
       padding: const EdgeInsets.all(16),
       decoration: _decoration,
@@ -68,6 +85,10 @@ class TurnByTurnCard extends StatelessWidget {
               fontSize: 18,
             ),
           ),
+          if (lanes != null) ...[
+            const SizedBox(height: 12),
+            _Lanes(lanes: lanes),
+          ],
         ],
       ),
     );
@@ -107,6 +128,40 @@ class _Distance extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The library's lane arrows in our colours; from five lanes on scaled down
+/// to the card's width. Read out as how many lanes are right.
+class _Lanes extends StatelessWidget {
+  const _Lanes({required this.lanes});
+
+  final List<RoutingLane> lanes;
+
+  static const laneWidth = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final anyActive = lanes.any((l) => l.active);
+    final right = lanes.where((l) => anyActive ? l.active : l.valid).length;
+
+    return Semantics(
+      label: l10n.lanesSemantic(count: right, total: lanes.length),
+      excludeSemantics: true,
+      child: FittedBox(
+        key: const ValueKey('turn-lanes'),
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: LaneGuidance(
+          lanes: lanes,
+          laneWidth: laneWidth,
+          validColor: AppColors.primary,
+          invalidColor: AppColors.outlineVariant,
+          backgroundColor: AppColors.surfaceContainerHighest,
+        ),
       ),
     );
   }

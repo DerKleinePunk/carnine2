@@ -88,7 +88,8 @@ class PlaybackControls extends StatelessWidget {
         innerGapBox,
         PlayPauseButton(
           isPlaying: controller.isPlaying,
-          isEnabled: controller.hasTrack && !controller.isBusy,
+          // Also without a track: the backend says why nothing plays.
+          isEnabled: !controller.isBusy,
           onTap: controller.togglePlayPause,
           scale: scale,
         ),

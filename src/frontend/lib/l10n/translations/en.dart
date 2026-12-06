@@ -69,6 +69,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
       'The connection to the backend was lost. Reconnecting automatically.',
   AppTextKey.mediaBackendErrorTitle: 'Error',
   AppTextKey.mediaBackendErrorDescription: 'This request failed.',
+  AppTextKey.mediaNothingToPlay:
+      'Nothing to play – please choose a track or a playlist.',
   AppTextKey.mediaCommandFailed: 'Command failed',
   AppTextKey.mediaDismiss: 'Dismiss',
   AppTextKey.mediaLibraryTitle: 'Library',
@@ -206,6 +208,21 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
       'Installation values, password required',
   AppTextKey.settingsExpertsPageSubtitle: 'Values for installing in the car',
   AppTextKey.settingsBackToSystem: 'Back to system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licences',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Free software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licence texts of the included software',
+  AppTextKey.settingsBackToLicenses: 'Back to licences',
+  AppTextKey.settingsLicensesUnavailable:
+      'The system licences are not available right now.',
+  AppTextKey.licenseSourceOffer: 'Source code offer (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine backend',
+  AppTextKey.licenseRustCrates: 'Rust libraries in the backend',
+  AppTextKey.licenseInterface: 'CarNine interface',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (routing)',
+  AppTextKey.licenseVoice: 'Voice (announcements)',
+  AppTextKey.licenseFlutter: 'Flutter and Dart packages',
   AppTextKey.settingsExpertsDefault: 'Default',
   AppTextKey.settingsExpertsRestartPending: 'applies after restart',
   AppTextKey.settingsExpertsRestartHint:
@@ -283,6 +300,9 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Music during an announcement',
   AppTextKey.settingsAnnouncementsMusicHint:
       'At 0 % the music pauses during an announcement and continues from the same place afterwards. At 100 % it stays as loud as before.',
+  AppTextKey.settingsLaneHintsTitle: 'Announce lane hints',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Says before exits and junctions which lanes are right. Applies from the next route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'No voice installed',
   AppTextKey.settingsAnnouncementsTest: 'Test announcement',
   AppTextKey.settingsMockDescription:
@@ -313,6 +333,7 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'More options for {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Enter destination',
   AppTextKey.mapsNextTurnLabel: 'Next Turn',
+  AppTextKey.mapsLanesSemantic: 'Correct lanes: {count} of {total}',
   AppTextKey.mapsArrivalLabel: 'Arrival',
   AppTextKey.mapsTrafficDelay: '+{duration} traffic',
   AppTextKey.mapsTrafficJamAhead: 'Jam in {distance}',

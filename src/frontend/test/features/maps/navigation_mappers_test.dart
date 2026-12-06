@@ -66,6 +66,41 @@ void main() {
       );
       expect(maneuver.verbalPost, isNull);
     });
+
+    test('passes the lanes on, the middle one right (#159)', () {
+      // Festhalle/A 648: left goes, the middle is right, right is wrong.
+      final lanes = routeFromProto(
+        pb.Route(
+          geometry: [pb.LatLon(latitude: 50, longitude: 9)],
+          maneuvers: [
+            pb.Maneuver(
+              lanes: [
+                pb.Lane(directions: 16, valid: 16),
+                pb.Lane(directions: 48, active: 16),
+                pb.Lane(directions: 32),
+              ],
+            ),
+          ],
+        ),
+      ).maneuvers.single.lanes;
+
+      expect(lanes, hasLength(3));
+      expect([for (final l in lanes) l.active], [false, true, false]);
+      expect([for (final l in lanes) l.valid], [true, true, false]);
+      expect(lanes[1].indications, ['slight left', 'slight right']);
+      expect(lanes[1].validIndication, 'slight left');
+    });
+
+    test('without lanes from the backend there are none', () {
+      final maneuver = routeFromProto(
+        pb.Route(
+          geometry: [pb.LatLon(latitude: 50, longitude: 9)],
+          maneuvers: [pb.Maneuver(instruction: 'Rechts abbiegen.')],
+        ),
+      ).maneuvers.single;
+
+      expect(maneuver.lanes, isEmpty);
+    });
   });
 
   group('positionFromProto', () {

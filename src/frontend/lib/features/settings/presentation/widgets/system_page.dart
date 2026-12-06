@@ -9,9 +9,10 @@ import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/material.dart';
 
-/// "System": seven tiles in two groups. "Wartung" holds what a technician
+/// "System": eight tiles in two groups. "Wartung" holds what a technician
 /// uses (logs, updates, the exit password, the expert page), "Oberfläche"
-/// what concerns the running interface (restart, exit, version). "Beenden" is marked in the
+/// what concerns the running interface (restart, exit, licences, version).
+/// "Beenden" is marked in the
 /// warning color: it closes the interface, and only a password gets it back.
 class SystemPage extends StatelessWidget {
   const SystemPage({
@@ -21,6 +22,7 @@ class SystemPage extends StatelessWidget {
     required this.onExit,
     this.powerSupplyController,
     this.onOpenExperts,
+    this.onOpenLicenses,
     super.key,
   });
 
@@ -37,6 +39,9 @@ class SystemPage extends StatelessWidget {
   /// Asks for the exit password and opens the expert page (#207); without a
   /// backend (`null`) the tile only shows.
   final VoidCallback? onOpenExperts;
+
+  /// Opens "Lizenzen" (#123); without it the tile only shows.
+  final VoidCallback? onOpenLicenses;
 
   static const double _gap = 16;
 
@@ -218,6 +223,14 @@ class SystemPage extends StatelessWidget {
                 subtitle: l10n.text(AppTextKey.settingsDiagnosticsExitSubtitle),
                 isWarning: true,
                 onTap: () => _confirmExit(context),
+              ),
+              _SystemTile(
+                icon: Icons.gavel,
+                title: l10n.text(AppTextKey.settingsDiagnosticsLicenses),
+                subtitle: l10n.text(
+                  AppTextKey.settingsDiagnosticsLicensesSubtitle,
+                ),
+                onTap: onOpenLicenses,
               ),
               _versionTile(l10n, date),
             ],

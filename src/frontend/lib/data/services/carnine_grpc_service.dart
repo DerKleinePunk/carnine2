@@ -8,6 +8,7 @@ import 'package:carnine_frontend/features/settings/data/exit_password_store.dart
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/lib/carnine.pbgrpc.dart';
 import 'package:grpc/grpc.dart';
 import 'package:logging/logging.dart';
@@ -28,7 +29,8 @@ class CarnineGrpcService
         DisplayBrightnessStore,
         MapFollowZoomStore,
         TrafficSettingStore,
-        InstallValuesStore {
+        InstallValuesStore,
+        LicenseSource {
   CarnineGrpcService({Logger? logger, ClientChannelFactory? channelFactory})
     : _logger = logger ?? Logger('CarnineGrpcService'),
       _channelFactory = channelFactory ?? _createDefaultChannel;
@@ -47,6 +49,33 @@ class CarnineGrpcService
         throw StateError(response.message);
       }
       _logger.info('Backend acknowledged UI readiness');
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Holds the car power supply in its service mode or lets it go (#233).
+  /// Answered also without a supply.
+  Future<void> setPowerSupplyServiceMode({required bool enabled}) async {
+    final channel = _channelFactory();
+    try {
+      await SystemServiceClient(channel).setPowerSupplyServiceMode(
+        PowerSupplyServiceModeRequest(enabled: enabled),
+      );
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  @override
+  Future<List<LicenseText>> loadLicenses() async {
+    final channel = _channelFactory();
+    try {
+      final list = await SystemServiceClient(channel).getLicenses(Empty());
+      return [
+        for (final d in list.documents)
+          LicenseText(package: d.package, title: d.title, text: d.text),
+      ];
     } finally {
       await channel.shutdown();
     }
@@ -327,6 +356,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) async {
     final channel = _channelFactory();
     try {
@@ -335,6 +365,7 @@ class CarnineGrpcService
           enabled: enabled,
           volumePercent: volumePercent,
           musicUnderPercent: musicUnderPercent,
+          laneHints: laneHints,
         ),
         options: CallOptions(timeout: _voiceCallTimeout),
       );
@@ -367,6 +398,7 @@ class CarnineGrpcService
       volumePercent: settings.volumePercent,
       musicUnderPercent: settings.musicUnderPercent,
       voice: settings.voice,
+      laneHints: settings.laneHints,
     );
   }
 
@@ -376,6 +408,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) {
     final request = SetVoiceSettingsRequest();
     if (enabled != null) {
@@ -386,6 +419,9 @@ class CarnineGrpcService
     }
     if (musicUnderPercent != null) {
       request.musicUnderPercent = musicUnderPercent;
+    }
+    if (laneHints != null) {
+      request.laneHints = laneHints;
     }
     return request;
   }

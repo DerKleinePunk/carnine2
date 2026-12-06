@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:carnine_frontend/core/logging/app_logging.dart';
 import 'package:carnine_frontend/core/platform/app_window.dart';
+import 'package:carnine_frontend/core/platform/power_supply_hold.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Restart and exit write their line into frontend.log before the process
@@ -22,6 +23,7 @@ void main() {
   tearDown(() async {
     AppWindow.exitProcess = exit;
     AppWindow.embeddedOverride = null;
+    AppWindow.powerSupplyHold = null;
     await AppLogging.shutdown();
     await directory.delete(recursive: true);
   });
@@ -46,6 +48,49 @@ void main() {
 
     expect(exitCodes, [0]);
     expect(await log.readAsString(), contains('Exit requested by user'));
+  });
+
+  group('the power supply for the console (#233)', () {
+    late List<String> order;
+
+    PowerSupplyHold holdThat({Object? error}) => PowerSupplyHold(
+      setServiceMode: ({required enabled}) async {
+        order.add('serviceMode=$enabled');
+        if (error != null) {
+          throw error;
+        }
+      },
+    );
+
+    setUp(() {
+      order = [];
+      AppWindow.exitProcess = (code) => order.add('exit $code');
+    });
+
+    test('"Beenden" holds it first, then exits', () async {
+      AppWindow.powerSupplyHold = holdThat();
+
+      await AppWindow.exitApplication();
+
+      expect(order, ['serviceMode=true', 'exit 0']);
+    });
+
+    test('a backend that fails does not keep it from exiting', () async {
+      AppWindow.powerSupplyHold = holdThat(error: StateError('away'));
+
+      await AppWindow.exitApplication();
+
+      expect(order, ['serviceMode=true', 'exit 0']);
+    });
+
+    test('a restart holds nothing', () async {
+      AppWindow.powerSupplyHold = holdThat();
+      AppWindow.embeddedOverride = true;
+
+      await AppWindow.restartApplication();
+
+      expect(order, ['exit ${AppWindow.restartExitCode}']);
+    });
   });
 
   test('lines logged just before stay in the file too', () async {

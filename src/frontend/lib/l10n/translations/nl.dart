@@ -71,6 +71,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
       'opnieuw verbonden.',
   AppTextKey.mediaBackendErrorTitle: 'Fout',
   AppTextKey.mediaBackendErrorDescription: 'Deze aanvraag is mislukt.',
+  AppTextKey.mediaNothingToPlay:
+      'Niets om af te spelen – kies een nummer of een playlist.',
   AppTextKey.mediaCommandFailed: 'Opdracht mislukt',
   AppTextKey.mediaDismiss: 'Sluiten',
   AppTextKey.mediaLibraryTitle: 'Bibliotheek',
@@ -208,6 +210,21 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
       'Inbouwwaarden, wachtwoord vereist',
   AppTextKey.settingsExpertsPageSubtitle: 'Waarden voor de inbouw in de auto',
   AppTextKey.settingsBackToSystem: 'Terug naar systeem',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenties',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Vrije software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licentieteksten van de meegeleverde software',
+  AppTextKey.settingsBackToLicenses: 'Terug naar licenties',
+  AppTextKey.settingsLicensesUnavailable:
+      'De systeemlicenties zijn op dit moment niet beschikbaar.',
+  AppTextKey.licenseSourceOffer: 'Aanbod broncode (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-bibliotheken in de backend',
+  AppTextKey.licenseInterface: 'CarNine-interface',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (routeplanning)',
+  AppTextKey.licenseVoice: 'Stem (meldingen)',
+  AppTextKey.licenseFlutter: 'Flutter- en Dart-pakketten',
   AppTextKey.settingsExpertsDefault: 'Standaard',
   AppTextKey.settingsExpertsRestartPending: 'geldt na herstart',
   AppTextKey.settingsExpertsRestartHint:
@@ -285,6 +302,9 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Muziek tijdens een aankondiging',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Bij 0 % pauzeert de muziek tijdens een aankondiging en gaat daarna op dezelfde plek verder. Bij 100 % blijft ze even luid.',
+  AppTextKey.settingsLaneHintsTitle: 'Rijstrookadvies omroepen',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Zegt vóór afritten en splitsingen welke rijstroken de juiste zijn. Geldt vanaf de volgende route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Geen stem geïnstalleerd',
   AppTextKey.settingsAnnouncementsTest: 'Aankondiging testen',
   AppTextKey.settingsMockDescription:
@@ -315,6 +335,7 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Meer opties voor {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Bestemming invoeren',
   AppTextKey.mapsNextTurnLabel: 'Volgende afslag',
+  AppTextKey.mapsLanesSemantic: 'Juiste rijstroken: {count} van {total}',
   AppTextKey.mapsArrivalLabel: 'Aankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} file',
   AppTextKey.mapsTrafficJamAhead: 'File over {distance}',

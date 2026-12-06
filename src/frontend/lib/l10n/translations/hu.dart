@@ -71,6 +71,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
       'újracsatlakozás folyamatban.',
   AppTextKey.mediaBackendErrorTitle: 'Hiba',
   AppTextKey.mediaBackendErrorDescription: 'Ez a kérés sikertelen volt.',
+  AppTextKey.mediaNothingToPlay:
+      'Nincs mit lejátszani – kérjük, válasszon egy számot vagy egy lejátszási listát.',
   AppTextKey.mediaCommandFailed: 'A parancs sikertelen volt',
   AppTextKey.mediaDismiss: 'Bezárás',
   AppTextKey.mediaLibraryTitle: 'Könyvtár',
@@ -213,6 +215,22 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
       'Beépítési értékek, jelszó szükséges',
   AppTextKey.settingsExpertsPageSubtitle: 'Az autóba való beépítés értékei',
   AppTextKey.settingsBackToSystem: 'Vissza a rendszerhez',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licencek',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      'Szabad szoftverek a CarNine-ban',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'A mellékelt szoftverek licencszövegei',
+  AppTextKey.settingsBackToLicenses: 'Vissza a licencekhez',
+  AppTextKey.settingsLicensesUnavailable:
+      'A rendszer licencei jelenleg nem érhetők el.',
+  AppTextKey.licenseSourceOffer: 'Forráskód-ajánlat (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine háttérrendszer',
+  AppTextKey.licenseRustCrates: 'Rust-könyvtárak a háttérrendszerben',
+  AppTextKey.licenseInterface: 'CarNine felület',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-beágyazó)',
+  AppTextKey.licenseValhalla: 'Valhalla (útvonaltervezés)',
+  AppTextKey.licenseVoice: 'Hang (bemondások)',
+  AppTextKey.licenseFlutter: 'Flutter- és Dart-csomagok',
   AppTextKey.settingsExpertsDefault: 'Alapértelmezett',
   AppTextKey.settingsExpertsRestartPending: 'újraindítás után érvényes',
   AppTextKey.settingsExpertsRestartHint:
@@ -292,6 +310,9 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Zene közlés közben',
   AppTextKey.settingsAnnouncementsMusicHint:
       '0 %-nál a zene a közlés idejére megáll, utána ugyanazon a helyen folytatódik. 100 %-nál ugyanolyan hangos marad.',
+  AppTextKey.settingsLaneHintsTitle: 'Sávjavaslatok bemondása',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Kijáratok és elágazások előtt megmondja, melyik sáv a helyes. A következő útvonaltól érvényes.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nincs telepített hang',
   AppTextKey.settingsAnnouncementsTest: 'Közlés kipróbálása',
   AppTextKey.settingsMockDescription:
@@ -322,6 +343,7 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'További lehetőségek: {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Adja meg az úticélt',
   AppTextKey.mapsNextTurnLabel: 'Következő kanyar',
+  AppTextKey.mapsLanesSemantic: 'Helyes sávok: {count} / {total}',
   AppTextKey.mapsArrivalLabel: 'Érkezés',
   AppTextKey.mapsTrafficDelay: '+{duration} dugó',
   AppTextKey.mapsTrafficJamAhead: 'Dugó {distance} múlva',
