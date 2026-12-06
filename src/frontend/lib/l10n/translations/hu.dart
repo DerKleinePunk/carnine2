@@ -294,6 +294,9 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Zene közlés közben',
   AppTextKey.settingsAnnouncementsMusicHint:
       '0 %-nál a zene a közlés idejére megáll, utána ugyanazon a helyen folytatódik. 100 %-nál ugyanolyan hangos marad.',
+  AppTextKey.settingsLaneHintsTitle: 'Sávjavaslatok bemondása',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Kijáratok és elágazások előtt megmondja, melyik sáv a helyes. A következő útvonaltól érvényes.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nincs telepített hang',
   AppTextKey.settingsAnnouncementsTest: 'Közlés kipróbálása',
   AppTextKey.settingsMockDescription:

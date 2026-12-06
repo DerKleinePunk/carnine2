@@ -7,6 +7,7 @@ class AnnouncementSettings {
     required this.volumePercent,
     required this.musicUnderPercent,
     this.voice = '',
+    this.laneHints = true,
   });
 
   /// A voice is installed and loaded; without one the settings do nothing.
@@ -23,10 +24,15 @@ class AnnouncementSettings {
   /// Name of the installed voice, e.g. `thorsten-medium`.
   final String voice;
 
+  /// After the pre-announcement, which lanes to take (#256); from the next
+  /// route on. On until switched off.
+  final bool laneHints;
+
   AnnouncementSettings copyWith({
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) {
     return AnnouncementSettings(
       available: available,
@@ -34,6 +40,7 @@ class AnnouncementSettings {
       volumePercent: volumePercent ?? this.volumePercent,
       musicUnderPercent: musicUnderPercent ?? this.musicUnderPercent,
       voice: voice,
+      laneHints: laneHints ?? this.laneHints,
     );
   }
 }
@@ -49,6 +56,7 @@ abstract interface class AnnouncementSettingsStore {
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   });
 
   /// Speaks [text] now, like a turn instruction.

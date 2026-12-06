@@ -245,6 +245,8 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: '播报时的音乐',
   AppTextKey.settingsAnnouncementsMusicHint:
       '设为 0 % 时，播报期间音乐暂停，之后从原处继续播放。设为 100 % 时，音量不变。',
+  AppTextKey.settingsLaneHintsTitle: '播报车道提示',
+  AppTextKey.settingsLaneHintsSubtitle: '在出口和岔路前播报应走的车道。从下一条路线起生效。',
   AppTextKey.settingsAnnouncementsUnavailable: '未安装语音',
   AppTextKey.settingsAnnouncementsTest: '试听播报',
   AppTextKey.settingsMockDescription: '用于全局前端选项的临时设置区域。',

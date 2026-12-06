@@ -287,6 +287,9 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Muziek tijdens een aankondiging',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Bij 0 % pauzeert de muziek tijdens een aankondiging en gaat daarna op dezelfde plek verder. Bij 100 % blijft ze even luid.',
+  AppTextKey.settingsLaneHintsTitle: 'Rijstrookadvies omroepen',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Zegt vóór afritten en splitsingen welke rijstroken de juiste zijn. Geldt vanaf de volgende route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Geen stem geïnstalleerd',
   AppTextKey.settingsAnnouncementsTest: 'Aankondiging testen',
   AppTextKey.settingsMockDescription:

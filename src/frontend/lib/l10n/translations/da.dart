@@ -288,6 +288,9 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik under en meddelelse',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Ved 0 % sættes musikken på pause under en meddelelse og fortsætter derefter samme sted. Ved 100 % er den lige høj som før.',
+  AppTextKey.settingsLaneHintsTitle: 'Oplys vognbaner',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Siger før afkørsler og forgreninger, hvilke vognbaner der er de rigtige. Gælder fra næste rute.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Ingen stemme installeret',
   AppTextKey.settingsAnnouncementsTest: 'Test meddelelse',
   AppTextKey.settingsMockDescription:

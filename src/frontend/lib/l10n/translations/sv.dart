@@ -285,6 +285,9 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik under en avisering',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Vid 0 % pausas musiken under en avisering och fortsätter sedan från samma ställe. Vid 100 % är den lika hög som förut.',
+  AppTextKey.settingsLaneHintsTitle: 'Läs upp körfältshänvisningar',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Säger före avfarter och korsningar vilka körfält som är rätt. Gäller från nästa rutt.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Ingen röst installerad',
   AppTextKey.settingsAnnouncementsTest: 'Testa avisering',
   AppTextKey.settingsMockDescription:

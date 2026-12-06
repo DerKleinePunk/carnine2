@@ -327,6 +327,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) async {
     final channel = _channelFactory();
     try {
@@ -335,6 +336,7 @@ class CarnineGrpcService
           enabled: enabled,
           volumePercent: volumePercent,
           musicUnderPercent: musicUnderPercent,
+          laneHints: laneHints,
         ),
         options: CallOptions(timeout: _voiceCallTimeout),
       );
@@ -367,6 +369,7 @@ class CarnineGrpcService
       volumePercent: settings.volumePercent,
       musicUnderPercent: settings.musicUnderPercent,
       voice: settings.voice,
+      laneHints: settings.laneHints,
     );
   }
 
@@ -376,6 +379,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) {
     final request = SetVoiceSettingsRequest();
     if (enabled != null) {
@@ -386,6 +390,9 @@ class CarnineGrpcService
     }
     if (musicUnderPercent != null) {
       request.musicUnderPercent = musicUnderPercent;
+    }
+    if (laneHints != null) {
+      request.laneHints = laneHints;
     }
     return request;
   }

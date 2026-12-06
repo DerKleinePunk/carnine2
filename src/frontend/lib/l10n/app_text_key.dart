@@ -244,6 +244,8 @@ enum AppTextKey {
   settingsAnnouncementsMusicUnder,
   settingsAnnouncementsMusicHint,
   settingsAnnouncementsUnavailable,
+  settingsLaneHintsTitle,
+  settingsLaneHintsSubtitle,
   settingsAnnouncementsTest,
   settingsMockDescription,
   languageGerman,

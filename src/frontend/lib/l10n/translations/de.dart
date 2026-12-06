@@ -293,6 +293,9 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musik während einer Ansage',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Bei 0 % hält die Musik während einer Ansage an und läuft danach an derselben Stelle weiter. Bei 100 % bleibt sie gleich laut.',
+  AppTextKey.settingsLaneHintsTitle: 'Spurhinweise ansagen',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Sagt vor Ausfahrten und Abzweigen, welche Spuren richtig sind. Gilt ab der nächsten Route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Keine Stimme installiert',
   AppTextKey.settingsAnnouncementsTest: 'Ansage testen',
   AppTextKey.settingsMockDescription:

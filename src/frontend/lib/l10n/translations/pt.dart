@@ -293,6 +293,9 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Música durante um anúncio',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Com 0 %, a música fica em pausa durante um anúncio e continua depois do mesmo ponto. Com 100 %, mantém o mesmo volume.',
+  AppTextKey.settingsLaneHintsTitle: 'Anunciar faixas',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Indica antes de saídas e bifurcações que faixas utilizar. Aplica-se a partir da próxima rota.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nenhuma voz instalada',
   AppTextKey.settingsAnnouncementsTest: 'Testar anúncio',
   AppTextKey.settingsMockDescription:

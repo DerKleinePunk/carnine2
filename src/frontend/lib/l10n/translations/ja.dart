@@ -252,6 +252,8 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: '案内中の音楽',
   AppTextKey.settingsAnnouncementsMusicHint:
       '0 %にすると案内中は音楽が一時停止し、案内の後に同じ位置から再開します。100 %では音量はそのままです。',
+  AppTextKey.settingsLaneHintsTitle: '車線案内を読み上げる',
+  AppTextKey.settingsLaneHintsSubtitle: '出口や分岐の手前で、走行すべき車線を案内します。次のルートから有効です。',
   AppTextKey.settingsAnnouncementsUnavailable: '音声がインストールされていません',
   AppTextKey.settingsAnnouncementsTest: '案内をテスト',
   AppTextKey.settingsMockDescription: 'フロントエンド全体のオプション用の一時設定エリアです。',

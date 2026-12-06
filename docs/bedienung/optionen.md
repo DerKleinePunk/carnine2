@@ -25,6 +25,12 @@ Oben zwei Reiter: **Ansagen** und **Karte**. Die Seite öffnet auf **Ansagen**.
 bleibt über Neustarts erhalten, das Backend speichert sie.
 
 - **Sprachansagen:** Die ganze Karte antippen schaltet die Ansagen an oder aus.
+- **Spurhinweise ansagen** (#256), direkt darunter: Sagt nach der
+  Vorankündigung vor Ausfahrten und Abzweigen, welche Spuren richtig sind,
+  z. B. „Die rechten zwei Spuren benutzen.“ Die ganze Karte antippen schaltet
+  um, ab Werk an. Gilt ab der nächsten Routenberechnung (die Route des
+  Replays folgt sofort). Ausgegraut bei ausgeschalteten Ansagen; die Wahl bleibt
+  dabei erhalten. (Das Bild oben zeigt noch den Stand ohne diesen Schalter.)
 - **Lautstärke der Ansagen** (0 bis 100 %): Den Griff ziehen, gesendet wird beim
   Loslassen. Die Stufen sind 5 %.
 - **Musik während einer Ansage** (0 bis 100 %): Wie laut die Musik bleibt,

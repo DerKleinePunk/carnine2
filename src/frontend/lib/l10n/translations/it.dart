@@ -296,6 +296,9 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musica durante un annuncio',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Con 0 % la musica si ferma durante un annuncio e prosegue poi dallo stesso punto. Con 100 % il volume resta invariato.',
+  AppTextKey.settingsLaneHintsTitle: 'Annunciare le corsie',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Prima di uscite e bivi indica quali corsie prendere. Vale dal prossimo percorso.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nessuna voce installata',
   AppTextKey.settingsAnnouncementsTest: 'Prova annuncio',
   AppTextKey.settingsMockDescription:

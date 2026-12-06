@@ -281,6 +281,9 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Hudba během hlášení',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Při 0 % se hudba během hlášení zastaví a poté pokračuje od stejného místa. Při 100 % zůstává stejně hlasitá.',
+  AppTextKey.settingsLaneHintsTitle: 'Hlásit doporučené pruhy',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Před výjezdy a rozcestími řekne, které pruhy jsou správné. Platí od příští trasy.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Není nainstalován žádný hlas',
   AppTextKey.settingsAnnouncementsTest: 'Vyzkoušet hlášení',
   AppTextKey.settingsMockDescription:

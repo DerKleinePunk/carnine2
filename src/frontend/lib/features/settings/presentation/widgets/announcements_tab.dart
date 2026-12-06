@@ -9,8 +9,8 @@ import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/material.dart';
 
-/// "Ansagen" (#110): switch, loudness and the music's level for the spoken
-/// turn instructions, and a button to hear them. Every change goes to the
+/// "Ansagen" (#110): switch, lane hints (#256), loudness and the music's
+/// level for the spoken turn instructions, and a button to hear them. Every change goes to the
 /// backend at once; a slider sends when it is let go.
 class AnnouncementsTab extends StatefulWidget {
   const AnnouncementsTab({required this.store, super.key});
@@ -74,7 +74,9 @@ class _Ready extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SwitchCard(controller: controller),
+                _AnnouncementsSwitch(controller: controller),
+                const SizedBox(height: 12),
+                _LaneHintsSwitch(controller: controller),
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 56,
@@ -139,9 +141,9 @@ class _Ready extends StatelessWidget {
   }
 }
 
-/// The card of the switch: the whole card is the touch target.
-class _SwitchCard extends StatelessWidget {
-  const _SwitchCard({required this.controller});
+/// "Sprachansagen": all announcements on or off.
+class _AnnouncementsSwitch extends StatelessWidget {
+  const _AnnouncementsSwitch({required this.controller});
 
   final AnnouncementSettingsController controller;
 
@@ -150,16 +152,68 @@ class _SwitchCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final available = controller.isAvailable;
     final enabled = controller.isEnabled;
-    final title = l10n.text(AppTextKey.settingsAnnouncementsSwitchTitle);
-    final subtitle = l10n.text(
-      available
-          ? AppTextKey.settingsAnnouncementsSwitchSubtitle
-          : AppTextKey.settingsAnnouncementsUnavailable,
+    return _SwitchCard(
+      icon: Icons.record_voice_over,
+      title: l10n.text(AppTextKey.settingsAnnouncementsSwitchTitle),
+      subtitle: l10n.text(
+        available
+            ? AppTextKey.settingsAnnouncementsSwitchSubtitle
+            : AppTextKey.settingsAnnouncementsUnavailable,
+      ),
+      isOn: enabled,
+      available: available,
+      onTap: () => unawaited(controller.setEnabled(enabled: !enabled)),
     );
+  }
+}
 
+/// "Spurhinweise ansagen" (#256): greyed out without a voice and while the
+/// announcements are off.
+class _LaneHintsSwitch extends StatelessWidget {
+  const _LaneHintsSwitch({required this.controller});
+
+  final AnnouncementSettingsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final on = controller.laneHints;
+    return _SwitchCard(
+      key: const ValueKey('settings-lane-hints'),
+      icon: Icons.alt_route,
+      title: l10n.text(AppTextKey.settingsLaneHintsTitle),
+      subtitle: l10n.text(AppTextKey.settingsLaneHintsSubtitle),
+      isOn: on,
+      available: controller.canSetLaneHints,
+      onTap: () => unawaited(controller.setLaneHints(enabled: !on)),
+    );
+  }
+}
+
+/// A card with a switch: the whole card is the touch target.
+class _SwitchCard extends StatelessWidget {
+  const _SwitchCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.isOn,
+    required this.available,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool isOn;
+  final bool available;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      toggled: available && enabled,
+      toggled: available && isOn,
       enabled: available,
       label: title,
       value: subtitle,
@@ -168,16 +222,14 @@ class _SwitchCard extends StatelessWidget {
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          onTap: available
-              ? () => unawaited(controller.setEnabled(enabled: !enabled))
-              : null,
+          onTap: available ? onTap : null,
           borderRadius: BorderRadius.circular(8),
           splashColor: AppColors.primary20,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: available && enabled
+                color: available && isOn
                     ? AppColors.primary
                     : AppColors.outlineVariant20,
               ),
@@ -187,7 +239,7 @@ class _SwitchCard extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.record_voice_over,
+                    icon,
                     color: available ? AppColors.primary : AppColors.outline,
                     size: 34,
                   ),
@@ -221,7 +273,7 @@ class _SwitchCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  MiniSwitch(isOn: enabled, isAvailable: available),
+                  MiniSwitch(isOn: isOn, isAvailable: available),
                 ],
               ),
             ),

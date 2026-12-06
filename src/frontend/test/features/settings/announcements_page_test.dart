@@ -162,6 +162,76 @@ void main() {
     });
   });
 
+  group('lane hints (#256)', () {
+    Finder card() => find.byKey(const ValueKey('settings-lane-hints'));
+
+    testWidgets('under Sprachansagen, above the test button', (tester) async {
+      await _open(tester, FakeAnnouncementSettingsStore());
+
+      final main = tester.getTopLeft(find.text('Sprachansagen'));
+      final lanes = tester.getTopLeft(find.text('Spurhinweise ansagen'));
+      final test = tester.getTopLeft(find.text('Ansage testen'));
+      expect(lanes.dx, main.dx);
+      expect(main.dy, lessThan(lanes.dy));
+      expect(lanes.dy, lessThan(test.dy));
+      expect(
+        find.text(
+          'Sagt vor Ausfahrten und Abzweigen, welche Spuren richtig sind. '
+          'Gilt ab der nächsten Route.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a tap on the card switches them off', (tester) async {
+      final store = FakeAnnouncementSettingsStore();
+      await _open(tester, store);
+
+      await tester.tap(card());
+      await tester.pumpAndSettle();
+
+      expect(store.saves, ['laneHints=false']);
+      expect(
+        tester.getSemantics(card()),
+        matchesSemantics(
+          label: 'Spurhinweise ansagen',
+          isButton: true,
+          hasToggledState: true,
+          isToggled: false,
+          hasEnabledState: true,
+          isEnabled: true,
+          value:
+              'Sagt vor Ausfahrten und Abzweigen, welche Spuren richtig '
+              'sind. Gilt ab der nächsten Route.',
+        ),
+      );
+    });
+
+    testWidgets('greyed out while the announcements are off', (tester) async {
+      final store = FakeAnnouncementSettingsStore();
+      await _open(tester, store);
+
+      await tester.tap(find.text('Sprachansagen'));
+      await tester.pumpAndSettle();
+      await tester.tap(card());
+      await tester.pumpAndSettle();
+
+      expect(store.saves, ['enabled=false']);
+      expect(
+        tester.getSemantics(card()),
+        matchesSemantics(
+          label: 'Spurhinweise ansagen',
+          isButton: true,
+          hasToggledState: true,
+          hasEnabledState: true,
+          value:
+              'Sagt vor Ausfahrten und Abzweigen, welche Spuren richtig '
+              'sind. Gilt ab der nächsten Route.',
+        ),
+      );
+    });
+  });
+
   group('the sliders', () {
     testWidgets('a drag is sent when the thumb is let go', (tester) async {
       final store = FakeAnnouncementSettingsStore();

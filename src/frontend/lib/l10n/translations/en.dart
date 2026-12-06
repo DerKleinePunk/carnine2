@@ -285,6 +285,9 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Music during an announcement',
   AppTextKey.settingsAnnouncementsMusicHint:
       'At 0 % the music pauses during an announcement and continues from the same place afterwards. At 100 % it stays as loud as before.',
+  AppTextKey.settingsLaneHintsTitle: 'Announce lane hints',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Says before exits and junctions which lanes are right. Applies from the next route.',
   AppTextKey.settingsAnnouncementsUnavailable: 'No voice installed',
   AppTextKey.settingsAnnouncementsTest: 'Test announcement',
   AppTextKey.settingsMockDescription:

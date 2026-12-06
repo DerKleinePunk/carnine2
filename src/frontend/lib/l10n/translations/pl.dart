@@ -289,6 +289,9 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Muzyka podczas komunikatu',
   AppTextKey.settingsAnnouncementsMusicHint:
       'Przy 0 % muzyka jest wstrzymywana na czas komunikatu i potem wznawiana w tym samym miejscu. Przy 100 % pozostaje tak samo głośna.',
+  AppTextKey.settingsLaneHintsTitle: 'Ogłaszaj wskazówki pasów',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Przed zjazdami i rozwidleniami podaje, których pasów użyć. Obowiązuje od następnej trasy.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Nie zainstalowano głosu',
   AppTextKey.settingsAnnouncementsTest: 'Przetestuj komunikat',
   AppTextKey.settingsMockDescription:
