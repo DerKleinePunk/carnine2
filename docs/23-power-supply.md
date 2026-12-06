@@ -5,8 +5,8 @@ reports the supply's state since v0.6.0, shuts the Pi down on POWEROFF
 since e1aa949 and switches the amplifier on Rel3 since 9730edf. Since
 #232 (1c75fd1, after v0.23.0) it also sends `$` when the Pi powers off by itself
 and holds the supply in its service mode on request (#36); the user
-interface does not ask for it yet (#233, see
-[What carnine2 needs for it](#what-carnine2-needs-for-it)).
+interface asks for it before "Beenden" and ends it at its next start (#233,
+see [What carnine2 needs for it](#what-carnine2-needs-for-it)).
 The hardware and its firmware
 come from the predecessor project
 [DerKleinePunk/carnine](https://github.com/DerKleinePunk/carnine); the
@@ -797,15 +797,17 @@ built: the user interface asking for the service mode (#233).
       it, and `power-supply` prints `service_mode=…`.
     - Meant for the maintenance mode: **Beenden** is to switch it on
       before the user interface ends, and the next start of the user
-      interface switches it off again. That part is the frontend's
-      (#233) and not built yet. Until then
-      `power-supply-service on` does it by hand.
+      interface switches it off again (#233, frontend
+      `power_supply_hold.dart`). After the right password the frontend
+      asks for the service mode and waits at most 2 s, then ends even
+      without an answer; without a supply nothing changes. **Neustart**
+      leaves the supply alone. By hand: `power-supply-service on`.
     - **Restarting only the backend** (package update, `systemctl
       restart`) with a supply connected: send `!` to `/dev/powersupply`
       first (as root) and `?` afterwards. Otherwise the gap without `+`
       can lead to POWEROFF, and the new backend shuts the Pi down. Done
-      this way on carnine-pc on 2026-11-27, with a gap under 1 s. Once
-      #233 is built, `power-supply-service on|off` does it without root.
+      this way on carnine-pc on 2026-11-27, with a gap under 1 s.
+      `power-supply-service on|off` does it without root.
     - **Tested:** unit tests, two of them over a pseudo-terminal (sent
       again after silence, `$` exactly once). Not yet on the device: the
       test Pi still runs from its own power supply, the shutdown test
