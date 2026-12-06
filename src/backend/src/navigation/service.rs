@@ -1591,4 +1591,86 @@ mod tests {
         let second = stream.next().await.expect("update").expect("ok");
         assert_eq!(second.fix_state, FixState::Fix as i32);
     }
+
+    #[test]
+    fn routing_errors_become_the_matching_grpc_codes() {
+        for (error, code) in [
+            (
+                RoutingError::Unavailable("router down".to_string()),
+                tonic::Code::Unavailable,
+            ),
+            (
+                RoutingError::NoRoute("no way".to_string()),
+                tonic::Code::NotFound,
+            ),
+            (
+                RoutingError::Invalid("bad point".to_string()),
+                tonic::Code::InvalidArgument,
+            ),
+            (
+                RoutingError::Internal("broken answer".to_string()),
+                tonic::Code::Internal,
+            ),
+        ] {
+            let message = format!("{error:?}");
+            let status = routing_status(error);
+            assert_eq!(status.code(), code, "{message}");
+            assert!(message.contains(status.message()), "{message}");
+        }
+    }
+
+    #[test]
+    fn every_kind_of_the_names_database_has_its_place_type() {
+        for (kind, expected) in [
+            ("place", PlaceType::Place),
+            ("poi", PlaceType::Poi),
+            ("mountain_peak", PlaceType::MountainPeak),
+            ("water_name", PlaceType::WaterName),
+            ("transportation_name", PlaceType::TransportationName),
+            ("housenumber", PlaceType::Unspecified),
+            ("", PlaceType::Unspecified),
+        ] {
+            assert_eq!(place_type(kind), expected, "{kind:?}");
+        }
+    }
+
+    /// A names database that is not one (a broken download): the search and
+    /// the location lookup answer UNAVAILABLE with the reason, and the
+    /// replay destination stays without a name.
+    #[tokio::test]
+    async fn a_broken_names_database_is_unavailable() {
+        let db = super::places::tests::TempDb::new();
+        std::fs::write(&db.path, b"not a database at all, just some bytes").expect("write");
+        let service = NavigationServiceImpl::new(
+            PositionHub::new(SourceKind::Replay),
+            "http://127.0.0.1:9".to_string(),
+            String::new(),
+        )
+        .with_names_database(Some(db.path.clone()));
+
+        let status = service
+            .search_places(Request::new(SearchPlacesRequest {
+                query: "Alsfeld".to_string(),
+                limit: 0,
+                near: None,
+            }))
+            .await
+            .expect_err("a broken database cannot be searched");
+        assert_eq!(status.code(), tonic::Code::Unavailable);
+        assert!(status.message().starts_with("place search failed"));
+
+        let status = service
+            .get_location_name(Request::new(GetLocationNameRequest {
+                position: Some(LatLon {
+                    latitude: 50.75,
+                    longitude: 9.27,
+                }),
+            }))
+            .await
+            .expect_err("a broken database cannot be asked");
+        assert_eq!(status.code(), tonic::Code::Unavailable);
+        assert!(status.message().starts_with("location lookup failed"));
+
+        assert_eq!(service.replay_destination_name((50.75, 9.27)).await, "");
+    }
 }
