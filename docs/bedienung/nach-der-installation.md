@@ -177,9 +177,84 @@ Hat das Gerät gar kein WLAN, steht dort „kein WLAN-Gerät gefunden“.
   Netz für 5 GHz gespeichert, und der Befehl sagt das dazu.
 - **Vorgabe:** Ohne `--band` gilt `BAND=` aus `/etc/carnine/wlan.conf`.
   Fehlt sie, gilt `any`, alle Bänder wie bisher. Das Image setzt
-  `BAND=` noch nicht.
+  `BAND=` nicht, siehe [WLAN-Stick statt eingebautem WLAN](#wlan-stick-statt-eingebautem-wlan-nicht-empfohlen).
 - **Band wechseln:** Das Band gilt ab dem Einrichten des Netzes. Wer es
   wechseln will, richtet das Netz noch einmal ein.
+
+### WLAN-Stick statt eingebautem WLAN (nicht empfohlen)
+
+**Wir empfehlen diesen Umbau nicht.** Er steht hier für alle, die Musik vom
+Handy (Bluetooth) und gleichzeitig WLAN brauchen, z. B. den Hotspot vom Handy
+für Karten oder Updates. Ab Werk nimmt `carnine-wlan` das eingebaute WLAN;
+den Treiber für den Stick bringt das Image nur mit (ab Image 0.24.0).
+
+**Warum überhaupt:** WLAN und Bluetooth teilen sich im Pi 4 einen Chip und
+eine Antenne. Musik vom Handy funkt dauernd auf 2,4 GHz, eingebautes WLAN
+daneben kann sich damit stören. Wer nur Bluetooth **oder** nur WLAN nutzt,
+braucht den Stick nicht.
+
+**Was dabei schiefgehen kann:**
+
+- **Lücken im Ton**, wenn Hotspot und Musik vom selben Handy kommen. Im Test
+  fehlten in 5 Minuten 1,6 Sekunden Ton, die längste Lücke war gut eine halbe
+  Sekunde. Ohne Hotspot gab es keine Lücken. Das Handy schafft beides
+  gleichzeitig offenbar nicht ganz. Abhilfe: einen größeren Puffer einstellen
+  (siehe unten) oder Hotspot und Musik von zwei verschiedenen Geräten.
+- **Der Stick taugt nur für 5 GHz.** Auf 2,4 GHz meldet er sich zwar an,
+  sendet danach aber nichts mehr. Deshalb gehört `BAND=5` dazu, und der
+  Hotspot am Handy muss 5 GHz können.
+- **Gespeicherte Netze müssen neu eingerichtet werden**, auch das Heimnetz.
+
+**Was man braucht:**
+
+- einen USB-WLAN-Stick mit dem Chip **Realtek RTL8822BU** (USB-Kennung
+  `0bda:b812`). Nur dieser Chip ist getestet.
+- einen **USB-Hub mit eigenem Netzteil**. Der Stick zieht bis zu 0,5 A.
+  Direkt am Pi ist er im Test einmal abgefallen, am Hub nie.
+- ein Handy, dessen Hotspot **5 GHz** kann.
+
+**Umstellen** (am Gerät, per SSH oder an der Konsole):
+
+1. Den Stick in den Hub stecken, nicht direkt in den Pi.
+2. Das eingebaute WLAN abschalten. Bluetooth bleibt dabei an:
+
+   ```sh
+   printf '\n[all]\ndtoverlay=disable-wifi\n' | sudo tee -a /boot/firmware/config.txt
+   ```
+
+3. Neue Netze nur noch für 5 GHz speichern:
+
+   ```sh
+   echo 'BAND=5' | sudo tee -a /etc/carnine/wlan.conf
+   ```
+
+4. Neu starten: `sudo reboot`.
+5. Am Handy den Hotspot auf **5 GHz** stellen (bei Samsung: *Mobiler Hotspot
+   → Band → 5 GHz*). Dort auch das automatische Ausschalten auf **Nie**
+   stellen, sonst schaltet das Handy den Hotspot nach einigen Minuten ohne
+   Gerät ab.
+6. Die Netze neu einrichten mit `sudo carnine-wlan`, wie oben beschrieben.
+   Der Stick ist jetzt das einzige WLAN-Gerät und wird von selbst genommen.
+   Netze, die vorher gespeichert waren, gelten sonst weiter für alle Bänder.
+7. Prüfen mit `sudo carnine-wlan --status`: Die Frequenz muss mit 5 beginnen,
+   z. B. `freq=5180`.
+
+**Größerer Puffer bei Lücken im Ton:** Der Puffer für Musik vom Handy ist
+ab Werk 500 ms und lässt sich auf 100 bis 1500 ms stellen, z. B. auf 1000:
+
+```sh
+printf '[bluetooth]\nbuffer_ms = 1000\n' | sudo tee /etc/carnine/config.d/50-bluetooth-puffer.toml
+sudo systemctl restart carnine-backend
+```
+
+Der Ton fängt dann beim Start etwas später an.
+
+**Zurück zum eingebauten WLAN:**
+
+1. In `/boot/firmware/config.txt` die Zeile `dtoverlay=disable-wifi`
+   löschen (`sudo nano /boot/firmware/config.txt`).
+2. In `/etc/carnine/wlan.conf` die Zeile `BAND=5` löschen.
+3. `sudo reboot`, danach die Netze mit `sudo carnine-wlan` neu einrichten.
 
 ## Kartendaten installieren
 

@@ -46,6 +46,10 @@ pub struct Config {
     /// backend reports the gear as not configured.
     #[serde(default)]
     pub reverse_gear: ReverseGearConfig,
+    /// Optional: music from the phone over Bluetooth (#225). Off unless the
+    /// driver switches it on in the options.
+    #[serde(default)]
+    pub bluetooth: BluetoothConfig,
     /// Why `config.d/99-ui.toml` (the expert page, #138) was left out at
     /// start; `None` when it was used or is not there. Never in a file.
     #[serde(skip)]
@@ -115,6 +119,96 @@ impl Default for VoiceConfig {
             lane_hints: true,
             fixed_texts: vec![REROUTING_TEXT.to_string(), TEST_TEXT.to_string()],
         }
+    }
+}
+
+/// `[bluetooth]`: pairing and music from the phone (#225).
+#[derive(Debug, Clone, PartialEq, Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct BluetoothConfig {
+    /// The default until the driver switches it in the options, which is
+    /// then saved. Off: the radio stays off and nothing is visible.
+    pub enabled: bool,
+    /// The name phones show.
+    pub name: String,
+    /// How long the car is visible and pairable after "Handy koppeln".
+    pub pairing_window_seconds: u32,
+    /// Phones kept paired; pairing another needs one removed first.
+    pub max_paired_devices: usize,
+    /// Music from the phone (A2DP) through the backend's mixer.
+    pub a2dp: bool,
+    /// The phone's sound comes in bursts; this much is kept ahead. More
+    /// rides out longer gaps (a phone that is also a hotspot) and delays
+    /// the sound by as much.
+    pub buffer_ms: u32,
+    /// The phone's level against the own music, set on the device. Above
+    /// 0 dB a soft limiter keeps it from clipping.
+    pub phone_gain_db: f32,
+}
+
+/// Longest pairing window `[bluetooth]` accepts; BlueZ counts it in seconds
+/// and a car should not stay visible for long.
+pub const MAX_PAIRING_WINDOW_SECONDS: u32 = 600;
+/// Most phones `[bluetooth]` accepts.
+pub const MAX_PAIRED_DEVICES: usize = 20;
+/// Range of `[bluetooth] buffer_ms`.
+pub const PHONE_BUFFER_MS: std::ops::RangeInclusive<u32> = 100..=1500;
+/// Range of `[bluetooth] phone_gain_db`.
+pub const PHONE_GAIN_DB: std::ops::RangeInclusive<f32> = -20.0..=20.0;
+
+impl Default for BluetoothConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            name: "carnine".to_string(),
+            pairing_window_seconds: 120,
+            max_paired_devices: 5,
+            a2dp: true,
+            buffer_ms: 500,
+            // Hearing test on carnine-pc 04.12.2026 (Galaxy A55): +10 dB
+            // (from 23.11.) was too loud with Samsung Music, +4 dB fitted;
+            // Spotify levels itself.
+            phone_gain_db: 4.0,
+        }
+    }
+}
+
+impl BluetoothConfig {
+    fn validate(&self) -> Result<()> {
+        let name = self.name.trim();
+        // BlueZ cuts the name at 248 bytes; phones show far less.
+        if name.is_empty() || self.name.len() > 248 {
+            anyhow::bail!("bluetooth.name must be 1 to 248 bytes, not {:?}", self.name);
+        }
+        if !(30..=MAX_PAIRING_WINDOW_SECONDS).contains(&self.pairing_window_seconds) {
+            anyhow::bail!(
+                "bluetooth.pairing_window_seconds must be between 30 and {MAX_PAIRING_WINDOW_SECONDS}, not {}",
+                self.pairing_window_seconds
+            );
+        }
+        if !(1..=MAX_PAIRED_DEVICES).contains(&self.max_paired_devices) {
+            anyhow::bail!(
+                "bluetooth.max_paired_devices must be between 1 and {MAX_PAIRED_DEVICES}, not {}",
+                self.max_paired_devices
+            );
+        }
+        if !PHONE_BUFFER_MS.contains(&self.buffer_ms) {
+            anyhow::bail!(
+                "bluetooth.buffer_ms must be between {} and {}, not {}",
+                PHONE_BUFFER_MS.start(),
+                PHONE_BUFFER_MS.end(),
+                self.buffer_ms
+            );
+        }
+        if !PHONE_GAIN_DB.contains(&self.phone_gain_db) {
+            anyhow::bail!(
+                "bluetooth.phone_gain_db must be between {} and {}, not {}",
+                PHONE_GAIN_DB.start(),
+                PHONE_GAIN_DB.end(),
+                self.phone_gain_db
+            );
+        }
+        Ok(())
     }
 }
 
@@ -848,6 +942,7 @@ impl Config {
             );
         }
         self.reverse_gear.validate()?;
+        self.bluetooth.validate()?;
         Ok(())
     }
 
@@ -1127,6 +1222,69 @@ mod tests {
             config.disk_metric_paths(),
             vec![std::path::PathBuf::from("/srv")]
         );
+    }
+
+    #[test]
+    fn bluetooth_is_off_by_default_and_its_example_matches() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml")
+            .expect("repository config should be readable");
+        let config: Config = toml::from_str(&base).expect("repository config parses");
+        assert_eq!(config.bluetooth, super::BluetoothConfig::default());
+        assert!(!config.bluetooth.enabled);
+        config.validate().expect("the defaults are valid");
+
+        let example: String = base
+            .lines()
+            .skip_while(|line| *line != "# [bluetooth]")
+            .take_while(|line| line.starts_with('#'))
+            .map(|line| line.trim_start_matches('#').trim_start().to_string() + "\n")
+            .collect();
+        assert!(example.starts_with("[bluetooth]"), "the example is there");
+        let config: Config = toml::from_str(&format!("{base}\n{example}")).expect("example parses");
+        assert_eq!(config.bluetooth, super::BluetoothConfig::default());
+    }
+
+    #[test]
+    fn bluetooth_limits_are_checked() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let with = |section: &str| -> Config {
+            toml::from_str(&format!("{base}\n[bluetooth]\n{section}\n")).expect("parses")
+        };
+        let config = with(
+            "enabled = true\nname = \"Jeep\"\npairing_window_seconds = 30\nmax_paired_devices = 1",
+        );
+        assert!(config.bluetooth.enabled);
+        assert_eq!(config.bluetooth.name, "Jeep");
+        config.validate().unwrap();
+        with("pairing_window_seconds = 600\nmax_paired_devices = 20")
+            .validate()
+            .unwrap();
+        with("buffer_ms = 100\nphone_gain_db = -20.0")
+            .validate()
+            .unwrap();
+        with("buffer_ms = 1500\nphone_gain_db = 20\na2dp = false")
+            .validate()
+            .unwrap();
+        for broken in [
+            "name = \"\"",
+            "name = \"   \"",
+            "pairing_window_seconds = 29",
+            "pairing_window_seconds = 601",
+            "max_paired_devices = 0",
+            "max_paired_devices = 21",
+            "buffer_ms = 99",
+            "buffer_ms = 1501",
+            "phone_gain_db = -20.5",
+            "phone_gain_db = 20.5",
+            "phone_gain_db = nan",
+        ] {
+            assert!(with(broken).validate().is_err(), "{broken}");
+        }
+        let long = format!("name = \"{}\"", "x".repeat(249));
+        assert!(with(&long).validate().is_err());
+        with(&format!("name = \"{}\"", "x".repeat(248)))
+            .validate()
+            .unwrap();
     }
 
     #[test]
@@ -1835,5 +1993,112 @@ mod tests {
         );
         assert!(!config.navigation.replay_loop);
         assert_eq!(config.navigation.map_region, "hessen");
+    }
+
+    #[test]
+    fn the_environment_moves_the_log_directory_and_the_database() {
+        let (config, _) = Config::load_with_env(|key| match key {
+            "CARNINE_LOG_DIRECTORY" => Some(OsString::from("/tmp/carnine-dev-logs")),
+            "CARNINE_DATABASE_PATH" => Some(OsString::from("/tmp/carnine-dev.sqlite3")),
+            _ => None,
+        })
+        .expect("overridden config should load");
+
+        assert_eq!(
+            config.logging.directory,
+            std::path::PathBuf::from("/tmp/carnine-dev-logs")
+        );
+        assert_eq!(
+            config.media.database_path,
+            std::path::PathBuf::from("/tmp/carnine-dev.sqlite3")
+        );
+    }
+
+    /// Socket mode and TCP address are text; bytes that are no UTF-8 are an
+    /// error naming the variable, not a silent default.
+    #[test]
+    fn environment_values_that_are_not_utf8_are_refused() {
+        use std::os::unix::ffi::OsStringExt;
+        for variable in ["CARNINE_SOCKET_MODE", "CARNINE_TCP_ADDRESS"] {
+            let error = Config::load_with_env(|key| {
+                (key == variable).then(|| OsString::from_vec(vec![b'0', 0xff, b'6']))
+            })
+            .expect_err("no UTF-8, no configuration");
+
+            assert!(
+                error.to_string().contains(variable),
+                "{variable}: {error:#}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_socket_mode_beyond_the_permission_bits_is_refused() {
+        let server = super::ServerConfig {
+            socket_path: std::path::PathBuf::from("/run/carnine/carnine.sock"),
+            tcp_address: None,
+            socket_mode: Some("1660".to_string()),
+        };
+
+        let error = server
+            .socket_permissions()
+            .expect_err("sticky bit is no permission");
+
+        assert!(
+            error.to_string().contains("outside the permission bits"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_empty_disk_path_is_refused() {
+        let path = configuration_in("empty-disk-path");
+        write_drop_in(
+            &path,
+            "50-disks.toml",
+            "[system]\ndisk_paths = [\"/\", \"\"]\n",
+        );
+
+        let error = load_from(&path).expect_err("an empty path measures nothing");
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert!(
+            format!("{error:#}").contains("disk_paths contains an empty path"),
+            "{error:#}"
+        );
+    }
+
+    /// A `config.d` that is a file, not a directory, is an error: silently
+    /// leaving out the drop-ins would start the device without its setup.
+    #[test]
+    fn a_drop_in_path_that_is_no_directory_is_an_error() {
+        let path = configuration_in("drop-in-file");
+        std::fs::write(path.with_extension("d"), "not a directory").unwrap();
+
+        let error = Config::drop_in_files(&path).expect_err("config.d is a file");
+        let loaded = load_from(&path);
+
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert!(
+            error
+                .to_string()
+                .contains("failed to read configuration drop-ins"),
+            "{error}"
+        );
+        assert!(loaded.is_err(), "the configuration does not load either");
+    }
+
+    #[test]
+    fn a_missing_configuration_file_names_its_path() {
+        let path = std::path::Path::new("/nonexistent/carnine/config.toml");
+
+        let error = Config::layers(path).expect_err("no file, no layers");
+
+        assert!(
+            error
+                .to_string()
+                .contains("failed to read configuration /nonexistent/carnine/config.toml"),
+            "{error}"
+        );
     }
 }

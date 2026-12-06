@@ -14,18 +14,18 @@ pub mod carnine {
 }
 
 use carnine::{
-    audio_service_client::AudioServiceClient, camera_service_client::CameraServiceClient,
-    config_service_client::ConfigServiceClient, control_service_client::ControlServiceClient,
-    get_cover_art_request::Target as CoverArtTarget,
+    audio_service_client::AudioServiceClient, bluetooth_service_client::BluetoothServiceClient,
+    camera_service_client::CameraServiceClient, config_service_client::ConfigServiceClient,
+    control_service_client::ControlServiceClient, get_cover_art_request::Target as CoverArtTarget,
     install_setting_change::Change as InstallChange, media_service_client::MediaServiceClient,
     navigation_service_client::NavigationServiceClient, system_service_client::SystemServiceClient,
     AddPlaylistEntryRequest, AnnounceRequest, AnnouncementPriority, CameraNorm, CameraSettings,
     ComputeRouteRequest, CreatePlaylistRequest, DeletePlaylistRequest, DisplayBrightness, Empty,
     ExitPasswordRequest, FixState, GetCoverArtRequest, GetInstallSettingsRequest,
     GetLocationNameRequest, GetPlaylistRequest, GetReplayRouteRequest, ImportMusicVolumeRequest,
-    InstallSettingChange, InstallSettings, LatLon, LibraryEventType, NavigationStatus,
-    PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PositionFix, PositionSourceKind,
-    PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus,
+    InstallSettingChange, InstallSettings, LaneGuidanceStyle, LatLon, LibraryEventType,
+    NavigationStatus, PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PositionFix,
+    PositionSourceKind, PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus,
     PrepareAnnouncementsRequest, RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode,
     RescanMediaRequest, ReverseGear, ReverseGearStatus, Route, SaveInstallSettingsRequest,
     SearchMediaRequest, SearchPlacesRequest, SeekRequest, SetDisplayBrightnessRequest,
@@ -107,6 +107,7 @@ async fn main() -> Result<()> {
         "save-language" => save_language(&endpoint).await?,
         "save-follow-zoom" => save_follow_zoom(&endpoint).await?,
         "save-traffic" => save_traffic(&endpoint).await?,
+        "save-lane-guidance" => save_lane_guidance(&endpoint).await?,
         "verify-exit-password" => verify_exit_password(&endpoint).await?,
         "set-exit-password" => set_exit_password(&endpoint).await?,
         "install-settings" => get_install_settings(&endpoint).await?,
@@ -128,6 +129,16 @@ async fn main() -> Result<()> {
         "controls" => list_controls(&endpoint).await?,
         "control-states" => stream_control_states(&endpoint).await?,
         "set-control" => set_control(&endpoint).await?,
+        "bt-status" => bluetooth_status(&endpoint).await?,
+        "bt-enable" => set_bluetooth_enabled(&endpoint).await?,
+        "bt-events" => stream_bluetooth_events(&endpoint).await?,
+        "bt-pair" => start_pairing(&endpoint).await?,
+        "bt-pair-cancel" => cancel_pairing(&endpoint).await?,
+        "bt-confirm" => confirm_pairing(&endpoint).await?,
+        "bt-devices" => list_paired_devices(&endpoint).await?,
+        "bt-remove" => remove_paired_device(&endpoint).await?,
+        "bt-phone" => control_phone(&endpoint).await?,
+        "bt-track" => phone_track(&endpoint).await?,
         unknown => bail!("unknown command: {unknown}"),
     }
     Ok(())
@@ -468,13 +479,19 @@ async fn get_ui_state(endpoint: &str) -> Result<()> {
     let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
     let state = client.get_ui_state(Empty {}).await?.into_inner();
     println!(
-        "last_page={} language={} map_follow_zoom={} traffic={}",
+        "last_page={} language={} map_follow_zoom={} traffic={} lane_guidance={} lane_guidance_meters={}",
         state.last_page(),
         state.language(),
         state
             .map_follow_zoom
             .map_or_else(|| "-".to_string(), |zoom| zoom.to_string()),
-        if state.traffic_enabled() { "on" } else { "off" }
+        if state.traffic_enabled() { "on" } else { "off" },
+        state
+            .lane_guidance_style
+            .map_or("-", |_| lane_guidance_name(state.lane_guidance_style())),
+        state
+            .lane_guidance_meters
+            .map_or_else(|| "-".to_string(), |meters| meters.to_string()),
     );
     Ok(())
 }
@@ -494,6 +511,8 @@ async fn save_follow_zoom(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: Some(zoom),
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
@@ -517,6 +536,49 @@ async fn save_traffic(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: Some(enabled),
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
+        })
+        .await?
+        .into_inner();
+    println!("{}: {}", response.success, response.message);
+    Ok(())
+}
+
+fn lane_guidance_name(style: LaneGuidanceStyle) -> &'static str {
+    match style {
+        LaneGuidanceStyle::Unspecified => "default",
+        LaneGuidanceStyle::Banner => "banner",
+        LaneGuidanceStyle::Large => "large",
+    }
+}
+
+/// `save-lane-guidance <banner|large|default> [meters]` (#304): how and from
+/// how far before a maneuver the lanes are shown; `default` and 0 go back to
+/// the frontend's defaults, the distance stays as it was without one.
+async fn save_lane_guidance(endpoint: &str) -> Result<()> {
+    let usage =
+        "usage: media_grpc_client [endpoint] save-lane-guidance <banner|large|default> [meters]";
+    let style = match env::args().nth(3).context(usage)?.as_str() {
+        "banner" => LaneGuidanceStyle::Banner,
+        "large" => LaneGuidanceStyle::Large,
+        "default" => LaneGuidanceStyle::Unspecified,
+        _ => bail!(usage),
+    };
+    let meters = env::args()
+        .nth(4)
+        .map(|meters| meters.parse::<u32>())
+        .transpose()
+        .context("the distance is whole meters, 0 for the default")?;
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let response = client
+        .save_ui_state(UiState {
+            last_page: None,
+            language: None,
+            map_follow_zoom: None,
+            traffic_enabled: None,
+            lane_guidance_style: Some(style as i32),
+            lane_guidance_meters: meters,
         })
         .await?
         .into_inner();
@@ -603,6 +665,8 @@ async fn save_ui_state(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
@@ -773,6 +837,8 @@ async fn save_language(endpoint: &str) -> Result<()> {
             language: Some(language),
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
@@ -1560,14 +1626,16 @@ async fn send_stop(client: &mut MediaServiceClient<Channel>) -> Result<()> {
 async fn print_state(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     let state = client.get_player_state(Empty {}).await?.into_inner();
     println!(
-        "state={} media={} position_ms={} duration_ms={} playlist_id={} repeat_mode={:?} shuffle_enabled={}",
+        "state={} media={} position_ms={} duration_ms={} playlist_id={} repeat_mode={:?} shuffle_enabled={} source={:?} phone={:?}",
         state.status,
         state.media_path,
         state.position_ms,
         state.duration_ms,
         state.playlist_id,
         state.repeat_mode(),
-        state.shuffle_enabled
+        state.shuffle_enabled,
+        state.source(),
+        state.phone_name
     );
     Ok(())
 }
@@ -1616,4 +1684,206 @@ async fn smoke_test(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     send_play(client, String::new()).await?;
     tokio::time::sleep(Duration::from_secs(3)).await;
     send_stop(client).await
+}
+
+async fn bluetooth_client(endpoint: &str) -> Result<BluetoothServiceClient<Channel>> {
+    Ok(BluetoothServiceClient::<Channel>::connect(endpoint.to_string()).await?)
+}
+
+fn print_bluetooth_status(status: &carnine::BluetoothStatus) {
+    println!(
+        "enabled={} available={} pairing_seconds_left={} connected={:?}",
+        status.enabled, status.available, status.pairing_seconds_left, status.connected_device
+    );
+}
+
+/// `bt-status`: switched on, adapter there, pairing window, connected phone.
+async fn bluetooth_status(endpoint: &str) -> Result<()> {
+    let status = bluetooth_client(endpoint)
+        .await?
+        .get_bluetooth_status(Empty {})
+        .await?
+        .into_inner();
+    print_bluetooth_status(&status);
+    Ok(())
+}
+
+/// `bt-enable on|off`: switches Bluetooth, saved like the options do.
+async fn set_bluetooth_enabled(endpoint: &str) -> Result<()> {
+    let enabled = match env::args().nth(3).as_deref() {
+        Some("on") => true,
+        Some("off") => false,
+        _ => bail!("bt-enable needs on or off"),
+    };
+    let status = bluetooth_client(endpoint)
+        .await?
+        .set_bluetooth_enabled(carnine::SetBluetoothEnabledRequest { enabled })
+        .await?
+        .into_inner();
+    print_bluetooth_status(&status);
+    Ok(())
+}
+
+/// `bt-events [count]`: the status, then pairing and connection events.
+/// While pairing, answer a code with `bt-confirm yes|no` from a second shell.
+async fn stream_bluetooth_events(endpoint: &str) -> Result<()> {
+    let count = event_count(10)?;
+    let mut stream = bluetooth_client(endpoint)
+        .await?
+        .stream_bluetooth_events(Empty {})
+        .await?
+        .into_inner();
+    read_events(&mut stream, count, |event| {
+        let mut line = format!("event={:?}", event.event());
+        match event.event() {
+            carnine::BluetoothEventType::BluetoothPairingWindowOpened => {
+                line.push_str(&format!(" seconds={}", event.seconds));
+            }
+            carnine::BluetoothEventType::BluetoothConfirmPasskey => {
+                line.push_str(&format!(
+                    " passkey={} device={:?}",
+                    event.passkey, event.device
+                ));
+            }
+            carnine::BluetoothEventType::BluetoothPairingFailed => {
+                line.push_str(&format!(" failure={:?}", event.failure()));
+            }
+            carnine::BluetoothEventType::BluetoothPhoneTrackChanged => {
+                if let Some(track) = &event.track {
+                    line.push(' ');
+                    line.push_str(&track_line(track));
+                }
+            }
+            _ if !event.device.is_empty() => line.push_str(&format!(" device={:?}", event.device)),
+            _ => {}
+        }
+        if let Some(status) = &event.status {
+            line.push_str(&format!(
+                " | enabled={} available={} pairing_seconds_left={} connected={:?}",
+                status.enabled,
+                status.available,
+                status.pairing_seconds_left,
+                status.connected_device
+            ));
+        }
+        println!("{line}");
+    })
+    .await
+}
+
+/// `bt-pair`: opens the pairing window.
+async fn start_pairing(endpoint: &str) -> Result<()> {
+    let response = bluetooth_client(endpoint)
+        .await?
+        .start_pairing(Empty {})
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-pair-cancel`: closes the pairing window.
+async fn cancel_pairing(endpoint: &str) -> Result<()> {
+    let response = bluetooth_client(endpoint)
+        .await?
+        .cancel_pairing(Empty {})
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-confirm yes|no`: the code on the phone matches, or not.
+async fn confirm_pairing(endpoint: &str) -> Result<()> {
+    let accept = match env::args().nth(3).as_deref() {
+        Some("yes") => true,
+        Some("no") => false,
+        _ => bail!("bt-confirm needs yes or no"),
+    };
+    let response = bluetooth_client(endpoint)
+        .await?
+        .confirm_pairing(carnine::ConfirmPairingRequest { accept })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-devices`: the paired phones.
+async fn list_paired_devices(endpoint: &str) -> Result<()> {
+    let list = bluetooth_client(endpoint)
+        .await?
+        .list_paired_devices(Empty {})
+        .await?
+        .into_inner();
+    println!("paired={} max={}", list.devices.len(), list.max_devices);
+    for device in list.devices {
+        println!(
+            "address={} name={:?} connected={}",
+            device.address, device.name, device.connected
+        );
+    }
+    Ok(())
+}
+
+/// `bt-remove <address>`: forgets a paired phone.
+async fn remove_paired_device(endpoint: &str) -> Result<()> {
+    let address = env::args()
+        .nth(3)
+        .context("bt-remove needs the phone's address (see bt-devices)")?;
+    let response = bluetooth_client(endpoint)
+        .await?
+        .remove_paired_device(carnine::RemovePairedDeviceRequest { address })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+fn track_line(track: &carnine::PhoneTrack) -> String {
+    format!(
+        "phone={} status={:?} title={:?} artist={:?} album={:?} position_ms={} duration_ms={}",
+        track.address,
+        track.status,
+        track.title,
+        track.artist,
+        track.album,
+        track.position_ms,
+        track.duration_ms
+    )
+}
+
+/// `bt-phone play|pause|next|previous`: the phone's own buttons (AVRCP).
+async fn control_phone(endpoint: &str) -> Result<()> {
+    let command = match env::args().nth(3).as_deref() {
+        Some("play") => carnine::PhoneCommand::Play,
+        Some("pause") => carnine::PhoneCommand::Pause,
+        Some("next") => carnine::PhoneCommand::Next,
+        Some("previous") => carnine::PhoneCommand::Previous,
+        _ => bail!("bt-phone needs play, pause, next or previous"),
+    };
+    let response = bluetooth_client(endpoint)
+        .await?
+        .control_phone(carnine::ControlPhoneRequest {
+            command: command as i32,
+        })
+        .await?
+        .into_inner();
+    println!("success={} message={}", response.success, response.message);
+    Ok(())
+}
+
+/// `bt-track`: what the phone plays, as far as it tells.
+async fn phone_track(endpoint: &str) -> Result<()> {
+    let track = bluetooth_client(endpoint)
+        .await?
+        .get_phone_track(Empty {})
+        .await?
+        .into_inner();
+    if track.address.is_empty() {
+        println!("no phone with a player");
+    } else {
+        println!("{}", track_line(&track));
+    }
+    Ok(())
 }

@@ -145,6 +145,12 @@ actions:
       # carnine-wlan: the WLAN client and the regulatory domains.
       - wpasupplicant
       - wireless-regdb
+      # Music from the phone (#225): bluealsa receives A2DP, the ALSA device
+      # "bluealsa" lets the backend read it. firmware-realtek is for the
+      # RTL8822BU WLAN stick, installed but not used by default.
+      - bluez-alsa-utils
+      - libasound2-plugin-bluez
+      - firmware-realtek
       # vcgencmd, for get_throttled when looking into power or heat trouble.
       - raspi-utils-core
       # Bootloader updates (Michael 14.10.: in case a CVE turns up). Its
@@ -476,6 +482,15 @@ actions:
     origin: recipe
     packages:
       - carnine-voice.deb
+
+  # Music from the phone (#225): main.conf, bluetoothd without SIM Access,
+  # bluealsa as A2DP sink only, bluealsa-aplay masked, Bluetooth unblocked.
+  # Bluetooth itself stays off until the driver switches it on
+  # ([bluetooth] enabled = false). Checked right away, after the packages.
+  - action: run
+    description: Set up Bluetooth for music from the phone
+    chroot: false
+    command: sh "${RECIPEDIR}/carnine-bluetooth.sh" apply "${ROOTDIR}" && sh "${RECIPEDIR}/carnine-bluetooth.sh" check "${ROOTDIR}"
 
   - action: run
     description: Create the map data directories deploy_maps.sh fills

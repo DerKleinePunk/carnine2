@@ -244,3 +244,17 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # music_under_percent = 30           # the music's level while speaking; 0 holds the track
 # lane_hints = true                  # "Die rechten zwei Spuren benutzen." after the advance notice (#159)
 # fixed_texts = ["Die Route wird neu berechnet.", "In 300 Metern rechts abbiegen."]   # kept ready, [] for none
+
+# Music from the phone over Bluetooth (#225). Off by default: the radio
+# stays off until the driver switches Bluetooth on in the options, which is
+# then saved. Pairing only in a window opened on the screen, with the six
+# digits compared on both sides.
+# The defaults:
+# [bluetooth]
+# enabled = false
+# name = "carnine"                   # what phones show
+# pairing_window_seconds = 120       # 30 to 600
+# max_paired_devices = 5             # 1 to 20
+# a2dp = true                       # music from the phone through the mixer
+# buffer_ms = 500                   # 100 to 1500; more rides out longer gaps, delays as much
+# phone_gain_db = 4.0                # -20 to 20; above 0 a soft limiter keeps it clean

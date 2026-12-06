@@ -194,7 +194,11 @@ its values, use the page or the CLI below, and by hand only delete the file.
 - **Language** (#217, since 0.23.0): texts come in the
   requested `language`; `SaveInstallSettingsRequest` has `language` too.
   An empty or unknown language and an old client sending `Empty` get German.
-  The texts are in `src/backend/src/install_settings_texts.toml`.
+  The texts are in `src/backend/src/install_settings_texts.toml`. The
+  frontend's expert page asks in the language of the interface (#217
+  frontend, 0.24.0) and loads the texts again when the language changes
+  while the page is open; unsaved edits stay. Validation messages stay as
+  the backend writes them.
 
 ```bash
 media_grpc_client <endpoint> install-settings [<language>]     # values, origin, restart pending
@@ -620,6 +624,13 @@ recording is switched on and whenever the receiver is reopened (unplugged,
 backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
+
+In the frontend the switch is under Options → Map settings → Map (#35,
+0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
+(`track_recording_available`), with the file being written or why nothing
+is written (replay, no position) below it. While a file is written, the map
+shows a small red **REC** in its top right corner. User manual:
+[Optionen, Karteneinstellungen](bedienung/optionen.md#karteneinstellungen).
 
 #### Reversing camera
 
@@ -1196,6 +1207,18 @@ advance notice where the lanes are clear; `[voice] lane_hints` (default
 from the next route. Details, the flow and the
 measurements: [26 – Spoken Turn Announcements](26-turn-announcements.md).
 
+#### Music from the phone (Bluetooth)
+
+Since 0.24.0 (#225) the image installs `bluez-alsa-utils`,
+`libasound2-plugin-bluez` and `firmware-realtek` and sets up bluetoothd and
+bluealsa with `resources/debos/carnine-bluetooth.sh` (checked during the
+build): pairable only in a window the backend opens, Secure Connections
+only, bluealsa as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth
+unblocked in rfkill at boot. The backend wants `bluetooth.service` but runs
+without it. `[bluetooth]` is off by default; the switch in the options is
+saved in the media database (schema 18). Details, the rules and the
+command-line client: [28 – Music from the Phone](28-music-from-phone.md).
+
 #### Operating System
 - **OS**: Debian trixie (arm64) with the Raspberry Pi kernel and firmware from
   archive.raspberrypi.com, built as an SD-card image with debos
@@ -1484,6 +1507,18 @@ the sources are, and a written offer of the GPL and LGPL sources for three
 years on request to software@carnine.de. Next to it,
 `source-packages.txt` lists every source package of the image with its
 version, read from the image's dpkg database after the last install.
+
+The backend hands these texts to the user interface:
+`SystemService.GetLicenses` reads a fixed list below `/usr/share/doc`
+(`src/backend/src/licenses.rs`) in this order: source offer, backend
+`copyright`, Rust crates, frontend `copyright`, ivi-homescreen, MapLibre
+(`maplibre-licenses.txt`, see 3.3; #312), Valhalla, voice. A file that is
+not installed is left out (in the WSL the list may be empty), one above
+4 MB or unreadable is left out with a warning. Titles are German. `media_grpc_client <endpoint> licenses [full]` lists them (with
+`full` the texts too). The frontend shows them under Options → System →
+**Lizenzen** (#123 point 4, 0.24.0), followed by its own Flutter and Dart
+licences, which it always has; known titles are translated, the texts stay
+as they are. User manual: [Optionen, Lizenzen](bedienung/optionen.md#lizenzen).
 
 Every package carries `DEBIAN/md5sums` (`resources/tools/deb/md5sums.sh`;
 the backend is repacked after `cargo deb`, which writes none; conffiles stay

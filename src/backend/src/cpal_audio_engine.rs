@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use tracing::{debug, error, info, warn};
 
-use crate::audio_engine::{AudioEngine, Playback};
+use crate::audio_engine::{AudioEngine, Playback, StreamSource, StreamStart};
 use crate::audio_mixer::{AudioMixer, SourceId, CHANNELS, SURROUND_CHANNELS};
 use crate::audio_source::ExternalPcmSource;
 
@@ -201,7 +201,7 @@ const PERIOD_MILLISECONDS: u32 = 50;
 
 /// The period length, overridable for listening tests through
 /// `CARNINE_AUDIO_PERIOD_MS` (5 to 500 ms; anything else is ignored).
-fn period_milliseconds() -> u32 {
+pub(crate) fn period_milliseconds() -> u32 {
     period_from(std::env::var("CARNINE_AUDIO_PERIOD_MS").ok().as_deref())
 }
 
@@ -364,6 +364,41 @@ impl AudioEngine for CpalAudioEngine {
             SOURCE_BUFFER_FRAMES,
             position_ms,
         )?;
+        let playback = self.add_source(Box::new(source), consumer)?;
+        info!(source_id = ?playback.source_id, input_path, position_ms, "cpal audio source started");
+        Ok(Box::new(playback))
+    }
+
+    fn start_stream(&self, start: StreamStart) -> Result<Box<dyn Playback>> {
+        if self.fault.is_broken() {
+            anyhow::bail!("cpal audio output stream failed and was dropped");
+        }
+        let (source, consumer) = start(self.sample_rate)?;
+        let playback = self.add_source(source, consumer)?;
+        info!(source_id = ?playback.source_id, "cpal live audio source started");
+        Ok(Box::new(playback))
+    }
+
+    fn shutdown(&self) -> Result<()> {
+        self.shutdown_stream()
+    }
+
+    fn output_available(&self) -> bool {
+        !self.fault.is_broken()
+    }
+
+    fn has_rear_speakers(&self) -> bool {
+        self.rear_speakers
+    }
+}
+
+impl CpalAudioEngine {
+    /// Hands `consumer` to the mixer; `source` is stopped when that fails.
+    fn add_source(
+        &self,
+        source: Box<dyn StreamSource>,
+        consumer: ringbuf::HeapCons<f32>,
+    ) -> Result<CpalPlayback> {
         let (reply_sender, reply_receiver) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         self.command_sender
@@ -387,15 +422,14 @@ impl AudioEngine for CpalAudioEngine {
                 ));
             }
         };
-        info!(source_id = ?source_id, input_path, position_ms, "cpal audio source started");
-        Ok(Box::new(CpalPlayback {
+        Ok(CpalPlayback {
             command_sender: self.command_sender.clone(),
             source_id,
             source: Some(source),
-        }))
+        })
     }
 
-    fn shutdown(&self) -> Result<()> {
+    fn shutdown_stream(&self) -> Result<()> {
         let stream = self
             .stream
             .lock()
@@ -412,21 +446,25 @@ impl AudioEngine for CpalAudioEngine {
         }
         Ok(())
     }
+}
 
-    fn output_available(&self) -> bool {
-        !self.fault.is_broken()
+/// The file decoder as one of the mixer's sources.
+impl StreamSource for ExternalPcmSource {
+    fn is_finished(&self) -> bool {
+        ExternalPcmSource::is_finished(self)
     }
 
-    fn has_rear_speakers(&self) -> bool {
-        self.rear_speakers
+    fn stop(self: Box<Self>) -> Result<()> {
+        let decoded_samples = ExternalPcmSource::stop(*self)?;
+        info!(decoded_samples, "audio decoder stopped");
+        Ok(())
     }
 }
 
-#[derive(Debug)]
 struct CpalPlayback {
     command_sender: Sender<MixerCommand>,
     source_id: SourceId,
-    source: Option<ExternalPcmSource>,
+    source: Option<Box<dyn StreamSource>>,
 }
 
 impl Playback for CpalPlayback {
@@ -491,12 +529,8 @@ impl Playback for CpalPlayback {
             warn!(source_id = ?self.source_id, "cpal mixer is gone, stopping the decoder only");
         }
         if let Some(source) = self.source.take() {
-            let decoded_samples = source.stop()?;
-            info!(
-                source_id = ?self.source_id,
-                decoded_samples,
-                "cpal audio decoder stopped"
-            );
+            source.stop()?;
+            info!(source_id = ?self.source_id, "cpal audio source stopped");
         }
         info!(source_id = ?self.source_id, "cpal audio source removed");
         Ok(())
@@ -708,6 +742,77 @@ mod tests {
                 "{ignored:?}"
             );
         }
+    }
+
+    /// A live source (the phone, #225) plays through the same mixer as the
+    /// files and is stopped with its playback.
+    #[test]
+    fn a_live_source_plays_and_stops_with_its_playback() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::{Arc, Mutex};
+        use std::time::{Duration, Instant};
+
+        use ringbuf::traits::{Producer, Split};
+
+        use crate::audio_engine::{AudioEngine, StreamSource};
+
+        struct Live(Arc<AtomicBool>);
+        impl StreamSource for Live {
+            fn stop(self: Box<Self>) -> anyhow::Result<()> {
+                self.0.store(true, Ordering::Release);
+                Ok(())
+            }
+        }
+
+        let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
+        let sink = Arc::clone(&heard);
+        let engine =
+            super::engine_with_null_output(48_000, 480, Duration::from_millis(10), move |block| {
+                sink.lock().unwrap().extend_from_slice(block);
+            });
+        let stopped = Arc::new(AtomicBool::new(false));
+        let rate = Arc::new(Mutex::new(0));
+        let (source_stopped, source_rate) = (Arc::clone(&stopped), Arc::clone(&rate));
+        let playback = engine
+            .start_stream(Box::new(move |sample_rate| {
+                *source_rate.lock().unwrap() = sample_rate;
+                let (mut producer, consumer) = ringbuf::HeapRb::<f32>::new(9_600).split();
+                for _ in 0..4_800 {
+                    producer.try_push(0.5).unwrap();
+                    producer.try_push(-0.25).unwrap();
+                }
+                Ok((
+                    Box::new(Live(source_stopped)) as Box<dyn StreamSource>,
+                    consumer,
+                ))
+            }))
+            .unwrap();
+        assert_eq!(*rate.lock().unwrap(), 48_000, "started at the mixer's rate");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !heard
+            .lock()
+            .unwrap()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .any(|frame| *frame == [0.5, -0.25])
+        {
+            assert!(Instant::now() < deadline, "the live source was never heard");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        playback.stop().unwrap();
+        assert!(stopped.load(Ordering::Acquire), "the source was stopped");
+    }
+
+    #[test]
+    fn a_failing_live_start_plays_nothing() {
+        use std::time::Duration;
+
+        use crate::audio_engine::AudioEngine;
+
+        let engine = super::engine_with_null_output(48_000, 480, Duration::from_millis(10), |_| {});
+        let result = engine.start_stream(Box::new(|_| anyhow::bail!("no phone")));
+        assert!(result.err().unwrap().to_string().contains("no phone"));
     }
 
     #[test]

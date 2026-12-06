@@ -286,10 +286,10 @@ win over `enabled`, `volume_percent` and `music_under_percent` in the
 configuration. A database from before schema 13 is migrated at start with
 the missing columns empty, which means "as the configuration says". The
 lane hints switch is saved the same way since schema 16 (column
-`voice_lane_hints`, #257) and wins over `lane_hints`. The
-options page does not have the switch and the sliders yet
-([#110](https://github.com/DerKleinePunk/carnine2/issues/110)); until then
-the example client does it:
+`voice_lane_hints`, #257) and wins over `lane_hints`. The options page
+sets all four (Options → Map settings → Announcements, #110; the lane hints
+switch since #256, greyed out while the announcements are off). The example
+client does the same:
 
 ```sh
 media_grpc_client <endpoint> voice-settings                 # available=true enabled=true volume=100% music_under=30% lane_hints=true voice=thorsten-medium

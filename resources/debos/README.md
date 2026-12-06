@@ -222,6 +222,17 @@ ist das das dritte Image (`…-waveshare-7c`). Erlaubt sind `7h` (Vorgabe) und
 `none`, ein anderer Wert bricht den Bau ab. Die cmdline schreibt
 `carnine-cmdline.sh`. Tests: `sh tests/carnine-cmdline-test.sh`.
 
+**Bluetooth für Musik vom Handy (#225, ab 0.25.0):** Das Image bringt `bluez-alsa-utils`, `libasound2-plugin-bluez`
+und `firmware-realtek` mit. `carnine-bluetooth.sh apply` setzt in `/etc/bluetooth/main.conf` [General]:
+`ControllerMode = dual`, `SecureConnections = only`, `JustWorksRepairing = never`, `Privacy = device`,
+`AlwaysPairable = false`, `DiscoverableTimeout`/`PairableTimeout = 120`, `Name = carnine`, `Class = 0x240420`.
+bluez 5.82 liest keinen Drop-in-Ordner, daher in der Datei selbst. Außerdem: bluetoothd ohne SIM Access
+(`--noplugin=sap`), bluealsa nur `-p a2dp-sink`, `bluealsa-aplay.service` maskiert (die Soundkarte gehört dem Backend),
+`carnine-bluetooth-unblock.service` entsperrt Bluetooth per rfkill vor bluetoothd. Bluetooth selbst bleibt aus, bis der
+Fahrer es einschaltet (`[bluetooth] enabled = false`). Der WLAN-Stick (RTL8822BU) ist nur installiert. Das eingebaute WLAN
+bleibt an, `BAND` bleibt `any`. Gleich danach prüft `carnine-bluetooth.sh check` alles und bricht den Bau ab, wenn ein Teil
+fehlt, ein Wert abweicht oder `disable-wifi`/`BAND=5` gesetzt ist. Tests: `sh tests/carnine-bluetooth-test.sh`.
+
 **Kein MCP-Frontend im Image:** `carnine-frontend.deb` ist das, was zuletzt gebaut wurde – auch ein Paket für ein
 Testgerät aus `CARNINE_FRONTEND_MCP=1 ./build_pi.sh` (Version endet auf `+mcp`). Gleich nach dem Einspielen des Frontends
 liest `carnine-package-check.sh` die Version aus `/var/lib/dpkg/status` des Images und bricht den Bau ab, wenn sie `+mcp`

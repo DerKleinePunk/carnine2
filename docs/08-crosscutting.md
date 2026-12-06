@@ -35,6 +35,7 @@ This section describes architectural principles, patterns, and technologies that
 - **Remote Access Control**: Any LAN-exposed control endpoint must require authentication (token or mTLS) and authorization checks
 - **OTA Updates** (planned, not implemented): Signed packages with GPG verification
 - **Network Security**: gRPC over local socket for IPC; firewall defaults deny WAN ingress; SSH access is LAN/VPN-restricted
+- **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections only; services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
 ### Data Protection
 - **Sensitive Data** (planned): Vehicle telemetry encrypted at rest using AES-256. Today no telemetry is stored
@@ -63,6 +64,7 @@ This section describes architectural principles, patterns, and technologies that
 ### External Interfaces
 - **Map tiles**: read locally from MBTiles, no network needed
 - **Routing**: Valhalla, running locally on the device
+- **Bluetooth** (#225): BlueZ and bluez-alsa over D-Bus (zbus); the phone's music is captured from bluealsa's ALSA PCM into the backend's mixer, its buttons go over AVRCP ([28](28-music-from-phone.md))
 - **HTTP/REST** (planned): OTA updates
 
 ## 8.6 Configuration Management
