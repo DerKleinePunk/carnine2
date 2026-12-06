@@ -38,6 +38,13 @@ const DOCUMENTS: &[(&str, &str, &str)] = &[
         "ivi-homescreen (Flutter-Embedder)",
         "carnine-frontend/ivi-homescreen-licenses.txt",
     ),
+    // MapLibre Native, its platform view and the map glyphs; the frontend
+    // package brings it since 36ebb5d.
+    (
+        "carnine-frontend",
+        "MapLibre (Karte)",
+        "carnine-frontend/maplibre-licenses.txt",
+    ),
     (
         "carnine-valhalla",
         "Valhalla (Routing)",
@@ -150,6 +157,35 @@ mod tests {
             ]
         );
         assert_eq!(documents[0].title, "Quellcode-Angebot (GPL/LGPL)");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The frontend package brings the MapLibre licences (36ebb5d); they
+    /// come right after the embedder's.
+    #[test]
+    fn the_maplibre_licences_follow_the_embedder() {
+        let dir = temp_dir("maplibre");
+        put(
+            &dir,
+            "carnine-frontend/maplibre-licenses.txt",
+            b"MapLibre BSD-2",
+        );
+        put(&dir, "carnine-frontend/ivi-homescreen-licenses.txt", b"ivi");
+        put(&dir, "carnine-valhalla/copyright", b"valhalla");
+
+        let titles: Vec<String> = load(&dir)
+            .into_iter()
+            .map(|document| document.title)
+            .collect();
+
+        assert_eq!(
+            titles,
+            [
+                "ivi-homescreen (Flutter-Embedder)",
+                "MapLibre (Karte)",
+                "Valhalla (Routing)"
+            ]
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
