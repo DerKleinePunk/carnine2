@@ -69,6 +69,36 @@ class ReverseGear extends $pb.ProtobufEnum {
   const ReverseGear._(super.value, super.name);
 }
 
+/// Where the lanes before a maneuver are shown (#304).
+class LaneGuidanceStyle extends $pb.ProtobufEnum {
+  /// Never saved: the frontend's default, small in the turn card.
+  static const LaneGuidanceStyle LANE_GUIDANCE_STYLE_UNSPECIFIED =
+      LaneGuidanceStyle._(
+          0, _omitEnumNames ? '' : 'LANE_GUIDANCE_STYLE_UNSPECIFIED');
+
+  /// Small, at the bottom of the turn card.
+  static const LaneGuidanceStyle LANE_GUIDANCE_STYLE_BANNER =
+      LaneGuidanceStyle._(
+          1, _omitEnumNames ? '' : 'LANE_GUIDANCE_STYLE_BANNER');
+
+  /// Large, over the map.
+  static const LaneGuidanceStyle LANE_GUIDANCE_STYLE_LARGE =
+      LaneGuidanceStyle._(2, _omitEnumNames ? '' : 'LANE_GUIDANCE_STYLE_LARGE');
+
+  static const $core.List<LaneGuidanceStyle> values = <LaneGuidanceStyle>[
+    LANE_GUIDANCE_STYLE_UNSPECIFIED,
+    LANE_GUIDANCE_STYLE_BANNER,
+    LANE_GUIDANCE_STYLE_LARGE,
+  ];
+
+  static final $core.List<LaneGuidanceStyle?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static LaneGuidanceStyle? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LaneGuidanceStyle._(super.value, super.name);
+}
+
 class LibraryEventType extends $pb.ProtobufEnum {
   static const LibraryEventType LIBRARY_EVENT_TYPE_UNSPECIFIED =
       LibraryEventType._(

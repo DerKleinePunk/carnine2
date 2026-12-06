@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 
-const CURRENT_SCHEMA_VERSION: i64 = 16;
+const CURRENT_SCHEMA_VERSION: i64 = 17;
 
 /// What the options saved for the turn announcements; `None` where never
 /// set, and then the configuration's `[voice]` value holds.
@@ -372,6 +372,19 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (16);")?;
+        }
+        if version < 17 {
+            // How and from how far the lanes before a maneuver are shown
+            // (#304); NULL means "the frontend's default".
+            for column in ["lane_guidance_style", "lane_guidance_meters"] {
+                if !self.has_column("ui_state", column)? {
+                    self.connection.execute_batch(&format!(
+                        "ALTER TABLE ui_state ADD COLUMN {column} INTEGER;"
+                    ))?;
+                }
+            }
+            self.connection
+                .execute_batch("INSERT INTO schema_migrations (version) VALUES (17);")?;
         }
         if version > CURRENT_SCHEMA_VERSION {
             anyhow::bail!(
@@ -816,6 +829,55 @@ impl Database {
             .connection
             .query_row(
                 "SELECT map_follow_zoom FROM ui_state WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    /// Saves how the lanes before a maneuver are shown, as the number of the
+    /// proto's `LaneGuidanceStyle`; `None` goes back to the frontend's
+    /// default (#304).
+    pub fn save_lane_guidance_style(&self, style: Option<i32>) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO ui_state (id, lane_guidance_style) VALUES (1, ?1)
+             ON CONFLICT(id) DO UPDATE SET lane_guidance_style = excluded.lane_guidance_style",
+            [style],
+        )?;
+        Ok(())
+    }
+
+    /// The lane guidance style saved last, `None` while none was saved.
+    pub fn load_lane_guidance_style(&self) -> Result<Option<i32>> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT lane_guidance_style FROM ui_state WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    /// Saves from how many meters before a maneuver the lanes are shown;
+    /// `None` goes back to the frontend's default (#304).
+    pub fn save_lane_guidance_meters(&self, meters: Option<u32>) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO ui_state (id, lane_guidance_meters) VALUES (1, ?1)
+             ON CONFLICT(id) DO UPDATE SET lane_guidance_meters = excluded.lane_guidance_meters",
+            [meters],
+        )?;
+        Ok(())
+    }
+
+    /// The lane guidance distance saved last, `None` while none was saved.
+    pub fn load_lane_guidance_meters(&self) -> Result<Option<u32>> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT lane_guidance_meters FROM ui_state WHERE id = 1",
                 [],
                 |row| row.get(0),
             )
@@ -1869,6 +1931,50 @@ mod tests {
         assert!(database.load_traffic_enabled().unwrap());
         database.save_traffic_enabled(false).unwrap();
         assert!(!database.load_traffic_enabled().unwrap());
+        drop(database);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn schema_17_adds_the_lane_guidance_and_keeps_the_ui_state() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-schema-17-{}.sqlite3", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let database = Database::open(&path).expect("database should open");
+        database.save_last_page("maps").unwrap();
+        database.save_map_follow_zoom(Some(15)).unwrap();
+        database.save_traffic_enabled(true).unwrap();
+        // Back to schema 16, as 0.23.0 left it.
+        database
+            .connection
+            .execute_batch(
+                "ALTER TABLE ui_state DROP COLUMN lane_guidance_style;
+                 ALTER TABLE ui_state DROP COLUMN lane_guidance_meters;
+                 DELETE FROM schema_migrations WHERE version >= 17;",
+            )
+            .unwrap();
+        drop(database);
+
+        let database = Database::open(&path).expect("schema 16 should migrate");
+        assert_eq!(database.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+        assert_eq!(database.load_last_page().unwrap(), "maps");
+        assert_eq!(database.load_map_follow_zoom().unwrap(), Some(15));
+        assert!(database.load_traffic_enabled().unwrap());
+        assert_eq!(database.load_lane_guidance_style().unwrap(), None);
+        assert_eq!(database.load_lane_guidance_meters().unwrap(), None);
+        database.save_lane_guidance_style(Some(2)).unwrap();
+        database.save_lane_guidance_meters(Some(800)).unwrap();
+        assert_eq!(database.load_lane_guidance_style().unwrap(), Some(2));
+        assert_eq!(database.load_lane_guidance_meters().unwrap(), Some(800));
+        database.save_lane_guidance_style(None).unwrap();
+        assert_eq!(database.load_lane_guidance_style().unwrap(), None);
+        assert_eq!(
+            database.load_lane_guidance_meters().unwrap(),
+            Some(800),
+            "each field on its own"
+        );
+        database.save_lane_guidance_meters(None).unwrap();
+        assert_eq!(database.load_lane_guidance_meters().unwrap(), None);
         drop(database);
         let _ = std::fs::remove_file(&path);
     }
