@@ -2364,4 +2364,204 @@ mod tests {
             .unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
+
+    /// One telegram `STX id payload ETX`.
+    fn frame(id: u8, payload: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![STX, id];
+        bytes.extend_from_slice(payload);
+        bytes.push(ETX);
+        bytes
+    }
+
+    /// Every state digit the firmware sends, and nothing else.
+    #[test]
+    fn every_state_digit_is_read_and_others_are_not() {
+        for (digit, state) in [
+            (b'0', SupplyState::Idle),
+            (b'1', SupplyState::PowerOn),
+            (b'2', SupplyState::PiBoot),
+            (b'3', SupplyState::Run),
+            (b'4', SupplyState::PowerOff),
+        ] {
+            assert_eq!(
+                parse(&frame(ID_STATE, &[digit])),
+                [Telegram::State(state)],
+                "digit {}",
+                digit as char
+            );
+        }
+        assert!(parse(&frame(ID_STATE, b"5")).is_empty());
+        assert!(parse(&frame(ID_STATE, b"33")).is_empty());
+    }
+
+    /// Telegrams with a payload the firmware never sends, and an unknown id,
+    /// are dropped without disturbing the next one.
+    #[test]
+    fn malformed_telegrams_are_dropped() {
+        let mut bytes = Vec::new();
+        bytes.extend(frame(ID_KL15, b"2"));
+        bytes.extend(frame(ID_KL15, b"10"));
+        bytes.extend(frame(ID_COMMAND_RESULT, &[ACK, ACK]));
+        bytes.extend(frame(ID_COMMAND_RESULT, b""));
+        bytes.extend(frame(0x7f, b"1"));
+        bytes.extend(frame(ID_KL15, b"1"));
+
+        assert_eq!(parse(&bytes), [Telegram::Ignition(true)]);
+    }
+
+    #[test]
+    fn a_command_result_is_ack_or_anything_else() {
+        assert_eq!(
+            parse(&frame(ID_COMMAND_RESULT, &[ACK])),
+            [Telegram::CommandResult(true)]
+        );
+        assert_eq!(
+            parse(&frame(ID_COMMAND_RESULT, &[0x15])),
+            [Telegram::CommandResult(false)]
+        );
+    }
+
+    /// The voltage goes to info only when it moved by [`VOLTAGE_LOG_STEP`]
+    /// since the last info line.
+    #[test]
+    fn the_voltage_logs_steps_only() {
+        let mut log = TelegramLog::default();
+        let before = PowerSupplyStatus::default();
+        let step = VOLTAGE_LOG_STEP;
+        let mut reading = |tenths| {
+            log.log(&Telegram::Voltage(tenths), &before);
+            log.voltage_logged
+        };
+
+        assert_eq!(reading(134), Some(134), "first reading");
+        assert_eq!(reading(134 + step - 1), Some(134), "below the step");
+        assert_eq!(reading(134 - step + 1), Some(134), "below the step down");
+        assert_eq!(reading(134 + step), Some(134 + step), "a full step");
+        assert_eq!(reading(134), Some(134), "a full step down");
+    }
+
+    /// A low alive counter warns once while the supply runs, and again only
+    /// after it was back up; outside RUN a low counter is normal.
+    #[test]
+    fn a_low_alive_counter_counts_only_in_run() {
+        let mut log = TelegramLog::default();
+        let running = PowerSupplyStatus {
+            state: Some(SupplyState::Run),
+            ..PowerSupplyStatus::default()
+        };
+        let booting = PowerSupplyStatus {
+            state: Some(SupplyState::PiBoot),
+            ..PowerSupplyStatus::default()
+        };
+        let mut alive = |count, before: &PowerSupplyStatus| {
+            log.log(&Telegram::Alive(count), before);
+            log.alive_low
+        };
+
+        assert!(!alive(3, &running));
+        assert!(alive(ALIVE_LOW, &running), "late sign of life");
+        assert!(alive(0, &running), "still low");
+        assert!(!alive(ALIVE_LOW + 1, &running), "back up");
+        assert!(!alive(0, &booting), "low before RUN is normal");
+    }
+
+    /// Runs `work` in a thread and waits at most `limit` for it; `None`
+    /// when it did not come back, so a hang fails the test instead of the
+    /// suite.
+    fn within<T: Send + 'static>(
+        limit: Duration,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = done.send(work());
+        });
+        result.recv_timeout(limit).ok()
+    }
+
+    /// Nobody takes the `6` off the line (the supply is gone): the backend
+    /// still stops after [`AMPLIFIER_OFF_WAIT`] instead of hanging.
+    #[test]
+    fn switching_the_amplifier_off_gives_up_after_the_wait() {
+        let hub = PowerSupplyHub::new(true).with_amplifier_relay(true);
+        hub.amplifier_sent(true);
+        let switching = hub.clone();
+
+        let returned = within(AMPLIFIER_OFF_WAIT * 3, move || {
+            switching.switch_amplifier_off()
+        });
+
+        assert!(returned.is_some(), "switch_amplifier_off hung");
+        let request = hub.requests.lock();
+        assert!(request.stopping);
+        assert_eq!(request.sent, Some(true), "the 6 never went out");
+    }
+
+    /// Nobody takes the `$` off the line: the shutdown goes on after
+    /// [`AMPLIFIER_OFF_WAIT`], and the `$` stays due for a line that comes
+    /// back.
+    #[test]
+    fn announcing_the_power_off_gives_up_after_the_wait() {
+        let hub = PowerSupplyHub::new(true);
+        let announcing = hub.clone();
+
+        let returned = within(AMPLIFIER_OFF_WAIT * 3, move || {
+            announcing.announce_power_off()
+        });
+
+        assert!(returned.is_some(), "announce_power_off hung");
+        assert!(hub.power_off_due());
+        assert!(hub.powering_off());
+    }
+
+    /// A file that is not a terminal (a test pipe, a socat link) is used as
+    /// it is.
+    #[test]
+    fn a_line_that_is_not_a_terminal_is_used_as_it_is() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-power-supply-file-{}", std::process::id()));
+        std::fs::write(&path, b"").unwrap();
+
+        let opened = open_line(&path, 38400);
+
+        let _ = std::fs::remove_file(&path);
+        assert!(opened.is_ok(), "{:?}", opened.err());
+    }
+
+    /// A new connection forgets what the last one knew about the relay and
+    /// the firmware, sends a sign of life first, and ends when the line goes
+    /// away.
+    #[test]
+    fn a_connection_starts_afresh_and_ends_with_its_line() {
+        let (mut master, slave_path) = pseudo_terminal();
+        let hub = PowerSupplyHub::new(true);
+        hub.amplifier_sent(true);
+        hub.update(|status| {
+            status.firmware_version = Some(FirmwareVersion {
+                major: 2,
+                minor: 4,
+                patch: 1,
+            })
+        });
+        let line = open_line(Path::new(&slave_path), 38400).expect("open the pseudo-terminal");
+        let running = hub.clone();
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = done.send(run_line(&running, line));
+        });
+
+        let mut first = [0u8; 1];
+        master.read_exact(&mut first).expect("a first byte");
+        assert_eq!(&first, ALIVE, "a sign of life first");
+        assert_eq!(hub.requests.lock().sent, None, "relay state unknown");
+        assert_eq!(hub.current().firmware_version, None);
+
+        // Whether the closed line reads as an error (EIO) or as its end
+        // depends on the moment; either way the connection is over.
+        drop(master);
+        result
+            .recv_timeout(Duration::from_secs(5))
+            .expect("run_line should end when the line goes away")
+            .ok();
+    }
 }
