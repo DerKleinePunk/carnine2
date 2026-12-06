@@ -67,7 +67,9 @@ for name in "${pages[@]}"; do
   json+=("$work/${name%.md}.json")
 done
 
-pandoc --from json --file-scope --to html5 --standalone \
+# --wrap=none: pandoc would break a long heading tag after "<h4", and the
+# target check below would no longer see its id.
+pandoc --from json --file-scope --to html5 --standalone --wrap=none \
   --template "$here/guide.html" \
   --toc --toc-depth 3 \
   --metadata title="Bedienungsanleitung carnine2" \
@@ -81,7 +83,7 @@ pandoc --from json --file-scope --to html5 --standalone \
 # Every link inside the guide must have a target.
 missing="$(comm -23 \
   <(grep -o 'href="#[^"]*"' "$work/guide.html" | sed 's/^href="#//; s/"$//' | sort -u) \
-  <(grep -o ' id="[^"]*"' "$work/guide.html" | sed 's/^ id="//; s/"$//' | sort -u))"
+  <(grep -oE '(^|[[:space:]])id="[^"]*"' "$work/guide.html" | sed -E 's/^[[:space:]]*id="//; s/"$//' | sort -u))"
 if [[ -n "$missing" ]]; then
   echo "error: links without a target:" >&2
   echo "$missing" >&2
