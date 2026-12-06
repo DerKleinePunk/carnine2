@@ -186,7 +186,7 @@ Hat das Gerät gar kein WLAN, steht dort „kein WLAN-Gerät gefunden“.
 **Wir empfehlen diesen Umbau nicht.** Er steht hier für alle, die Musik vom
 Handy (Bluetooth) und gleichzeitig WLAN brauchen, z. B. den Hotspot vom Handy
 für Karten oder Updates. Ab Werk nimmt `carnine-wlan` das eingebaute WLAN;
-den Treiber für den Stick bringt das Image nur mit (ab Image 0.25.0).
+den Treiber für den Stick bringt das Image nur mit (ab Image 0.24.0).
 
 **Warum überhaupt:** WLAN und Bluetooth teilen sich im Pi 4 einen Chip und
 eine Antenne. Musik vom Handy funkt dauernd auf 2,4 GHz, eingebautes WLAN
