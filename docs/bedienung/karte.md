@@ -162,7 +162,8 @@ Nur wenn unter **Optionen → Karteneinstellungen → Karte** die
 und werden alle 5 Minuten neu geholt.
 
 - **Auf der Route:** Staus und Sperrungen färben die Linie ein: gelb
-  (zähfließend), orange (Stau), rot (ab 15 Minuten Verlust oder Stillstand),
+  (zähfließend), orange (Stau oder ab 5 Minuten Verlust), rot (ab 15 Minuten
+  Verlust oder Stillstand),
   dunkelrot (gesperrt). Baustellen und Warnungen stehen als Symbole an der
   Route.
 - **Ankunft und Dauer** in der Leiste unten rechnen die Verzögerung schon

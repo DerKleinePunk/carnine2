@@ -5,7 +5,7 @@ The CarPC system runs as a standalone unit inside the vehicle. Its primary actor
 * **Driver/Passenger** – interacts with the touchscreen UI for navigation, media, and settings.
 * **Vehicle** – switches the system on and off through the ignition (via the power supply AuPrV1_1); later provides sensor data via the CAN bus (planned, not implemented).
 * **GPS mouse** – provides position and time over NMEA.
-* **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. Update servers and streaming sources over Wi‑Fi or tethering are possible later.
+* **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. Update servers and streaming sources over Wi‑Fi or tethering are possible later. The one optional exception today: traffic messages for German motorways from the Autobahn GmbH API (no account), off until the user turns it on; the frontend then fetches them through local_map every 5 minutes while a route is active (#179).
 
 Scope of this documentation is limited to the software architecture; hardware details (mounts, wiring) are out of scope. It also focuses on the on‑device components; companion mobile apps or cloud backend are not covered.
 

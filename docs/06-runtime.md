@@ -180,8 +180,8 @@ language chosen last (#30):
    the page keeps the language and the other way round (`ui_state.language`,
    schema 8).
 6. The map's zoom while it follows the car is kept the same way
-   (`map_follow_zoom`, schema 14) for the options page (#131, not wired in
-   the frontend yet). While it is unset the frontend uses its default 16
+   (`map_follow_zoom`, schema 14) for the options page (#131, Options →
+   Map settings → Map). While it is unset the frontend uses its default 16
    (local_map's `MapConfig.followZoom`, since 0.8.8); saving 0 clears it
    again, above 22 is refused. `media_grpc_client <endpoint> ui-state` shows
    it, `save-follow-zoom <0-22>` sets it.
@@ -189,7 +189,11 @@ language chosen last (#30):
    **off until the user turns it on**: it is the only part of CarNine that
    sends requests out of the car. `GetUiState` always answers it, `false`
    while it was never saved; a database from before schema 15 stays off.
-   `ui-state` shows it, `save-traffic <on|off>` sets it.
+   `ui-state` shows it, `save-traffic <on|off>` sets it. The switch is on
+   the same options tab (#179). The backend only keeps it: with it on and a
+   route set, the frontend fetches the messages itself, through local_map's
+   `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
+   the route by severity and adds the delay to arrival and duration.
 
 ### Scenario 4: Vehicle Data Display (planned)
 

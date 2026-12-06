@@ -416,13 +416,16 @@ guide describes it in `verhalten.md`, section „Messe-Modus“, and `karte.md`)
 - **No own destination** in trade fair mode
   ([#174](https://github.com/DerKleinePunk/carnine2/issues/174), since
   0.23.0): with `demo_mode` on and the replay as position source,
-  `ComputeRoute` answers `PERMISSION_DENIED`. The map shows "Route konnte nicht
-  berechnet werden" and the tour drives on. Before, a chosen destination was
+  `ComputeRoute` answers `PERMISSION_DENIED`. The map shows "Im Messe-Modus
+  sind keine eigenen Ziele möglich." and the tour drives on (until 0.23.0:
+  "Route konnte nicht berechnet werden"). Before, a chosen destination was
   left at once and computed again and again (11 times in 4 min at the trade
   fair on 07.11.). Other replays stay free to route anywhere: the image's
-  default tour, `run_wsl.sh` and `standstill-nmea.sh`. Locking the
-  destination search itself in trade fair mode is still open in the frontend
-  (#174).
+  default tour, `run_wsl.sh` and `standstill-nmea.sh`. Since 0.24.0 the
+  frontend locks the destination search as well while `demo_mode` is on and
+  the replay drives (#174, `MapsController.destinationLocked`): the field is
+  grey with a lock, without **X**, opens no keyboard, and a tap shows the
+  message above for a few seconds. "Abbrechen" stays.
 - **Back to the map after 60 s without a touch** while `demo_mode` is on
   ([#128](https://github.com/DerKleinePunk/carnine2/issues/128),
   `idle_return.dart`). Every touch, also on the keyboard and in dialogs,
