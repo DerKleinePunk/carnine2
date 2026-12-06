@@ -613,8 +613,9 @@ controller and the Pi header (R4 to pin 32, R9 to pin 33; R5/R6 to pins
 The image is prepared, the backend sends the sign of life, reports the
 supply's state up to the user interface, shuts the Pi down when the
 supply goes to POWEROFF, switches the amplifier on Rel3, sends `$` when the
-Pi powers off by itself and holds the service mode on request. Still to be
-built: the user interface asking for the service mode (#233).
+Pi powers off by itself and holds the service mode on request. The user
+interface asks for it before "Beenden" and ends it at its next start
+(#233).
 
 - **Image:** done – `uart5`, optional `gpio-poweroff`, `/dev/powersupply`
   (see [Wiring to the Pi 4](#wiring-to-the-pi-4)). The serial console is not

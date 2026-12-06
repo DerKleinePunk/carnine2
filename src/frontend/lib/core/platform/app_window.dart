@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:carnine_frontend/core/logging/app_logging.dart';
+import 'package:carnine_frontend/core/platform/power_supply_hold.dart';
 import 'package:flutter/material.dart';
 import 'package:logging/logging.dart';
 import 'package:window_manager/window_manager.dart';
@@ -68,9 +69,17 @@ abstract final class AppWindow {
     exitProcess(code);
   }
 
-  /// "Beenden" in the options, after the password.
-  static Future<void> exitApplication() =>
-      _exitLogged(0, 'Exit requested by user');
+  /// Holds the power supply on before "Beenden" ends the process (#233).
+  /// Set at start-up; without it (tests, no backend) nothing is held.
+  static PowerSupplyHold? powerSupplyHold;
+
+  /// "Beenden" in the options, after the password: the power supply is held
+  /// for the console first, at most a moment, then the process ends. A
+  /// restart holds nothing, the frontend is back at once.
+  static Future<void> exitApplication() async {
+    await powerSupplyHold?.holdForExit();
+    await _exitLogged(0, 'Exit requested by user');
+  }
 
   /// Restarts only this frontend process - not a system reboot.
   ///

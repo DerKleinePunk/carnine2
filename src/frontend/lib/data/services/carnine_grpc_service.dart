@@ -52,6 +52,19 @@ class CarnineGrpcService
     }
   }
 
+  /// Holds the car power supply in its service mode or lets it go (#233).
+  /// Answered also without a supply.
+  Future<void> setPowerSupplyServiceMode({required bool enabled}) async {
+    final channel = _channelFactory();
+    try {
+      await SystemServiceClient(channel).setPowerSupplyServiceMode(
+        PowerSupplyServiceModeRequest(enabled: enabled),
+      );
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
   @override
   Future<String> loadLastPage() async {
     final channel = _channelFactory();

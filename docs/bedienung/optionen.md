@@ -210,6 +210,9 @@ drei unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
   Neustart von einem Absturz zu unterscheiden (#173).
 - **Beenden** (rot): der **Wartungsmodus**. Fragt nach dem
   [Beenden-Passwort](#beenden-passwort) und beendet dann die Oberfläche.
+  Vorher schaltet sie das Netzteil in den Service-Modus, damit es den Pi
+  nicht abschaltet, während man an der Konsole arbeitet (#233); siehe
+  [Beenden](#beenden).
 - **Version:** zeigt die Versionsnummer der Oberfläche und darunter das Datum
   des Builds (z. B. `0.18.0` und `2026-10-14`). Auf einem Gerät mit
   Netzteil-Modul stehen Version und Datum in einer Zeile, darunter die
@@ -317,6 +320,14 @@ außerhalb des Dialogs bricht ab.
 
 Das **Auge** im Feld zeigt die Eingabe, ein zweiter Tipp blendet sie wieder
 aus. Das Passwort steht sonst nur als Punkte da.
+
+Nach dem richtigen Passwort bittet die Oberfläche das Backend, das Netzteil im
+**Service-Modus** zu halten (Watchdog aus), und wartet darauf höchstens 2
+Sekunden; dann beendet sie sich, auch wenn keine Antwort kam (#233). Ohne
+Netzteil-Modul ändert das nichts. Beim nächsten Start der Oberfläche endet der
+Service-Modus wieder, das Netzteil wacht dann wieder über den Pi. Ein Neustart
+des Backends oder des Pi beendet ihn ebenfalls. **Neustart** (statt Beenden)
+schaltet nichts am Netzteil um.
 
 Ist das Backend nicht erreichbar, beendet sich die Oberfläche **nicht**. Unter
 dem Feld steht „Das Passwort kann gerade nicht geprüft werden. Bitte versuchen
