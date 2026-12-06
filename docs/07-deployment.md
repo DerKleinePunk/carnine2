@@ -1209,14 +1209,14 @@ measurements: [26 – Spoken Turn Announcements](26-turn-announcements.md).
 
 #### Music from the phone (Bluetooth)
 
-Since 0.25.0 (#225) the image installs `bluez-alsa-utils`,
+Since 0.24.0 (#225) the image installs `bluez-alsa-utils`,
 `libasound2-plugin-bluez` and `firmware-realtek` and sets up bluetoothd and
 bluealsa with `resources/debos/carnine-bluetooth.sh` (checked during the
 build): pairable only in a window the backend opens, Secure Connections
 only, bluealsa as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth
 unblocked in rfkill at boot. The backend wants `bluetooth.service` but runs
 without it. `[bluetooth]` is off by default; the switch in the options is
-saved in the media database (schema 17). Details, the rules and the
+saved in the media database (schema 18). Details, the rules and the
 command-line client: [28 – Music from the Phone](28-music-from-phone.md).
 
 #### Operating System

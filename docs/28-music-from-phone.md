@@ -1,9 +1,9 @@
 # 28 – Music from the Phone (Bluetooth A2DP + AVRCP)
 
-**Status:** image and backend on `feature/handy-musik` (#225), planned for
-0.25.0; merged into `feature/backend` only after the 0.24.0 tag. The UI is
-#284. Not yet tried with a phone on the device; the parts without a radio
-are covered by unit tests. Binding plan: flutter_local_map
+**Status:** image and backend in `feature/backend` since PR #311
+(2026-12-06), part of 0.24.0 (Michael 2026-12-06). The UI is #284 (Jonas).
+Tried with a phone on carnine-pc on 2026-12-04 (see [Tests](#tests)); the
+parts without a radio are covered by unit tests. Binding plan: flutter_local_map
 `docs/plan-musik-vom-handy.md` (Fassung 4b), pairing shared with
 `docs/plan-ble-kopplung.md` (Fassung 3).
 
@@ -32,7 +32,10 @@ the media page.
 
 - Bluetooth is **off** by default (`[bluetooth] enabled = false`); the
   driver switches it on in the options, which is saved in the media
-  database (schema 17, table `bluetooth_state`) and wins over the file.
+  database (schema 18, table `bluetooth_state`) and wins over the file.
+  Schema 18 also adds the lane guidance columns of schema 17 when they are
+  missing: the test backend of #225 on carnine-pc had recorded this table
+  as version 17.
 - "Handy koppeln" opens a window of `pairing_window_seconds` (120 s): the
   car is visible and pairable only then (`AlwaysPairable = false`,
   `DiscoverableTimeout` set). A tap while it is open keeps it.
@@ -85,8 +88,10 @@ the media page.
 
 - **The last one started wins.** The phone starting pauses the own music
   where it is; it does not come back on its own when the phone stops.
-- Playing or resuming the own music stops the phone's sound and pauses the
-  phone (AVRCP).
+- Playing or resuming the own music stops the phone's sound and sends the
+  phone **Stop** over AVRCP (not Pause: Spotify ignored Pause and sent sound
+  again after about 15 s). Spotify then stays silent but still shows
+  "playing"; known, left as it is (Michael 2026-12-04).
 - **Announcements** lower the phone like the music (`music_under_percent`,
   also when it starts under one). At 0 % the phone is paused over AVRCP and
   played again afterwards, only if this pause was the backend's and the own
@@ -145,6 +150,17 @@ capture through the real engine, the source rules and announcements in the
 player, AVRCP path finding and the service end to end through the manager.
 Each part was counter-checked by planting mistakes.
 
-Still to do on the device: pairing, sound, announcements over the phone's
-music, AVRCP, getting in and out of the car, bluetoothd restart, the phone
-as hotspot at the same time, four-speaker and AC-3 output.
+On the device (carnine-pc, Pi 4, 2026-12-04, Samsung Galaxy A55 with
+Spotify): pairing with the code, sound without gaps, announcements over the
+phone's music (the phone gets quieter), pause and resume on the phone,
+"next" over AVRCP with title, artist and album, the own music taking over,
+getting out and in again (Bluetooth off and on at the phone: the phone
+reconnects and plays after Play on the phone), and a phone that stays
+connected across a backend restart. The loudness was
+judged by ear: +4 dB matches the own music (`phone_gain_db`). Three faults
+showed only with the phone and are fixed (a crash fetching the phone's
+name, a 40 ms buffer in front of 50 ms output blocks, the missing
+"connected" after pairing).
+
+Still to do on the device: bluetoothd restart, the phone as hotspot at the
+same time, four-speaker and AC-3 output.
