@@ -122,6 +122,17 @@ service SystemService {
   // Starts with the current status, then pushes one on every change of
   // connection, ignition, state or input voltage.
   rpc StreamPowerSupplyStatus (Empty) returns (stream PowerSupplyStatus);
+  // The licence texts of what the image ships (#123): source offer, the
+  // CarNine packages' copyright files and the lists of the libraries in
+  // them, read from /usr/share/doc. Missing ones are left out, so on a
+  // development machine the list may be empty. The UI's own Dart and engine
+  // licences are not in it (NOTICES.Z).
+  rpc GetLicenses (Empty) returns (LicenseList);
+  // Holds the power supply in its service mode (watchdog off) or ends it
+  // (#36). The UI turns it on before "Beenden" leaves for the maintenance
+  // mode and off on its next start. The backend keeps it and sends it again
+  // after every reconnect of the supply. Succeeds without a supply too.
+  rpc SetPowerSupplyServiceMode (PowerSupplyServiceModeRequest) returns (PowerSupplyStatus);
   // What the UI keeps across restarts, stored in the media database next to
   // the resume state. Unknown values are the UI's to ignore.
   rpc GetUiState (Empty) returns (UiState);
@@ -438,6 +449,11 @@ message SeekRequest {
 
 message PlayQueueEntryRequest {
   uint32 index = 1;
+  // The playlist the caller's list shows (#251). When it is set (not 0) and
+  // the backend's queue is another one - a loose track or another playlist
+  // started in between - the call fails with FAILED_PRECONDITION instead of
+  // playing whatever sits at that index now. 0 skips the check.
+  uint64 playlist_id = 2;
 }
 
 message CreatePlaylistRequest {
@@ -645,6 +661,28 @@ message PowerSupplyStatus {
   // Firmware version as the supply reports it ("V2.4.1"); asked once per
   // connection, absent until it answered.
   optional string firmware_version = 7;
+  // The backend holds the supply in its service mode (SetPowerSupplyServiceMode).
+  bool service_mode = 8;
+  // Board temperature in whole degrees Celsius from the motherboard's NTC
+  // (firmware V2.4.2, telegram 0x16). Absent on the AuPrV1_1 module, with
+  // older firmware, and while the firmware reports a sensor fault.
+  optional sint32 board_temperature_celsius = 9;
+}
+
+message PowerSupplyServiceModeRequest {
+  bool enabled = 1;
+}
+
+message LicenseDocument {
+  // The Debian package the text belongs to, e.g. "carnine-backend".
+  string package = 1;
+  // A heading for the UI (German), e.g. "Rust-Bibliotheken im Backend".
+  string title = 2;
+  string text = 3;
+}
+
+message LicenseList {
+  repeated LicenseDocument documents = 1;
 }
 
 message LatLon {
@@ -816,12 +854,18 @@ message VoiceSettings {
   // The music's level while a sentence plays, 0-100 (100 = not turned down).
   // Saved like the others; until set, [voice] music_under_percent.
   uint32 music_under_percent = 5;
+  // Spoken lane hints (#159): a sentence such as "Die rechten zwei Spuren
+  // benutzen." after the maneuver's advance notice, only where the map is
+  // clear about the lanes. Saved like the others; until set,
+  // [voice] lane_hints (on). Takes effect on the next route.
+  bool lane_hints = 6;
 }
 
 message SetVoiceSettingsRequest {
   optional bool enabled = 1;
   optional uint32 volume_percent = 2;  // 0-100; above is INVALID_ARGUMENT
   optional uint32 music_under_percent = 3;  // 0-100; above is INVALID_ARGUMENT
+  optional bool lane_hints = 4;
 }
 
 message Route {

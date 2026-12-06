@@ -183,7 +183,7 @@ jobs:
 
       - name: shellcheck
         working-directory: resources/debos
-        run: shellcheck carnine-hostname.sh tests/carnine-hostname-test.sh carnine-rename.sh tests/carnine-rename-test.sh carnine-wlan.sh tests/carnine-wlan-test.sh carnine-password-check.sh carnine-password.sh tests/carnine-password-test.sh carnine-install-maps.sh tests/carnine-install-maps-test.sh apt-cache-arg.sh tests/apt-cache-arg-test.sh ../../pack_maps.sh carnine-audio-output.sh tests/carnine-audio-output-test.sh carnine-cmdline.sh tests/carnine-cmdline-test.sh carnine-package-check.sh tests/carnine-package-check-test.sh image-sbom.sh ../voice/package-deb.sh ../valhalla/package-deb.sh ../../src/frontend/package-deb.sh ../../src/frontend/debian/tests/package-deb-test.sh ../tools/deb/md5sums.sh ../tools/deb/tests/md5sums-test.sh ../config/messe/messe-einrichten.sh ../config/messe/tests/messe-einrichten-test.sh
+        run: shellcheck carnine-hostname.sh tests/carnine-hostname-test.sh carnine-rename.sh tests/carnine-rename-test.sh carnine-wlan.sh tests/carnine-wlan-test.sh carnine-password-check.sh carnine-password.sh tests/carnine-password-test.sh carnine-install-maps.sh tests/carnine-install-maps-test.sh apt-cache-arg.sh tests/apt-cache-arg-test.sh ../../pack_maps.sh carnine-audio-output.sh tests/carnine-audio-output-test.sh carnine-cmdline.sh tests/carnine-cmdline-test.sh carnine-package-check.sh tests/carnine-package-check-test.sh image-sbom.sh ../voice/package-deb.sh ../valhalla/package-deb.sh ../../src/frontend/package-deb.sh ../../src/frontend/debian/tests/package-deb-test.sh ../../src/frontend/maplibre/stage-maplibre.sh ../../src/frontend/debian/carnine-frontend ../tools/deb/md5sums.sh ../tools/deb/tests/md5sums-test.sh ../config/messe/messe-einrichten.sh ../config/messe/tests/messe-einrichten-test.sh
 
       - name: carnine-hostname tests
         working-directory: resources/debos
@@ -229,6 +229,23 @@ jobs:
         run: sh resources/config/messe/tests/messe-einrichten-test.sh
       - name: Power supply firmware tests (host)
         run: make -C firmware/powersupply test
+      # Both boards cross-compiled: AuPrV1_1 (ATmega88P) and the motherboard
+      # (ATmega168); the .bin files are what the Windows flashing tool takes.
+      - name: Power supply firmware build (both boards)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gcc-avr avr-libc binutils-avr
+          make -C firmware/powersupply
+          make -C firmware/powersupply BOARD=motherboard
+          mkdir -p firmware-bin
+          cp firmware/powersupply/build/RaspberryPower.bin firmware-bin/RaspberryPower-auprv1-atmega88p.bin
+          cp firmware/powersupply/build/motherboard/RaspberryPower.bin firmware-bin/RaspberryPower-motherboard-atmega168.bin
+          (cd firmware-bin && sha256sum *.bin > SHA256SUMS)
+      - name: Upload the power supply firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: powersupply-firmware
+          path: firmware-bin/
 
   user-guide:
     name: User guide PDF (pandoc, WeasyPrint)
@@ -328,9 +345,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # ports.ubuntu.com (arm64) is often caught mid-sync ("File has unexpected
+      # size ... Mirror sync in progress?"); on 2026-12-02 for over half an
+      # hour. apt-get update is tried again a few times before the job fails.
       - name: Install build dependencies
         run: |
-          sudo apt-get update
+          for attempt in 1 2 3 4 5; do
+            if sudo apt-get update; then break; fi
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            echo "apt-get update failed (attempt $attempt), trying again in 60 s"
+            sleep 60
+          done
           sudo apt-get install --no-install-recommends -y protobuf-compiler libasound2-dev
 
       - uses: dtolnay/rust-toolchain@stable

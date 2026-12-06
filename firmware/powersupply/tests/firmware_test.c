@@ -12,6 +12,7 @@
  * reset leaves the test through longjmp; on the board it clears PORTB, so
  * every relay drops and the Pi loses its power.
  */
+#include <math.h>
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -37,14 +38,34 @@
 
 #define KL15_PIN 0x10
 #define USB_PIN 0x01
-#define DIG3_PIN 0x10
 #define DIG2_PIN 0x20
 
 #define RELAY_DISPLAY 1
 #define RELAY_PI 2
-#define RELAY_AMPLIFIER 4
 
-enum reset_cause { NO_RESET, RESET_BY_WATCHDOG, RESET_BY_CLI };
+/* Where the board has Dig3 and the amplifier (see BOARD_MOTHERBOARD in
+ * RaspberryPower.c). On the motherboard PB2 is the fan, on with the Pi. */
+#ifdef BOARD_MOTHERBOARD
+#define DIG3_PIN 0x40
+#define AMPLIFIER_ON() ((PORTD & 0x10) != 0)
+#define FAN_ON() ((PORTB & 4) != 0)
+#else
+#define DIG3_PIN 0x10
+#define AMPLIFIER_ON() ((PORTB & 4) != 0)
+#endif
+/* Every switched output off: the Pi, the display/hub, the amplifier (and the fan). */
+#define ALL_RELAYS_OFF() ((PORTB & 7) == 0 && !AMPLIFIER_ON())
+/* The switched outputs, to see that something leaves them alone. */
+#define RELAY_STATE() ((uint8_t)((PORTB & 7) | (AMPLIFIER_ON() ? 0x80 : 0)))
+
+enum reset_cause { NO_RESET, RESET_BY_WATCHDOG, RESET_BY_CLI, RESET_BY_POWER_LOSS };
+
+/* Self-hold released (PC5 low) and the chip only feeding the watchdog: after
+ * this many feeds the converter's capacitors are empty and the chip is off. */
+#define FEEDS_UNTIL_POWER_GONE 10000
+static int feeds_while_released;
+/* Called on each of those feeds, e.g. to bring the ignition back. */
+static void (*while_released)(int feeds);
 
 static jmp_buf chip_reset;
 static bool expect_reset;
@@ -76,6 +97,18 @@ static int checks;
 void host_wdt_reset(void)
 {
     ms_since_wdt = 0;
+    if(PORTC & 32) {
+        feeds_while_released = 0;
+        return;
+    }
+    feeds_while_released++;
+    if(while_released) {
+        while_released(feeds_while_released);
+    }
+    if(feeds_while_released >= FEEDS_UNTIL_POWER_GONE) {
+        feeds_while_released = 0;
+        longjmp(chip_reset, RESET_BY_POWER_LOSS);
+    }
 }
 
 static void receive(uint8_t byte)
@@ -152,6 +185,7 @@ static void power_up(void)
     memset((void*)&_rx, 0, sizeof _rx);
     PINC = USB_PIN;
     PIND = DIG3_PIN | DIG2_PIN; /* pull-ups: inputs inactive */
+    ADCRes[4] = 0; /* motherboard: KL15 off on ADC4 */
     Init();
     my_eeprom_array[0] = 0x00; /* no debug output */
     my_eeprom_array[1] = 0x03;
@@ -193,11 +227,17 @@ static void second(void)
 
 static void ignition(bool on)
 {
+#ifdef BOARD_MOTHERBOARD
+    /* The motherboard's divider gives PC4 about 1.65 V at 12 V: the digital
+     * input stays low, only ADC4 sees the ignition. */
+    ADCRes[4] = on ? 513 : 0;
+#else
     if(on) {
         PINC |= KL15_PIN;
     } else {
         PINC &= (uint8_t)~KL15_PIN;
     }
+#endif
 }
 
 /* Ignition on until PIBOOT: display on, the Pi powered, boot timer running. */
@@ -262,7 +302,7 @@ static void ignition_off_in_piboot_gives_the_pi_its_15_s_to_shut_down(void)
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
     CHECK(PORTB & RELAY_PI);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 
     for(int s = 0; s < 13; s++) {
         second();
@@ -274,7 +314,7 @@ static void ignition_off_in_piboot_gives_the_pi_its_15_s_to_shut_down(void)
         second();
     }
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void the_pi_halted_signal_ends_that_poweroff_early(void)
@@ -289,7 +329,7 @@ static void the_pi_halted_signal_ends_that_poweroff_early(void)
     PIND &= (uint8_t)~DIG3_PIN; /* gpio-poweroff: the Pi has halted */
     pass_ms(2);
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void ignition_back_on_before_piboot_ends_goes_to_run(void)
@@ -411,10 +451,10 @@ static void a_lone_star_is_refused_without_a_reset(void)
 {
     power_up();
     boot_to_run();
-    uint8_t relays = PORTB;
+    uint8_t relays = RELAY_STATE();
     CHECK(command('*') == NO_RESET);
     CHECK(last_command_result() == NACK);
-    CHECK(PORTB == relays);
+    CHECK(RELAY_STATE() == relays);
     CHECK(powerOnTime == 3);
     CHECK(my_eeprom_array[1] == 3);
     CHECK(systemState == STATE_RUN);
@@ -459,11 +499,11 @@ static void a_stray_u_while_the_pi_runs_is_refused(void)
         } else {
             boot_to_run();
         }
-        uint8_t relays = PORTB;
+        uint8_t relays = RELAY_STATE();
         CHECK(command('U') == NO_RESET);
         CHECK(command('u') == NO_RESET);
         CHECK(last_command_result() == NACK);
-        CHECK(PORTB == relays);
+        CHECK(RELAY_STATE() == relays);
         CHECK(systemState == states_with_pi_power[i]);
     }
 
@@ -510,7 +550,7 @@ static void a_short_ignition_dip_in_run_is_ignored(void)
         second();
     }
     CHECK(systemState == STATE_RUN);
-    CHECK(PORTB & RELAY_AMPLIFIER);
+    CHECK(AMPLIFIER_ON());
 }
 
 static void ignition_off_for_a_second_in_run_gives_15_s(void)
@@ -525,7 +565,7 @@ static void ignition_off_for_a_second_in_run_gives_15_s(void)
     pass_ms(20);
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 }
 
 static void a_short_ignition_dip_in_poweron_does_not_cancel(void)
@@ -561,7 +601,7 @@ static void a_board_starting_with_the_ignition_off_stays_idle(void)
     power_up();
     pass_ms(1500);
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 /* --- C2: no debug output unless switched on ---------------------------- */
@@ -629,10 +669,108 @@ static void the_amplifier_relay_follows_3_and_6(void)
     power_up();
     boot_to_run();
     CHECK(command('3') == NO_RESET);
-    CHECK(PORTB & RELAY_AMPLIFIER);
+    CHECK(AMPLIFIER_ON());
     CHECK(command('6') == NO_RESET);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
 }
+
+#ifdef BOARD_MOTHERBOARD
+/* Motherboard: the amplifier is PD4, PB2 is the fan and leaves it alone. */
+static void the_motherboard_amplifier_is_pd4_not_the_fan(void)
+{
+    power_up();
+    boot_to_run();
+    CHECK(command('6') == NO_RESET);
+    CHECK(!(PORTD & 0x10));
+    CHECK(DDRD & 0x10); /* PD4 is an output there */
+    CHECK(FAN_ON());    /* the Pi runs, so does the fan */
+    CHECK(command('3') == NO_RESET);
+    CHECK(PORTD & 0x10);
+    CHECK(FAN_ON());
+    CHECK(command('6') == NO_RESET);
+    CHECK(!(PORTD & 0x10));
+    CHECK(FAN_ON()); /* the amplifier off does not stop the fan */
+}
+
+/* Motherboard: the fan goes on and off with the Pi's power. */
+/* Motherboard: PC0 reads high from the board's own 5 V, so it cannot tell
+ * USB. Switching off releases PC5 and waits for the power to go instead of
+ * sleeping into a watchdog reset that would set PC5 again. */
+static void the_motherboard_switches_off_even_with_pc0_high(void)
+{
+    power_up(); /* PINC has PC0 high, as on the motherboard with the converter on */
+    CHECK(PORTC & 32);
+    expect_reset = true;
+    int cause = setjmp(chip_reset);
+    if(cause == NO_RESET) {
+        for(int s = 0; s < 40; s++) {
+            second();
+        }
+    }
+    CHECK(cause == RESET_BY_POWER_LOSS);
+    CHECK(!(PORTC & 32)); /* self-hold released for good */
+    CHECK(ALL_RELAYS_OFF());
+    expect_reset = false;
+}
+
+static bool ignition_came_back;
+
+static void ignition_on_comes_back(int feeds)
+{
+    if(feeds == 100) {
+        ignition(true);
+        ignition_came_back = true;
+    }
+}
+
+/* Motherboard: kept alive (USB) while waiting, the ignition coming back
+ * starts the chip over instead of leaving it waiting for ever. */
+static void the_motherboard_restarts_when_the_ignition_returns_while_waiting(void)
+{
+    power_up();
+    expect_reset = true;
+    ignition_came_back = false;
+    while_released = ignition_on_comes_back;
+    int cause = setjmp(chip_reset);
+    if(cause == NO_RESET) {
+        for(int s = 0; s < 40; s++) {
+            second();
+        }
+    }
+    while_released = NULL;
+    CHECK(ignition_came_back); /* it waited, with PC5 released */
+    CHECK(cause == RESET_BY_CLI); /* ResetTheChip() */
+    expect_reset = false;
+}
+
+/* Motherboard: the ignition is read on ADC4, PC4's input stays low at 12 V
+ * and has no pull-up. About 6 V at KL15 (ADC 256) is the threshold. */
+static void the_motherboard_reads_the_ignition_on_adc4(void)
+{
+    power_up();
+    CHECK(!(PORTC & KL15_PIN)); /* no pull-up on PC4 */
+    CHECK(!(PINC & KL15_PIN));
+    ADCRes[4] = 255; /* just below about 6 V */
+    pass_ms(5);
+    CHECK(systemState == STATE_IDLE);
+    ADCRes[4] = 256;
+    pass_ms(1);
+    CHECK(systemState == STATE_POWERON);
+    CHECK(!(PINC & KL15_PIN)); /* the digital input never saw it */
+}
+
+static void the_motherboard_fan_follows_the_pi(void)
+{
+    power_up();
+    CHECK(!FAN_ON());
+    boot_to_run();
+    CHECK(PORTB & RELAY_PI);
+    CHECK(FAN_ON());
+    SetRelaisOff(1);
+    CHECK(!(PORTB & RELAY_PI));
+    CHECK(!FAN_ON());
+}
+#endif
 
 static void the_version_answers(void)
 {
@@ -640,6 +778,115 @@ static void the_version_answers(void)
     CHECK(command('v') == NO_RESET);
     CHECK(memmem(sent, sent_count, VERSION, strlen(VERSION)) != NULL);
 }
+
+/* --- Board temperature (motherboard, NTC on ADC7, telegram 0x16) ------- */
+
+/* The payload of the last telegram with this id in what one second sent,
+ * or "" when there was none. */
+static const char* last_telegram(uint8_t id)
+{
+    static char payload[16];
+    payload[0] = 0;
+    for(int i = sent_count - 2; i >= 0; i--) {
+        if(sent[i] == STX && sent[i + 1] == id) {
+            int n = 0;
+            for(int j = i + 2; j < sent_count && sent[j] != ETX && n < 15; j++) {
+                payload[n++] = (char)sent[j];
+            }
+            payload[n] = 0;
+            return payload;
+        }
+    }
+    return payload;
+}
+
+/* The status telegrams of the next second. */
+static const char* reported(uint8_t id)
+{
+    sent_count = 0;
+    second();
+    return last_telegram(id);
+}
+
+#ifdef BOARD_MOTHERBOARD
+/* What ADC7 reads at this temperature with the assumed NTC (10 kOhm,
+ * B 3950) under R32 (10 kOhm), as ntc_table.py computes it. */
+static double ntc_adc(double celsius)
+{
+    double r = 10000.0 * exp(3950.0 * (1.0 / (celsius + 273.15) - 1.0 / 298.15));
+    return 1024.0 * r / (r + 10000.0);
+}
+
+static double ntc_celsius(uint16_t adc)
+{
+    double r = 10000.0 * adc / (1024.0 - adc);
+    return 1.0 / (log(r / 10000.0) / 3950.0 + 1.0 / 298.15) - 273.15;
+}
+
+static void the_motherboard_reports_the_board_temperature(void)
+{
+    power_up();
+    ADCRes[7] = 512; /* NTC = R32: 25 degC */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "25") == 0);
+    ADCRes[7] = (uint16_t)lround(ntc_adc(-12));
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "-12") == 0);
+    ADCRes[7] = (uint16_t)lround(ntc_adc(60));
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "60") == 0);
+    /* it comes every second with the others, in every state */
+    boot_to_run();
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "60") == 0);
+    CHECK(strcmp(last_telegram(SYSTEMSTATE), "3") == 0);
+}
+
+/* Over the whole table the result is within a degree of the B equation. */
+static void the_board_temperature_follows_the_ntc_curve(void)
+{
+    int worst = 0;
+    for(uint16_t adc = 35; adc <= 999; adc++) {
+        ADCRes[7] = adc;
+        int16_t celsius = 0;
+        if(!GetBoardTemperature(&celsius)) {
+            printf("  ADC %u gave no temperature\n", adc);
+            failures++;
+            return;
+        }
+        int error = (int)fabs(celsius - ntc_celsius(adc)) ;
+        if(error > worst) {
+            worst = error;
+        }
+    }
+    CHECK(worst <= 1);
+    ADCRes[7] = 999;
+    int16_t celsius = 0;
+    CHECK(GetBoardTemperature(&celsius) && celsius == -40);
+    ADCRes[7] = 35;
+    CHECK(GetBoardTemperature(&celsius) && celsius == 125);
+}
+
+static void an_open_or_shorted_ntc_reports_e(void)
+{
+    power_up();
+    ADCRes[7] = 1023; /* open: R32 pulls ADC7 to 3.3 V */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 1000;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 0; /* shorted */
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    ADCRes[7] = 34;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "E") == 0);
+    /* the other telegrams are unchanged */
+    CHECK(strcmp(last_telegram(EXTERNVOLTAGE), "132") == 0);
+}
+#else
+/* The AuPrV1_1 has no NTC: no telegram 0x16, the four as before. */
+static void the_auprv1_sends_no_board_temperature(void)
+{
+    power_up();
+    ADCRes[7] = 512;
+    CHECK(strcmp(reported(BOARDTEMPERATURE), "") == 0);
+    CHECK(strcmp(last_telegram(EXTERNVOLTAGE), "132") == 0);
+}
+#endif
 
 
 /* --- C3: battery protection -------------------------------------------- */
@@ -675,7 +922,7 @@ static void sixty_seconds_below_the_limit_shut_the_pi_down(void)
     }
     CHECK(systemState == STATE_POWEROFF);
     CHECK(powerOffTimer >= 14);
-    CHECK(!(PORTB & RELAY_AMPLIFIER));
+    CHECK(!AMPLIFIER_ON());
     CHECK(PORTB & RELAY_PI);
 }
 
@@ -721,7 +968,7 @@ static void the_lock_keeps_the_pi_off_while_the_ignition_stays_on(void)
         second();
     }
     CHECK(systemState == STATE_IDLE);
-    CHECK((PORTB & 7) == 0);
+    CHECK(ALL_RELAYS_OFF());
 }
 
 static void ignition_off_lifts_the_lock(void)
@@ -733,13 +980,18 @@ static void ignition_off_lifts_the_lock(void)
     CHECK(systemState == STATE_IDLE);
     ignition(false);
     /* Unlocked and the ignition off, the chip goes to sleep; with USB power
-     * that ends in a watchdog reset, as on the board. */
+     * that ends in a watchdog reset, as on the board. The motherboard
+     * releases its power and waits until it is gone. */
     expect_reset = true;
     int cause = setjmp(chip_reset);
     if(cause == NO_RESET) {
         pass_ms(KL15_OFF_DEBOUNCE_MS + 2100);
     }
+#ifdef BOARD_MOTHERBOARD
+    CHECK(cause == RESET_BY_POWER_LOSS);
+#else
     CHECK(cause == RESET_BY_CLI);
+#endif
     CHECK(!lowVoltageLock);
     expect_reset = false;
     Init();
@@ -814,10 +1066,10 @@ static void a_lone_b_is_refused_without_a_reset(void)
 {
     power_up();
     boot_to_run();
-    uint8_t relays = PORTB;
+    uint8_t relays = RELAY_STATE();
     CHECK(command('B') == NO_RESET);
     CHECK(last_command_result() == NACK);
-    CHECK(PORTB == relays);
+    CHECK(RELAY_STATE() == relays);
     CHECK(my_eeprom_array[3] == 118);
 }
 
@@ -887,6 +1139,18 @@ int main(void)
     RUN(the_watchdog_cuts_a_silent_pi_after_its_grace);
     RUN(signs_of_life_keep_run_going);
     RUN(the_amplifier_relay_follows_3_and_6);
+#ifdef BOARD_MOTHERBOARD
+    RUN(the_motherboard_amplifier_is_pd4_not_the_fan);
+    RUN(the_motherboard_fan_follows_the_pi);
+    RUN(the_motherboard_reads_the_ignition_on_adc4);
+    RUN(the_motherboard_switches_off_even_with_pc0_high);
+    RUN(the_motherboard_restarts_when_the_ignition_returns_while_waiting);
+    RUN(the_motherboard_reports_the_board_temperature);
+    RUN(the_board_temperature_follows_the_ntc_curve);
+    RUN(an_open_or_shorted_ntc_reports_e);
+#else
+    RUN(the_auprv1_sends_no_board_temperature);
+#endif
     RUN(the_version_answers);
     printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

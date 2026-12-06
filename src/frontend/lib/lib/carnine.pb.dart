@@ -2434,9 +2434,11 @@ class SeekRequest extends $pb.GeneratedMessage {
 class PlayQueueEntryRequest extends $pb.GeneratedMessage {
   factory PlayQueueEntryRequest({
     $core.int? index,
+    $fixnum.Int64? playlistId,
   }) {
     final result = create();
     if (index != null) result.index = index;
+    if (playlistId != null) result.playlistId = playlistId;
     return result;
   }
 
@@ -2454,6 +2456,9 @@ class PlayQueueEntryRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
       createEmptyInstance: create)
     ..aI(1, _omitFieldNames ? '' : 'index', fieldType: $pb.PbFieldType.OU3)
+    ..a<$fixnum.Int64>(
+        2, _omitFieldNames ? '' : 'playlistId', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2484,6 +2489,19 @@ class PlayQueueEntryRequest extends $pb.GeneratedMessage {
   $core.bool hasIndex() => $_has(0);
   @$pb.TagNumber(1)
   void clearIndex() => $_clearField(1);
+
+  /// The playlist the caller's list shows (#251). When it is set (not 0) and
+  /// the backend's queue is another one - a loose track or another playlist
+  /// started in between - the call fails with FAILED_PRECONDITION instead of
+  /// playing whatever sits at that index now. 0 skips the check.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get playlistId => $_getI64(1);
+  @$pb.TagNumber(2)
+  set playlistId($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPlaylistId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPlaylistId() => $_clearField(2);
 }
 
 class CreatePlaylistRequest extends $pb.GeneratedMessage {
@@ -3993,6 +4011,8 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     $core.double? inputVoltageVolts,
     $core.int? aliveCount,
     $core.String? firmwareVersion,
+    $core.bool? serviceMode,
+    $core.int? boardTemperatureCelsius,
   }) {
     final result = create();
     if (configured != null) result.configured = configured;
@@ -4002,6 +4022,9 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     if (inputVoltageVolts != null) result.inputVoltageVolts = inputVoltageVolts;
     if (aliveCount != null) result.aliveCount = aliveCount;
     if (firmwareVersion != null) result.firmwareVersion = firmwareVersion;
+    if (serviceMode != null) result.serviceMode = serviceMode;
+    if (boardTemperatureCelsius != null)
+      result.boardTemperatureCelsius = boardTemperatureCelsius;
     return result;
   }
 
@@ -4026,6 +4049,9 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
     ..aD(5, _omitFieldNames ? '' : 'inputVoltageVolts')
     ..aI(6, _omitFieldNames ? '' : 'aliveCount', fieldType: $pb.PbFieldType.OU3)
     ..aOS(7, _omitFieldNames ? '' : 'firmwareVersion')
+    ..aOB(8, _omitFieldNames ? '' : 'serviceMode')
+    ..aI(9, _omitFieldNames ? '' : 'boardTemperatureCelsius',
+        fieldType: $pb.PbFieldType.OS3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4116,6 +4142,214 @@ class PowerSupplyStatus extends $pb.GeneratedMessage {
   $core.bool hasFirmwareVersion() => $_has(6);
   @$pb.TagNumber(7)
   void clearFirmwareVersion() => $_clearField(7);
+
+  /// The backend holds the supply in its service mode (SetPowerSupplyServiceMode).
+  @$pb.TagNumber(8)
+  $core.bool get serviceMode => $_getBF(7);
+  @$pb.TagNumber(8)
+  set serviceMode($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasServiceMode() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearServiceMode() => $_clearField(8);
+
+  /// Board temperature in whole degrees Celsius from the motherboard's NTC
+  /// (firmware V2.4.2, telegram 0x16). Absent on the AuPrV1_1 module, with
+  /// older firmware, and while the firmware reports a sensor fault.
+  @$pb.TagNumber(9)
+  $core.int get boardTemperatureCelsius => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set boardTemperatureCelsius($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasBoardTemperatureCelsius() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearBoardTemperatureCelsius() => $_clearField(9);
+}
+
+class PowerSupplyServiceModeRequest extends $pb.GeneratedMessage {
+  factory PowerSupplyServiceModeRequest({
+    $core.bool? enabled,
+  }) {
+    final result = create();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  PowerSupplyServiceModeRequest._();
+
+  factory PowerSupplyServiceModeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory PowerSupplyServiceModeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PowerSupplyServiceModeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PowerSupplyServiceModeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PowerSupplyServiceModeRequest copyWith(
+          void Function(PowerSupplyServiceModeRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as PowerSupplyServiceModeRequest))
+          as PowerSupplyServiceModeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static PowerSupplyServiceModeRequest create() =>
+      PowerSupplyServiceModeRequest._();
+  @$core.override
+  PowerSupplyServiceModeRequest createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static PowerSupplyServiceModeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PowerSupplyServiceModeRequest>(create);
+  static PowerSupplyServiceModeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class LicenseDocument extends $pb.GeneratedMessage {
+  factory LicenseDocument({
+    $core.String? package,
+    $core.String? title,
+    $core.String? text,
+  }) {
+    final result = create();
+    if (package != null) result.package = package;
+    if (title != null) result.title = title;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  LicenseDocument._();
+
+  factory LicenseDocument.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory LicenseDocument.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LicenseDocument',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'package')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LicenseDocument clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LicenseDocument copyWith(void Function(LicenseDocument) updates) =>
+      super.copyWith((message) => updates(message as LicenseDocument))
+          as LicenseDocument;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static LicenseDocument create() => LicenseDocument._();
+  @$core.override
+  LicenseDocument createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static LicenseDocument getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LicenseDocument>(create);
+  static LicenseDocument? _defaultInstance;
+
+  /// The Debian package the text belongs to, e.g. "carnine-backend".
+  @$pb.TagNumber(1)
+  $core.String get package => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set package($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPackage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPackage() => $_clearField(1);
+
+  /// A heading for the UI (German), e.g. "Rust-Bibliotheken im Backend".
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+}
+
+class LicenseList extends $pb.GeneratedMessage {
+  factory LicenseList({
+    $core.Iterable<LicenseDocument>? documents,
+  }) {
+    final result = create();
+    if (documents != null) result.documents.addAll(documents);
+    return result;
+  }
+
+  LicenseList._();
+
+  factory LicenseList.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory LicenseList.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LicenseList',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..pPM<LicenseDocument>(1, _omitFieldNames ? '' : 'documents',
+        subBuilder: LicenseDocument.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LicenseList clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LicenseList copyWith(void Function(LicenseList) updates) =>
+      super.copyWith((message) => updates(message as LicenseList))
+          as LicenseList;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static LicenseList create() => LicenseList._();
+  @$core.override
+  LicenseList createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static LicenseList getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LicenseList>(create);
+  static LicenseList? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<LicenseDocument> get documents => $_getList(0);
 }
 
 class LatLon extends $pb.GeneratedMessage {
@@ -5436,6 +5670,7 @@ class VoiceSettings extends $pb.GeneratedMessage {
     $core.int? volumePercent,
     $core.String? voice,
     $core.int? musicUnderPercent,
+    $core.bool? laneHints,
   }) {
     final result = create();
     if (available != null) result.available = available;
@@ -5443,6 +5678,7 @@ class VoiceSettings extends $pb.GeneratedMessage {
     if (volumePercent != null) result.volumePercent = volumePercent;
     if (voice != null) result.voice = voice;
     if (musicUnderPercent != null) result.musicUnderPercent = musicUnderPercent;
+    if (laneHints != null) result.laneHints = laneHints;
     return result;
   }
 
@@ -5466,6 +5702,7 @@ class VoiceSettings extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'voice')
     ..aI(5, _omitFieldNames ? '' : 'musicUnderPercent',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(6, _omitFieldNames ? '' : 'laneHints')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5534,6 +5771,19 @@ class VoiceSettings extends $pb.GeneratedMessage {
   $core.bool hasMusicUnderPercent() => $_has(4);
   @$pb.TagNumber(5)
   void clearMusicUnderPercent() => $_clearField(5);
+
+  /// Spoken lane hints (#159): a sentence such as "Die rechten zwei Spuren
+  /// benutzen." after the maneuver's advance notice, only where the map is
+  /// clear about the lanes. Saved like the others; until set,
+  /// [voice] lane_hints (on). Takes effect on the next route.
+  @$pb.TagNumber(6)
+  $core.bool get laneHints => $_getBF(5);
+  @$pb.TagNumber(6)
+  set laneHints($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLaneHints() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLaneHints() => $_clearField(6);
 }
 
 class SetVoiceSettingsRequest extends $pb.GeneratedMessage {
@@ -5541,11 +5791,13 @@ class SetVoiceSettingsRequest extends $pb.GeneratedMessage {
     $core.bool? enabled,
     $core.int? volumePercent,
     $core.int? musicUnderPercent,
+    $core.bool? laneHints,
   }) {
     final result = create();
     if (enabled != null) result.enabled = enabled;
     if (volumePercent != null) result.volumePercent = volumePercent;
     if (musicUnderPercent != null) result.musicUnderPercent = musicUnderPercent;
+    if (laneHints != null) result.laneHints = laneHints;
     return result;
   }
 
@@ -5567,6 +5819,7 @@ class SetVoiceSettingsRequest extends $pb.GeneratedMessage {
         fieldType: $pb.PbFieldType.OU3)
     ..aI(3, _omitFieldNames ? '' : 'musicUnderPercent',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(4, _omitFieldNames ? '' : 'laneHints')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5615,6 +5868,15 @@ class SetVoiceSettingsRequest extends $pb.GeneratedMessage {
   $core.bool hasMusicUnderPercent() => $_has(2);
   @$pb.TagNumber(3)
   void clearMusicUnderPercent() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get laneHints => $_getBF(3);
+  @$pb.TagNumber(4)
+  set laneHints($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLaneHints() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLaneHints() => $_clearField(4);
 }
 
 class Route extends $pb.GeneratedMessage {

@@ -896,13 +896,14 @@ const PlayQueueEntryRequest$json = {
   '1': 'PlayQueueEntryRequest',
   '2': [
     {'1': 'index', '3': 1, '4': 1, '5': 13, '10': 'index'},
+    {'1': 'playlist_id', '3': 2, '4': 1, '5': 4, '10': 'playlistId'},
   ],
 };
 
 /// Descriptor for `PlayQueueEntryRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List playQueueEntryRequestDescriptor =
-    $convert.base64Decode(
-        'ChVQbGF5UXVldWVFbnRyeVJlcXVlc3QSFAoFaW5kZXgYASABKA1SBWluZGV4');
+final $typed_data.Uint8List playQueueEntryRequestDescriptor = $convert.base64Decode(
+    'ChVQbGF5UXVldWVFbnRyeVJlcXVlc3QSFAoFaW5kZXgYASABKA1SBWluZGV4Eh8KC3BsYXlsaX'
+    'N0X2lkGAIgASgEUgpwbGF5bGlzdElk');
 
 @$core.Deprecated('Use createPlaylistRequestDescriptor instead')
 const CreatePlaylistRequest$json = {
@@ -1374,12 +1375,23 @@ const PowerSupplyStatus$json = {
       '10': 'firmwareVersion',
       '17': true
     },
+    {'1': 'service_mode', '3': 8, '4': 1, '5': 8, '10': 'serviceMode'},
+    {
+      '1': 'board_temperature_celsius',
+      '3': 9,
+      '4': 1,
+      '5': 17,
+      '9': 4,
+      '10': 'boardTemperatureCelsius',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_ignition'},
     {'1': '_input_voltage_volts'},
     {'1': '_alive_count'},
     {'1': '_firmware_version'},
+    {'1': '_board_temperature_celsius'},
   ],
 };
 
@@ -1390,8 +1402,60 @@ final $typed_data.Uint8List powerSupplyStatusDescriptor = $convert.base64Decode(
     'iAEBEi8KBXN0YXRlGAQgASgOMhkuY2FybmluZS5Qb3dlclN1cHBseVN0YXRlUgVzdGF0ZRIzCh'
     'NpbnB1dF92b2x0YWdlX3ZvbHRzGAUgASgBSAFSEWlucHV0Vm9sdGFnZVZvbHRziAEBEiQKC2Fs'
     'aXZlX2NvdW50GAYgASgNSAJSCmFsaXZlQ291bnSIAQESLgoQZmlybXdhcmVfdmVyc2lvbhgHIA'
-    'EoCUgDUg9maXJtd2FyZVZlcnNpb26IAQFCCwoJX2lnbml0aW9uQhYKFF9pbnB1dF92b2x0YWdl'
-    'X3ZvbHRzQg4KDF9hbGl2ZV9jb3VudEITChFfZmlybXdhcmVfdmVyc2lvbg==');
+    'EoCUgDUg9maXJtd2FyZVZlcnNpb26IAQESIQoMc2VydmljZV9tb2RlGAggASgIUgtzZXJ2aWNl'
+    'TW9kZRI/Chlib2FyZF90ZW1wZXJhdHVyZV9jZWxzaXVzGAkgASgRSARSF2JvYXJkVGVtcGVyYX'
+    'R1cmVDZWxzaXVziAEBQgsKCV9pZ25pdGlvbkIWChRfaW5wdXRfdm9sdGFnZV92b2x0c0IOCgxf'
+    'YWxpdmVfY291bnRCEwoRX2Zpcm13YXJlX3ZlcnNpb25CHAoaX2JvYXJkX3RlbXBlcmF0dXJlX2'
+    'NlbHNpdXM=');
+
+@$core.Deprecated('Use powerSupplyServiceModeRequestDescriptor instead')
+const PowerSupplyServiceModeRequest$json = {
+  '1': 'PowerSupplyServiceModeRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `PowerSupplyServiceModeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List powerSupplyServiceModeRequestDescriptor =
+    $convert.base64Decode(
+        'Ch1Qb3dlclN1cHBseVNlcnZpY2VNb2RlUmVxdWVzdBIYCgdlbmFibGVkGAEgASgIUgdlbmFibG'
+        'Vk');
+
+@$core.Deprecated('Use licenseDocumentDescriptor instead')
+const LicenseDocument$json = {
+  '1': 'LicenseDocument',
+  '2': [
+    {'1': 'package', '3': 1, '4': 1, '5': 9, '10': 'package'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+  ],
+};
+
+/// Descriptor for `LicenseDocument`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List licenseDocumentDescriptor = $convert.base64Decode(
+    'Cg9MaWNlbnNlRG9jdW1lbnQSGAoHcGFja2FnZRgBIAEoCVIHcGFja2FnZRIUCgV0aXRsZRgCIA'
+    'EoCVIFdGl0bGUSEgoEdGV4dBgDIAEoCVIEdGV4dA==');
+
+@$core.Deprecated('Use licenseListDescriptor instead')
+const LicenseList$json = {
+  '1': 'LicenseList',
+  '2': [
+    {
+      '1': 'documents',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.carnine.LicenseDocument',
+      '10': 'documents'
+    },
+  ],
+};
+
+/// Descriptor for `LicenseList`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List licenseListDescriptor = $convert.base64Decode(
+    'CgtMaWNlbnNlTGlzdBI2Cglkb2N1bWVudHMYASADKAsyGC5jYXJuaW5lLkxpY2Vuc2VEb2N1bW'
+    'VudFIJZG9jdW1lbnRz');
 
 @$core.Deprecated('Use latLonDescriptor instead')
 const LatLon$json = {
@@ -1929,6 +1993,7 @@ const VoiceSettings$json = {
       '5': 13,
       '10': 'musicUnderPercent'
     },
+    {'1': 'lane_hints', '3': 6, '4': 1, '5': 8, '10': 'laneHints'},
   ],
 };
 
@@ -1937,7 +2002,7 @@ final $typed_data.Uint8List voiceSettingsDescriptor = $convert.base64Decode(
     'Cg1Wb2ljZVNldHRpbmdzEhwKCWF2YWlsYWJsZRgBIAEoCFIJYXZhaWxhYmxlEhgKB2VuYWJsZW'
     'QYAiABKAhSB2VuYWJsZWQSJQoOdm9sdW1lX3BlcmNlbnQYAyABKA1SDXZvbHVtZVBlcmNlbnQS'
     'FAoFdm9pY2UYBCABKAlSBXZvaWNlEi4KE211c2ljX3VuZGVyX3BlcmNlbnQYBSABKA1SEW11c2'
-    'ljVW5kZXJQZXJjZW50');
+    'ljVW5kZXJQZXJjZW50Eh0KCmxhbmVfaGludHMYBiABKAhSCWxhbmVIaW50cw==');
 
 @$core.Deprecated('Use setVoiceSettingsRequestDescriptor instead')
 const SetVoiceSettingsRequest$json = {
@@ -1970,11 +2035,21 @@ const SetVoiceSettingsRequest$json = {
       '10': 'musicUnderPercent',
       '17': true
     },
+    {
+      '1': 'lane_hints',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '9': 3,
+      '10': 'laneHints',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_enabled'},
     {'1': '_volume_percent'},
     {'1': '_music_under_percent'},
+    {'1': '_lane_hints'},
   ],
 };
 
@@ -1982,8 +2057,9 @@ const SetVoiceSettingsRequest$json = {
 final $typed_data.Uint8List setVoiceSettingsRequestDescriptor = $convert.base64Decode(
     'ChdTZXRWb2ljZVNldHRpbmdzUmVxdWVzdBIdCgdlbmFibGVkGAEgASgISABSB2VuYWJsZWSIAQ'
     'ESKgoOdm9sdW1lX3BlcmNlbnQYAiABKA1IAVINdm9sdW1lUGVyY2VudIgBARIzChNtdXNpY191'
-    'bmRlcl9wZXJjZW50GAMgASgNSAJSEW11c2ljVW5kZXJQZXJjZW50iAEBQgoKCF9lbmFibGVkQh'
-    'EKD192b2x1bWVfcGVyY2VudEIWChRfbXVzaWNfdW5kZXJfcGVyY2VudA==');
+    'bmRlcl9wZXJjZW50GAMgASgNSAJSEW11c2ljVW5kZXJQZXJjZW50iAEBEiIKCmxhbmVfaGludH'
+    'MYBCABKAhIA1IJbGFuZUhpbnRziAEBQgoKCF9lbmFibGVkQhEKD192b2x1bWVfcGVyY2VudEIW'
+    'ChRfbXVzaWNfdW5kZXJfcGVyY2VudEINCgtfbGFuZV9oaW50cw==');
 
 @$core.Deprecated('Use routeDescriptor instead')
 const Route$json = {

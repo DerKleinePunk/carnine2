@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 use crate::audio_engine::{AudioEngine, Playback};
 use crate::audio_mixer::{AudioMixer, SourceId, CHANNELS, SURROUND_CHANNELS};
@@ -75,30 +75,30 @@ pub struct CpalAudioEngine {
 }
 
 impl CpalAudioEngine {
-    /// Opens the default output device with `channels`, or with its own
-    /// default configuration when none is given. The card of `[audio]
-    /// output_card` (#48) reaches it as ALSA's `default` through
-    /// `ALSA_PCM_CARD`, set in `main` before any thread runs.
+    /// Opens the output device with `channels`, or with its own default
+    /// configuration when none is given: the card of `[audio] output_card`
+    /// (#48, in `ALSA_PCM_CARD` since `main`) by its own name, else ALSA's
+    /// `default`.
     pub fn new(channels: Option<u16>, rear_level: f32) -> Result<Self> {
         let host = cpal::default_host();
-        let device = host
-            .default_output_device()
-            .context("no default cpal output device")?;
+        let device = output_device(&host)?;
         let supported = match channels {
-            None => device
-                .default_output_config()
-                .context("failed to read cpal output configuration")?,
+            None => default_output_config(&device)?,
             Some(wanted) => output_config_with_channels(&device, wanted)?,
         };
-        let sample_rate = supported.sample_rate().0;
+        let sample_rate = supported.sample_rate();
         let channels = supported.channels() as usize;
+        let mut config = supported.config();
+        config.buffer_size =
+            buffer_size_for(sample_rate, period_milliseconds(), supported.buffer_size());
+        let buffer_size = config.buffer_size;
         let (command_sender, command_receiver) = mpsc::channel();
         let mixer = AudioMixer::new(sample_rate, FADE_MILLISECONDS);
         let slot: StreamSlot = Arc::new(Mutex::new(None));
         let fault = Arc::new(StreamFault::default());
         let stream = build_stream(
             &device,
-            &supported.config(),
+            config,
             supported.sample_format(),
             OutputLayout {
                 channels,
@@ -115,6 +115,7 @@ impl CpalAudioEngine {
             sample_rate,
             channels,
             sample_format = ?supported.sample_format(),
+            ?buffer_size,
             "cpal audio output stream started"
         );
         *slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(stream);
@@ -127,6 +128,130 @@ impl CpalAudioEngine {
         })
     }
 }
+
+/// `audio_output::ALSA_PCM_CARD`, spelled out because the spikes in
+/// `examples/` build this file without the rest of the crate.
+const ALSA_PCM_CARD: &str = "ALSA_PCM_CARD";
+
+/// The device to play on. With a configured card (`ALSA_PCM_CARD`, set in
+/// `main` from `[audio] output_card` only when the card is there) it is
+/// opened by its own ALSA name: `ALSA_PCM_CARD` alone only reaches alsa-lib's
+/// card-dependent `default`, and an image that defines `pcm.!default`
+/// itself - the AC-3 chain's `/etc/asound.conf` into the Loopback - kept the
+/// sound there while the volume went to the chosen card (#250, jeep-pi
+/// 2026-11-27). Without a card, or when none of its names is listed, ALSA's
+/// `default` as before.
+fn output_device(host: &cpal::Host) -> Result<cpal::Device> {
+    if let Ok(card) = std::env::var(ALSA_PCM_CARD) {
+        let devices: Vec<(String, cpal::Device)> = host
+            .output_devices()
+            .map(|devices| {
+                devices
+                    .filter_map(|device| Some((device.id().ok()?.id().to_string(), device)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let names: Vec<&str> = devices.iter().map(|(name, _)| name.as_str()).collect();
+        match card_device_index(&names, &card) {
+            Some(index) => {
+                let (name, device) = devices.into_iter().nth(index).expect("index from the list");
+                info!(card, device = %name, "cpal opens the configured card by name");
+                return Ok(device);
+            }
+            None => warn!(
+                card,
+                devices = ?names,
+                "no ALSA device of the configured card to open by name, playing on default"
+            ),
+        }
+    }
+    host.default_output_device()
+        .context("no default cpal output device")
+}
+
+/// Which of the ALSA device `names` belongs to `card`, best first: the
+/// card's `default` (its own configuration, e.g. the softvol `PCM` of the
+/// Pi's HDMI), `sysdefault`, then `plughw` (only format conversion).
+fn card_device_index(names: &[&str], card: &str) -> Option<usize> {
+    const PREFERRED: [&str; 3] = ["default", "sysdefault", "plughw"];
+    let wanted = format!("CARD={card}");
+    PREFERRED.iter().find_map(|prefix| {
+        names.iter().position(|name| {
+            name.split_once(':').is_some_and(|(kind, rest)| {
+                kind == *prefix && rest.split(',').any(|part| part == wanted)
+            })
+        })
+    })
+}
+
+/// Whether a failed `pause` only means the device cannot pause. cpal 0.16
+/// ignored that; 0.18 reports it (`UnsupportedOperation`), e.g. for the Pi's
+/// headphone jack (bcm2835), where the shutdown pause then has nothing to do.
+fn pause_unsupported(error: &cpal::Error) -> bool {
+    error.kind() == cpal::ErrorKind::UnsupportedOperation
+}
+
+/// Length of one ALSA period. cpal rings two periods, so 50 ms gives the
+/// 100 ms buffer cpal 0.16 asked ALSA for (25 ms periods, 100 ms buffer).
+/// cpal 0.18 keeps the device's period with only two periods by default,
+/// and on carnine-pc that underran whenever the callback came late, e.g.
+/// when an announcement source was dropped or speech was being synthesized
+/// (#240, listening test 2026-11-27).
+const PERIOD_MILLISECONDS: u32 = 50;
+
+/// The period length, overridable for listening tests through
+/// `CARNINE_AUDIO_PERIOD_MS` (5 to 500 ms; anything else is ignored).
+fn period_milliseconds() -> u32 {
+    period_from(std::env::var("CARNINE_AUDIO_PERIOD_MS").ok().as_deref())
+}
+
+/// [`period_milliseconds`] from the variable's value, if set.
+fn period_from(value: Option<&str>) -> u32 {
+    value
+        .and_then(|value| value.trim().parse::<u32>().ok())
+        .filter(|ms| (5..=500).contains(ms))
+        .unwrap_or(PERIOD_MILLISECONDS)
+}
+
+/// A fixed period of `period_ms` at `sample_rate`, kept within the range
+/// the device reports; the device's own choice when it reports none.
+fn buffer_size_for(
+    sample_rate: u32,
+    period_ms: u32,
+    supported: &cpal::SupportedBufferSize,
+) -> cpal::BufferSize {
+    let frames = (u64::from(sample_rate) * u64::from(period_ms) / 1000) as u32;
+    match supported {
+        cpal::SupportedBufferSize::Range { min, max } => {
+            cpal::BufferSize::Fixed(frames.clamp(*min, (*max).max(*min)))
+        }
+        cpal::SupportedBufferSize::Unknown => cpal::BufferSize::Default,
+    }
+}
+
+/// The device's default configuration when the stream can write its sample
+/// format. Since cpal 0.18 the default may be I32 or I24 on precise
+/// hardware; then the same channels and rate in a format of ours.
+fn default_output_config(device: &cpal::Device) -> Result<cpal::SupportedStreamConfig> {
+    let default = device
+        .default_output_config()
+        .context("failed to read cpal output configuration")?;
+    if WRITABLE_FORMATS.contains(&default.sample_format()) {
+        return Ok(default);
+    }
+    let ranges: Vec<_> = device
+        .supported_output_configs()
+        .context("failed to list cpal output configurations")?
+        .collect();
+    choose_output_config(&ranges, default.channels(), default.sample_rate())
+}
+
+/// The sample formats the stream writes, best first.
+const WRITABLE_FORMATS: [cpal::SampleFormat; 3] = [
+    cpal::SampleFormat::F32,
+    cpal::SampleFormat::I16,
+    cpal::SampleFormat::U16,
+];
 
 /// A configuration of `device` with exactly `channels`, at 48 kHz when the
 /// device takes it; see [`choose_output_config`]. 48 kHz is what the AC-3
@@ -155,20 +280,16 @@ fn choose_output_config(
     preferred_rate: u32,
 ) -> Result<cpal::SupportedStreamConfig> {
     let holds = |range: &cpal::SupportedStreamConfigRange, rate: u32| {
-        (range.min_sample_rate().0..=range.max_sample_rate().0).contains(&rate)
+        (range.min_sample_rate()..=range.max_sample_rate()).contains(&rate)
     };
-    for format in [
-        cpal::SampleFormat::F32,
-        cpal::SampleFormat::I16,
-        cpal::SampleFormat::U16,
-    ] {
+    for format in WRITABLE_FORMATS {
         let usable: Vec<_> = ranges
             .iter()
             .filter(|range| range.channels() == channels && range.sample_format() == format)
             .collect();
         for rate in [preferred_rate, 48_000] {
             if let Some(range) = usable.iter().find(|range| holds(range, rate)) {
-                return Ok(range.with_sample_rate(cpal::SampleRate(rate)));
+                return Ok(range.with_sample_rate(rate));
             }
         }
         if let Some(range) = usable.first() {
@@ -181,11 +302,31 @@ fn choose_output_config(
 /// The cpal error callback: logs the first error, then drops the stream on
 /// a thread of its own - dropping it joins cpal's worker, which is the
 /// thread running this callback - so the error loop stops.
+///
+/// An underrun (xrun) is no fault: since cpal 0.18 ALSA reports each one
+/// here and recovers by itself. Dropping the stream then would silence the
+/// output after every hiccup under load. Only the first is logged at warn,
+/// every further [`XRUN_LOG_EVERY`]th at debug.
+/// How often further underruns are noted (at debug).
+const XRUN_LOG_EVERY: u64 = 100;
+
 fn stream_error_handler(
     fault: Arc<StreamFault>,
     slot: StreamSlot,
-) -> impl FnMut(cpal::StreamError) + Send + 'static {
+) -> impl FnMut(cpal::Error) + Send + 'static {
+    let mut xruns: u64 = 0;
     move |stream_error| {
+        if stream_error.kind() == cpal::ErrorKind::Xrun {
+            xruns += 1;
+            if xruns == 1 {
+                warn!(error = %stream_error, "cpal audio output underrun (xrun), recovered by cpal");
+            } else if xruns.is_multiple_of(XRUN_LOG_EVERY) {
+                info!(xruns, "cpal audio output underruns so far");
+            } else {
+                debug!(xruns, "cpal audio output underrun (xrun)");
+            }
+            return;
+        }
         if !fault.record() {
             return;
         }
@@ -262,10 +403,13 @@ impl AudioEngine for CpalAudioEngine {
         let Some(stream) = stream.as_ref() else {
             return Ok(());
         };
-        stream
-            .pause()
-            .context("failed to pause cpal output stream")?;
-        info!("cpal audio output stream paused for shutdown");
+        match stream.pause() {
+            Ok(()) => info!("cpal audio output stream paused for shutdown"),
+            Err(error) if pause_unsupported(&error) => {
+                debug!(%error, "the output device cannot pause; left running for shutdown");
+            }
+            Err(error) => return Err(error).context("failed to pause cpal output stream"),
+        }
         Ok(())
     }
 
@@ -386,12 +530,12 @@ impl OutputLayout {
 
 fn build_stream(
     device: &cpal::Device,
-    config: &cpal::StreamConfig,
+    config: cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
     layout: OutputLayout,
     mixer: AudioMixer,
     command_receiver: Receiver<MixerCommand>,
-    on_error: impl FnMut(cpal::StreamError) + Send + 'static,
+    on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream> {
     match sample_format {
         cpal::SampleFormat::F32 => {
@@ -409,11 +553,11 @@ fn build_stream(
 
 fn build_typed_stream<T>(
     device: &cpal::Device,
-    config: &cpal::StreamConfig,
+    config: cpal::StreamConfig,
     layout: OutputLayout,
     mut mixer: AudioMixer,
     command_receiver: Receiver<MixerCommand>,
-    on_error: impl FnMut(cpal::StreamError) + Send + 'static,
+    on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream>
 where
     T: cpal::SizedSample + cpal::FromSample<f32>,
@@ -547,6 +691,97 @@ pub(crate) fn engine_with_null_output(
 
 #[cfg(test)]
 mod tests {
+    /// `CARNINE_AUDIO_PERIOD_MS` takes 5 to 500 ms; unset, out of range or
+    /// not a number keeps the fixed 50 ms.
+    #[test]
+    fn the_period_override_takes_only_sensible_values() {
+        use super::{period_from, PERIOD_MILLISECONDS};
+        assert_eq!(period_from(None), PERIOD_MILLISECONDS);
+        assert_eq!(period_from(Some("20")), 20);
+        assert_eq!(period_from(Some(" 100\n")), 100);
+        assert_eq!(period_from(Some("5")), 5);
+        assert_eq!(period_from(Some("500")), 500);
+        for ignored in ["4", "501", "0", "-20", "20ms", "", "abc"] {
+            assert_eq!(
+                period_from(Some(ignored)),
+                PERIOD_MILLISECONDS,
+                "{ignored:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_card_variable_is_the_one_main_sets() {
+        assert_eq!(super::ALSA_PCM_CARD, crate::audio_output::ALSA_PCM_CARD);
+    }
+
+    #[test]
+    fn the_configured_card_is_opened_by_its_own_name() {
+        // As cpal 0.18 lists them on a Pi with the AC-3 chain (#250).
+        let names = [
+            "default",
+            "plughw:CARD=Headphones,DEV=0",
+            "sysdefault:CARD=Headphones,DEV=0",
+            "default:CARD=vc4hdmi0,DEV=0",
+            "default:CARD=Headphones,DEV=0",
+            "hw:CARD=Headphones,DEV=0",
+        ];
+        assert_eq!(super::card_device_index(&names, "Headphones"), Some(4));
+        assert_eq!(super::card_device_index(&names, "vc4hdmi0"), Some(3));
+        assert_eq!(
+            super::card_device_index(&names[..3], "Headphones"),
+            Some(2),
+            "sysdefault before plughw"
+        );
+        assert_eq!(
+            super::card_device_index(&names[..2], "Headphones"),
+            Some(1),
+            "plughw as the last resort, never hw"
+        );
+        assert_eq!(super::card_device_index(&names, "Loopback"), None);
+        assert_eq!(
+            super::card_device_index(&["default:CARD=Headphones2,DEV=0"], "Headphones"),
+            None,
+            "the whole card name"
+        );
+    }
+
+    #[test]
+    fn a_device_that_cannot_pause_is_no_shutdown_error() {
+        let unsupported =
+            cpal::Error::with_message(cpal::ErrorKind::UnsupportedOperation, "no pause");
+        assert!(super::pause_unsupported(&unsupported));
+        let lost = cpal::Error::new(cpal::ErrorKind::DeviceNotAvailable);
+        assert!(!super::pause_unsupported(&lost));
+    }
+
+    #[test]
+    fn the_period_is_fifty_milliseconds_within_the_device_range() {
+        let range = cpal::SupportedBufferSize::Range {
+            min: 64,
+            max: 65_536,
+        };
+        assert_eq!(
+            super::buffer_size_for(48_000, 50, &range),
+            cpal::BufferSize::Fixed(2_400)
+        );
+        assert_eq!(
+            super::buffer_size_for(44_100, 50, &range),
+            cpal::BufferSize::Fixed(2_205)
+        );
+        let small = cpal::SupportedBufferSize::Range {
+            min: 64,
+            max: 1_024,
+        };
+        assert_eq!(
+            super::buffer_size_for(48_000, 50, &small),
+            cpal::BufferSize::Fixed(1_024)
+        );
+        assert_eq!(
+            super::buffer_size_for(48_000, 50, &cpal::SupportedBufferSize::Unknown),
+            cpal::BufferSize::Default
+        );
+    }
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex};
 
@@ -602,8 +837,8 @@ mod tests {
     ) -> cpal::SupportedStreamConfigRange {
         cpal::SupportedStreamConfigRange::new(
             channels,
-            cpal::SampleRate(min),
-            cpal::SampleRate(max),
+            min,
+            max,
             cpal::SupportedBufferSize::Unknown,
             format,
         )
@@ -625,7 +860,7 @@ mod tests {
 
         assert_eq!(chosen.channels(), 4);
         assert_eq!(chosen.sample_format(), I16, "i16 before u16, I8 never");
-        assert_eq!(chosen.sample_rate().0, 44_100, "the device's default rate");
+        assert_eq!(chosen.sample_rate(), 44_100, "the device's default rate");
 
         let with_f32 = [range(4, 4_000, 192_000, I16), range(4, 4_000, 192_000, F32)];
         assert_eq!(
@@ -643,16 +878,14 @@ mod tests {
         assert_eq!(
             super::choose_output_config(&only_48k, 4, 44_100)
                 .unwrap()
-                .sample_rate()
-                .0,
+                .sample_rate(),
             48_000
         );
         let only_96k = [range(4, 96_000, 96_000, I16)];
         assert_eq!(
             super::choose_output_config(&only_96k, 4, 44_100)
                 .unwrap()
-                .sample_rate()
-                .0,
+                .sample_rate(),
             96_000
         );
     }
@@ -707,11 +940,28 @@ mod tests {
         let mut handler = stream_error_handler(Arc::clone(&fault), Arc::new(Mutex::new(None)));
 
         for _ in 0..10_000 {
-            handler(cpal::StreamError::DeviceNotAvailable);
+            handler(cpal::ErrorKind::DeviceNotAvailable.into());
         }
 
         assert!(fault.is_broken());
         assert_eq!(fault.errors(), 10_000);
+    }
+
+    /// cpal 0.18 reports every ALSA underrun to the error callback and
+    /// recovers by itself; the output must stay up.
+    #[test]
+    fn underruns_leave_the_output_up() {
+        let fault = Arc::new(StreamFault::default());
+        let mut handler = stream_error_handler(Arc::clone(&fault), Arc::new(Mutex::new(None)));
+
+        for _ in 0..1_000 {
+            handler(cpal::ErrorKind::Xrun.into());
+        }
+        assert!(!fault.is_broken());
+        assert_eq!(fault.errors(), 0);
+
+        handler(cpal::ErrorKind::DeviceNotAvailable.into());
+        assert!(fault.is_broken(), "a lost device still counts");
     }
 
     #[test]

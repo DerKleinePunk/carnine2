@@ -25,13 +25,13 @@ use carnine::{
     GetLocationNameRequest, GetPlaylistRequest, GetReplayRouteRequest, ImportMusicVolumeRequest,
     InstallSettingChange, InstallSettings, LatLon, LibraryEventType, NavigationStatus,
     PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PositionFix, PositionSourceKind,
-    PowerSupplyState, PowerSupplyStatus, PrepareAnnouncementsRequest, RemovePlaylistEntryRequest,
-    RenamePlaylistRequest, RepeatMode, RescanMediaRequest, ReverseGear, ReverseGearStatus, Route,
-    SaveInstallSettingsRequest, SearchMediaRequest, SearchPlacesRequest, SeekRequest,
-    SetDisplayBrightnessRequest, SetExitPasswordRequest, SetRepeatModeRequest,
-    SetReverseGearRequest, SetShuffleModeRequest, SetTrackRecordingRequest,
-    SetVoiceSettingsRequest, SetVolumeRequest, SystemMetrics, ThermalStatus, UiState,
-    VoiceSettings,
+    PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus,
+    PrepareAnnouncementsRequest, RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode,
+    RescanMediaRequest, ReverseGear, ReverseGearStatus, Route, SaveInstallSettingsRequest,
+    SearchMediaRequest, SearchPlacesRequest, SeekRequest, SetDisplayBrightnessRequest,
+    SetExitPasswordRequest, SetRepeatModeRequest, SetReverseGearRequest, SetShuffleModeRequest,
+    SetTrackRecordingRequest, SetVoiceSettingsRequest, SetVolumeRequest, SystemMetrics,
+    ThermalStatus, UiState, VoiceSettings,
 };
 
 #[tokio::main]
@@ -94,6 +94,8 @@ async fn main() -> Result<()> {
         "brightness" => get_display_brightness(&endpoint).await?,
         "set-brightness" => set_display_brightness(&endpoint).await?,
         "power-supply-stream" => stream_power_supply_status(&endpoint).await?,
+        "licenses" => get_licenses(&endpoint).await?,
+        "power-supply-service" => set_power_supply_service_mode(&endpoint).await?,
         "reverse-gear" => get_reverse_gear(&endpoint).await?,
         "reverse-gear-stream" => stream_reverse_gear(&endpoint).await?,
         "set-reverse-gear" => set_reverse_gear(&endpoint).await?,
@@ -147,10 +149,15 @@ async fn play_playlist(client: &mut MediaServiceClient<Channel>) -> Result<()> {
 async fn play_queue_entry(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     let index = env::args()
         .nth(3)
-        .context("queue-entry requires a zero-based queue index")?
+        .context("queue-entry requires a zero-based queue index [playlist id]")?
         .parse::<u32>()?;
+    // Optional: the playlist the index belongs to (#251), 0 or left out skips the check.
+    let playlist_id = match env::args().nth(4) {
+        Some(value) => value.parse::<u64>()?,
+        None => 0,
+    };
     let response = client
-        .play_queue_entry(PlayQueueEntryRequest { index })
+        .play_queue_entry(PlayQueueEntryRequest { index, playlist_id })
         .await?
         .into_inner();
     println!("{}: {}", response.success, response.message);
@@ -863,11 +870,12 @@ async fn announce(endpoint: &str) -> Result<()> {
 
 fn print_voice_settings(settings: &VoiceSettings) {
     println!(
-        "available={} enabled={} volume={}% music_under={}% voice={}",
+        "available={} enabled={} volume={}% music_under={}% lane_hints={} voice={}",
         settings.available,
         settings.enabled,
         settings.volume_percent,
         settings.music_under_percent,
+        settings.lane_hints,
         settings.voice
     );
 }
@@ -881,7 +889,7 @@ async fn get_voice_settings(endpoint: &str) -> Result<()> {
 
 /// `set-voice-settings [on|off|-] [volume 0-100|-] [music_under 0-100]`.
 async fn set_voice_settings(endpoint: &str) -> Result<()> {
-    let usage = "usage: media_grpc_client [endpoint] set-voice-settings [on|off|-] [volume 0-100|-] [music_under 0-100]";
+    let usage = "usage: media_grpc_client [endpoint] set-voice-settings [on|off|-] [volume 0-100|-] [music_under 0-100|-] [lane-hints on|off]";
     let enabled = match env::args().nth(3).as_deref() {
         Some("on") => Some(true),
         Some("off") => Some(false),
@@ -896,12 +904,19 @@ async fn set_voice_settings(endpoint: &str) -> Result<()> {
     };
     let volume_percent = level(4)?;
     let music_under_percent = level(5)?;
+    let lane_hints = match env::args().nth(6).as_deref() {
+        Some("on") => Some(true),
+        Some("off") => Some(false),
+        Some("-") | None => None,
+        Some(other) => bail!("unknown lane hints state: {other}\n{usage}"),
+    };
     let mut client = NavigationServiceClient::<Channel>::connect(endpoint.to_string()).await?;
     let settings = client
         .set_voice_settings(SetVoiceSettingsRequest {
             enabled,
             volume_percent,
             music_under_percent,
+            lane_hints,
         })
         .await?
         .into_inner();
@@ -1117,9 +1132,50 @@ fn print_position(fix: &PositionFix) {
     }
 }
 
+/// `licenses [full]`: the licence documents the backend hands out, one line
+/// each with package, title and size; `full` prints the texts too.
+async fn get_licenses(endpoint: &str) -> Result<()> {
+    let full = env::args().nth(3).as_deref() == Some("full");
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let list = client.get_licenses(Empty {}).await?.into_inner();
+    if list.documents.is_empty() {
+        println!("no licence documents installed");
+    }
+    for document in list.documents {
+        println!(
+            "{} | {} | {} bytes",
+            document.package,
+            document.title,
+            document.text.len()
+        );
+        if full {
+            println!("{}\n", document.text);
+        }
+    }
+    Ok(())
+}
+
 async fn get_power_supply_status(endpoint: &str) -> Result<()> {
     let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
     let status = client.get_power_supply_status(Empty {}).await?.into_inner();
+    print_power_supply_status(&status);
+    Ok(())
+}
+
+/// `power-supply-service <on|off>`: holds the supply in its service mode
+/// (watchdog off) as the UI does before the maintenance mode, or ends it.
+async fn set_power_supply_service_mode(endpoint: &str) -> Result<()> {
+    let usage = "usage: media_grpc_client [endpoint] power-supply-service <on|off>";
+    let enabled = match env::args().nth(3).context(usage)?.as_str() {
+        "on" => true,
+        "off" => false,
+        _ => bail!(usage),
+    };
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let status = client
+        .set_power_supply_service_mode(PowerSupplyServiceModeRequest { enabled })
+        .await?
+        .into_inner();
     print_power_supply_status(&status);
     Ok(())
 }
@@ -1336,17 +1392,22 @@ fn print_power_supply_status(status: &PowerSupplyStatus) {
         None => "-",
     };
     println!(
-        "connected={} ignition={ignition} state={state} voltage={} alive={} firmware={}",
+        "connected={} ignition={ignition} state={state} voltage={} temperature={} alive={} firmware={} service_mode={}",
         status.connected,
         status
             .input_voltage_volts
             .map(|volts| format!("{volts:.1}V"))
             .unwrap_or_else(|| "-".to_string()),
         status
+            .board_temperature_celsius
+            .map(|celsius| format!("{celsius}°C"))
+            .unwrap_or_else(|| "-".to_string()),
+        status
             .alive_count
             .map(|count| count.to_string())
             .unwrap_or_else(|| "-".to_string()),
         status.firmware_version.as_deref().unwrap_or("-"),
+        status.service_mode,
     );
 }
 
