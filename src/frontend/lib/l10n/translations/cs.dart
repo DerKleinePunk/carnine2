@@ -72,6 +72,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
       'opětovné připojení.',
   AppTextKey.mediaBackendErrorTitle: 'Chyba',
   AppTextKey.mediaBackendErrorDescription: 'Tento požadavek se nezdařil.',
+  AppTextKey.mediaNothingToPlay:
+      'Není co přehrát – vyberte prosím skladbu nebo playlist.',
   AppTextKey.mediaCommandFailed: 'Příkaz se nezdařil',
   AppTextKey.mediaDismiss: 'Zavřít',
   AppTextKey.mediaLibraryTitle: 'Knihovna',

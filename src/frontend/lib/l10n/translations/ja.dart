@@ -68,6 +68,7 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.mediaOfflineDescription: 'バックエンドとの接続が切断されました。自動的に再接続しています。',
   AppTextKey.mediaBackendErrorTitle: 'エラー',
   AppTextKey.mediaBackendErrorDescription: 'このリクエストは失敗しました。',
+  AppTextKey.mediaNothingToPlay: '再生するものがありません。曲またはプレイリストを選択してください。',
   AppTextKey.mediaCommandFailed: 'コマンドが失敗しました',
   AppTextKey.mediaDismiss: '閉じる',
   AppTextKey.mediaLibraryTitle: 'ライブラリ',

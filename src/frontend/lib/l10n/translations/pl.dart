@@ -72,6 +72,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
       'ponowne łączenie.',
   AppTextKey.mediaBackendErrorTitle: 'Błąd',
   AppTextKey.mediaBackendErrorDescription: 'To żądanie nie powiodło się.',
+  AppTextKey.mediaNothingToPlay:
+      'Nie ma nic do odtworzenia – proszę wybrać utwór lub playlistę.',
   AppTextKey.mediaCommandFailed: 'Polecenie nie powiodło się',
   AppTextKey.mediaDismiss: 'Zamknij',
   AppTextKey.mediaLibraryTitle: 'Biblioteka',

@@ -166,7 +166,9 @@ Oben rechts in der Kachel zeigt ein Punkt, ob das Auto weiß, wo es ist:
 Fortschrittsbalken (nur Anzeige, zum Springen dient der Player) und die Knöpfe
 **Vorheriger Titel**, **Wiedergabe/Pause** und **Nächster Titel**. Die Knöpfe
 wirken wie im Player; ein Tipp daneben öffnet **Medien**. Läuft nichts, steht
-„Keine Wiedergabe“ und „Medien öffnen“, die drei Knöpfe sind grau.
+„Keine Wiedergabe“ und „Medien öffnen“; **Vorheriger** und **Nächster Titel**
+sind grau, **Wiedergabe** fragt das Backend und sagt sonst kurz „Nichts zum
+Abspielen …“ (#252).
 
 **Schnellschalter.** Die Kachel zeigt bis zu vier Schalter in der Reihenfolge
 der Seite Technik, Regler überspringt sie. Die Schalter sehen aus und wirken

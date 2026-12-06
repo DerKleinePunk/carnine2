@@ -68,6 +68,7 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.mediaOfflineDescription: '与后端的连接已中断，正在自动重新连接。',
   AppTextKey.mediaBackendErrorTitle: '错误',
   AppTextKey.mediaBackendErrorDescription: '此请求失败。',
+  AppTextKey.mediaNothingToPlay: '没有可播放的内容，请选择曲目或播放列表。',
   AppTextKey.mediaCommandFailed: '指令执行失败',
   AppTextKey.mediaDismiss: '关闭',
   AppTextKey.mediaLibraryTitle: '音乐库',

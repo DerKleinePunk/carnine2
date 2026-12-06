@@ -86,6 +86,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/a.mp3',
           position: Duration.zero,
+          playlistId: 5,
         ),
         message: 'playback started',
       ),

@@ -28,7 +28,7 @@ Warteschlange.
 | ![Symbol Zufall](bilder/symbole/shuffle.svg) **Zufall** | Zufallswiedergabe an/aus | an = leuchtet, mit Punkt darunter. **Blass, mit einem Ring statt des Punkts**: Zufall ist an, hat aber keine Wirkung, weil gleichzeitig **Wiederholung: aktueller Titel** gilt (siehe unten) |
 | ![Symbol Zurück](bilder/symbole/skip_previous.svg) **Zurück** | ab 3 s Spielzeit: Titel von vorn; sonst vorheriger Titel | ab 3 s immer aktiv, auch auf dem ersten Titel und bei Einzeltiteln. Darunter nur, wenn es einen vorherigen gibt: bei Wiederholung des Titels derselbe, bei Wiederholung der Playlist der letzte, bei Zufall der zuvor gespielte (#33) |
 | ![Symbol −30 s](bilder/symbole/replay_30.svg) **−30 s** | 30 Sekunden zurück | am Titelanfang bleibt es bei 0:00 |
-| ![Symbol Wiedergabe](bilder/symbole/play_arrow.svg) ![Symbol Pause](bilder/symbole/pause.svg) **Wiedergabe/Pause** | pausieren bzw. fortsetzen | grau, wenn kein Titel geladen ist |
+| ![Symbol Wiedergabe](bilder/symbole/play_arrow.svg) ![Symbol Pause](bilder/symbole/pause.svg) **Wiedergabe/Pause** | pausieren bzw. fortsetzen; nach **Stopp** startet der letzte Titel von vorn | immer antippbar (außer solange ein Befehl läuft). Hat das Backend gar keinen Titel, steht kurz „Nichts zum Abspielen – bitte einen Titel oder eine Playlist wählen.“ (#252) |
 | ![Symbol +30 s](bilder/symbole/forward_30.svg) **+30 s** | 30 Sekunden vor | nicht über das Titelende hinaus |
 | ![Symbol Weiter](bilder/symbole/skip_next.svg) **Weiter** | nächster Titel | am Ende der Warteschlange gesperrt, außer Wiederholung ist an |
 | ![Symbol Wiederholung](bilder/symbole/repeat.svg) **Wiederholung** | jedes Antippen schaltet weiter: **aus → Playlist → aktueller Titel → aus** | aus = grau; Playlist = ![Symbol Wiederholung](bilder/symbole/repeat.svg) leuchtet; aktueller Titel = ![Symbol Titel wiederholen](bilder/symbole/repeat_one.svg) leuchtet |
@@ -73,6 +73,10 @@ Die Warteschlange steht rechts im Player (Bild oben am Anfang des Kapitels).
 
 - **NÄCHSTE TITEL** listet die Warteschlange; der laufende Titel ist
   eingerahmt. **Antippen eines Eintrags springt zu diesem Titel.**
+- Läuft ein Einzeltitel (aus der Bibliothek oder von außen gestartet), steht
+  nur er in der Liste, nicht mehr die Playlist davor. Spielt das Backend
+  inzwischen eine andere Liste als die angezeigte, startet ein Tipp nichts;
+  die Liste wird dann still neu geladen, und der nächste Tipp gilt (#252).
 - Die Liste folgt dem laufenden Titel: Er steht als zweite Zeile, darüber der
   Titel davor, darunter die nächsten. Das gilt beim Öffnen der Seite, beim
   Ausklappen der Warteschlange, bei einer neuen Playlist und bei jedem
@@ -224,7 +228,7 @@ Erscheinen oben auf der Medienseite.
 | **ffmpeg fehlt** (rotes Warndreieck) | Das Backend kann ffprobe/ffmpeg nicht starten. Titel werden dann ohne Interpret, Dauer und Cover eingelesen. | **RESCAN** startet einen neuen Scan, das Banner verschwindet dabei. Fehlt ffmpeg weiter, kommt es zurück. Nach einem Neustart des Backends mit installiertem ffmpeg verschwindet es von selbst (#83). Es lässt sich nicht schließen. |
 | **USB-Stick „…“ gefunden – n Titel übernehmen?** | Stick mit dem Volume-Label **MUSIK** und passenden Dateien steckt | **ÜBERNEHMEN** kopiert die Titel und liest danach neu ein (Fortschritt in der Bibliothek); **SCHLIESSEN** verwirft den Hinweis. Verschwindet von selbst nur, wenn der Stick abgezogen wird; steckt man ihn wieder ein, kommt der Hinweis erneut. |
 | „Kein Audio-Ausgang – bitte den Tonausgang prüfen (HDMI oder Klinke)“ (rote Zeile unter der Kopfleiste, auf jeder Seite) | Das Backend hat keinen Tonausgang, siehe [ohne Audio-Gerät](verhalten.md#ohne-audio-gerät), auch wenn der Ton während der Wiedergabe abreißt; der Player pausiert dann (#56, #59) | kein Knopf; verschwindet von selbst, sobald ein Ausgang da ist |
-| **Befehl fehlgeschlagen** / **Kein weiterer Titel in der Warteschlange** (Fehlersymbol) | Eine Taste des Players ging nicht durch, z. B. **Weiter** ohne Antwort vom Backend; der zweite Text bei **Weiter**/**Zurück** am Ende der Warteschlange (#32) | **SCHLIESSEN**, sonst nach 4 s weg |
+| **Befehl fehlgeschlagen** / **Kein weiterer Titel in der Warteschlange** / **Nichts zum Abspielen – bitte einen Titel oder eine Playlist wählen.** (Fehlersymbol) | Eine Taste des Players ging nicht durch, z. B. **Weiter** ohne Antwort vom Backend; der zweite Text bei **Weiter**/**Zurück** am Ende der Warteschlange (#32); der dritte bei **Wiedergabe**, wenn das Backend keinen Titel hat (#252) | **SCHLIESSEN**, sonst nach 4 s weg |
 
 ![Banner „ffmpeg fehlt: Titel werden ohne Interpret, Dauer und Cover eingelesen …“ mit RESCAN über dem Player](bilder/medien-ffmpeg-fehlt.png)
 

@@ -52,7 +52,7 @@ abstract class MediaRepository {
   /// backend is now). The new position arrives on the player event stream.
   Future<void> seek(Duration delta);
   Future<void> restartCurrentTrack();
-  Future<void> playQueueEntry(int index);
+  Future<void> playQueueEntry(int index, {int? playlistId});
 
   /// Sets the active queue's repeat mode. The result reaches the UI through
   /// the next `PlayerState` on the player event stream, not this call's

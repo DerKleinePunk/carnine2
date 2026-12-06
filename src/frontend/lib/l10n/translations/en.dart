@@ -69,6 +69,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
       'The connection to the backend was lost. Reconnecting automatically.',
   AppTextKey.mediaBackendErrorTitle: 'Error',
   AppTextKey.mediaBackendErrorDescription: 'This request failed.',
+  AppTextKey.mediaNothingToPlay:
+      'Nothing to play – please choose a track or a playlist.',
   AppTextKey.mediaCommandFailed: 'Command failed',
   AppTextKey.mediaDismiss: 'Dismiss',
   AppTextKey.mediaLibraryTitle: 'Library',

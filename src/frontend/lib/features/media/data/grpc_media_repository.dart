@@ -210,11 +210,12 @@ class GrpcMediaRepository implements MediaRepository {
   }
 
   @override
-  Future<void> playQueueEntry(int index) {
+  Future<void> playQueueEntry(int index, {int? playlistId}) {
     return _command(
       'PlayQueueEntry',
       () => _channel.stub.playQueueEntry(
-        PlayQueueEntryRequest(index: index),
+        // 0 (a loose track) skips the backend's check (#252).
+        PlayQueueEntryRequest(index: index, playlistId: Int64(playlistId ?? 0)),
         options: CallOptions(timeout: _commandTimeout),
       ),
     );

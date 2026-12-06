@@ -13,6 +13,7 @@ import 'package:carnine_frontend/features/dashboard/presentation/thermal_warning
 import 'package:carnine_frontend/features/dashboard/presentation/widgets/home/home_content.dart';
 import 'package:carnine_frontend/features/maps/data/navigation_channel.dart';
 import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart';
+import 'package:carnine_frontend/features/media/domain/media_backend_exception.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_availability.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_library_track.dart';
 import 'package:carnine_frontend/features/media/domain/models/player_event_update.dart';
@@ -258,7 +259,7 @@ void main() {
   });
 
   group('the music tile', () {
-    _test('without a track it says so and the buttons are grey', (
+    _test('without a track it says so; skipping is grey, play is not', (
       tester,
     ) async {
       await _open(tester);
@@ -270,10 +271,40 @@ void main() {
       );
       expect(buttons, hasLength(2));
       expect(buttons.every((button) => !button.isEnabled), isTrue);
+      // Play asks the backend, which says why nothing plays (#252).
       expect(
         tester.widget<PlayPauseButton>(find.byType(PlayPauseButton)).isEnabled,
-        isFalse,
+        isTrue,
       );
+    });
+
+    _test('play without a track: the answer of the backend stands in the tile', (
+      tester,
+    ) async {
+      final rig = await _open(tester);
+      await rig.media.start();
+      // Its loading is done before the next call fails.
+      await tester.pumpAndSettle();
+      rig.mediaRepository.nextError = const MediaBackendException(
+        MediaErrorKind.precondition,
+        'nothing to play: choose a track or a playlist',
+      );
+
+      await tester.tap(find.byType(PlayPauseButton));
+      await tester.pump();
+
+      expect(rig.mediaRepository.commands, ['play:']);
+      expect(
+        find.text(
+          'Nichts zum Abspielen – bitte einen Titel oder eine Playlist wählen.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Medien öffnen'), findsNothing);
+      expect(rig.opened, isEmpty, reason: 'the tap did not open Medien');
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.text('Medien öffnen'), findsOneWidget);
     });
 
     _test('a tap opens the media page', (tester) async {
@@ -608,6 +639,30 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('every language fits the message of the music tile', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      _test('${locale.languageCode}: nothing to play', (tester) async {
+        final rig = await _open(tester, locale: locale);
+        await rig.media.start();
+        await tester.pumpAndSettle();
+        rig.mediaRepository.nextError = const MediaBackendException(
+          MediaErrorKind.precondition,
+          'nothing to play: choose a track or a playlist',
+        );
+
+        await tester.tap(find.byType(PlayPauseButton));
+        await tester.pump();
+
+        expect(
+          find.byKey(const ValueKey('music-tile-message')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(seconds: 5));
       });
     }
   });

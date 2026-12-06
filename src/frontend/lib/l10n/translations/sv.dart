@@ -70,6 +70,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
       'Anslutningen till backend bröts. Återansluter automatiskt.',
   AppTextKey.mediaBackendErrorTitle: 'Fel',
   AppTextKey.mediaBackendErrorDescription: 'Denna begäran misslyckades.',
+  AppTextKey.mediaNothingToPlay:
+      'Inget att spela – välj ett spår eller en spellista.',
   AppTextKey.mediaCommandFailed: 'Kommandot misslyckades',
   AppTextKey.mediaDismiss: 'Stäng',
   AppTextKey.mediaLibraryTitle: 'Bibliotek',

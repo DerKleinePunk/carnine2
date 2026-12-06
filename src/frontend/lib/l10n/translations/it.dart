@@ -72,6 +72,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
       'automatica in corso.',
   AppTextKey.mediaBackendErrorTitle: 'Errore',
   AppTextKey.mediaBackendErrorDescription: 'Questa richiesta non è riuscita.',
+  AppTextKey.mediaNothingToPlay:
+      'Niente da riprodurre – scelga un brano o una playlist.',
   AppTextKey.mediaCommandFailed: 'Comando non riuscito',
   AppTextKey.mediaDismiss: 'Chiudi',
   AppTextKey.mediaLibraryTitle: 'Libreria',

@@ -71,6 +71,8 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
       'A ligação ao backend foi perdida. A religar automaticamente.',
   AppTextKey.mediaBackendErrorTitle: 'Erro',
   AppTextKey.mediaBackendErrorDescription: 'Este pedido falhou.',
+  AppTextKey.mediaNothingToPlay:
+      'Nada para reproduzir – escolha uma faixa ou uma playlist.',
   AppTextKey.mediaCommandFailed: 'Falha no comando',
   AppTextKey.mediaDismiss: 'Fechar',
   AppTextKey.mediaLibraryTitle: 'Biblioteca',

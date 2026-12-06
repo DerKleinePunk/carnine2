@@ -61,7 +61,8 @@ void main() {
   double secondRow(WidgetTester tester, int number) =>
       ((number - 2) * _row).clamp(0.0, position(tester).maxScrollExtent);
 
-  /// The backend says track [number] runs now (paused, so no ticker runs on).
+  /// The backend says track [number] of the playlist loaded last runs now
+  /// (paused, so no ticker runs on).
   void play(int number) {
     repository.playerEventsController.add(
       PlayerEventUpdate(
@@ -70,6 +71,7 @@ void main() {
           status: PlaybackStatus.paused,
           mediaPath: '/music/$number.mp3',
           position: Duration.zero,
+          playlistId: controller.player.queue.playlistId,
         ),
         message: '',
       ),

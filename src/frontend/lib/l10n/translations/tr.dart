@@ -71,6 +71,8 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
       'bağlanılıyor.',
   AppTextKey.mediaBackendErrorTitle: 'Hata',
   AppTextKey.mediaBackendErrorDescription: 'Bu istek başarısız oldu.',
+  AppTextKey.mediaNothingToPlay:
+      'Çalınacak bir şey yok – lütfen bir parça veya çalma listesi seçin.',
   AppTextKey.mediaCommandFailed: 'Komut başarısız oldu',
   AppTextKey.mediaDismiss: 'Kapat',
   AppTextKey.mediaLibraryTitle: 'Kitaplık',

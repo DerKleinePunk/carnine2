@@ -71,6 +71,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
       'újracsatlakozás folyamatban.',
   AppTextKey.mediaBackendErrorTitle: 'Hiba',
   AppTextKey.mediaBackendErrorDescription: 'Ez a kérés sikertelen volt.',
+  AppTextKey.mediaNothingToPlay:
+      'Nincs mit lejátszani – kérjük, válasszon egy számot vagy egy lejátszási listát.',
   AppTextKey.mediaCommandFailed: 'A parancs sikertelen volt',
   AppTextKey.mediaDismiss: 'Bezárás',
   AppTextKey.mediaLibraryTitle: 'Könyvtár',

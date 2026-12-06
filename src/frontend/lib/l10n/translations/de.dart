@@ -71,6 +71,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
       'erneut verbunden.',
   AppTextKey.mediaBackendErrorTitle: 'Fehler',
   AppTextKey.mediaBackendErrorDescription: 'Diese Anfrage ist fehlgeschlagen.',
+  AppTextKey.mediaNothingToPlay:
+      'Nichts zum Abspielen – bitte einen Titel oder eine Playlist wählen.',
   AppTextKey.mediaCommandFailed: 'Befehl fehlgeschlagen',
   // "ss" instead of "ß": toUpperCase() has no uppercase mapping for ß, so
   // the button (always rendered upper-case) would otherwise read

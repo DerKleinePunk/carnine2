@@ -71,6 +71,7 @@ enum AppTextKey {
   mediaBackendErrorTitle,
   mediaBackendErrorDescription,
   mediaCommandFailed,
+  mediaNothingToPlay,
   mediaDismiss,
   mediaLibraryTitle,
   mediaSearchHint,

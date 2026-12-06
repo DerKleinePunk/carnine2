@@ -71,6 +71,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
       'opnieuw verbonden.',
   AppTextKey.mediaBackendErrorTitle: 'Fout',
   AppTextKey.mediaBackendErrorDescription: 'Deze aanvraag is mislukt.',
+  AppTextKey.mediaNothingToPlay:
+      'Niets om af te spelen – kies een nummer of een playlist.',
   AppTextKey.mediaCommandFailed: 'Opdracht mislukt',
   AppTextKey.mediaDismiss: 'Sluiten',
   AppTextKey.mediaLibraryTitle: 'Bibliotheek',

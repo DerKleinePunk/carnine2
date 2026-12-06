@@ -71,6 +71,8 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'forbindelse igen.',
   AppTextKey.mediaBackendErrorTitle: 'Fejl',
   AppTextKey.mediaBackendErrorDescription: 'Denne anmodning mislykkedes.',
+  AppTextKey.mediaNothingToPlay:
+      'Intet at afspille – vælg et nummer eller en playliste.',
   AppTextKey.mediaCommandFailed: 'Kommando mislykkedes',
   AppTextKey.mediaDismiss: 'Luk',
   AppTextKey.mediaLibraryTitle: 'Bibliotek',
