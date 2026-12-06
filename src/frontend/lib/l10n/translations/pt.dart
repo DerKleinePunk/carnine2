@@ -328,6 +328,8 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nenhuma rota encontrada',
   AppTextKey.mapsNoPosition: 'Sem posição GPS',
   AppTextKey.mapsRouteError: 'Não foi possível calcular a rota',
+  AppTextKey.mapsTradeFairNoDestination:
+      'No modo feira não é possível escolher destinos próprios.',
   AppTextKey.mapsSearchNoResults: 'Sem resultados',
   AppTextKey.mapsTypePlace: 'Local',
   AppTextKey.mapsTypeRegion: 'Região',

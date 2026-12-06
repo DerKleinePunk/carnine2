@@ -324,6 +324,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Geen route gevonden',
   AppTextKey.mapsNoPosition: 'Geen GPS-positie',
   AppTextKey.mapsRouteError: 'Route kon niet worden berekend',
+  AppTextKey.mapsTradeFairNoDestination:
+      'In beursmodus zijn geen eigen bestemmingen mogelijk.',
   AppTextKey.mapsSearchNoResults: 'Geen resultaten',
   AppTextKey.mapsTypePlace: 'Plaats',
   AppTextKey.mapsTypeRegion: 'Gebied',

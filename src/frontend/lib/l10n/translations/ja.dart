@@ -290,6 +290,7 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'ルートが見つかりません',
   AppTextKey.mapsNoPosition: 'GPS 位置がありません',
   AppTextKey.mapsRouteError: 'ルートを計算できませんでした',
+  AppTextKey.mapsTradeFairNoDestination: '展示会モードでは独自の目的地を設定できません。',
   AppTextKey.mapsSearchNoResults: '該当なし',
   AppTextKey.mapsTypePlace: '地名',
   AppTextKey.mapsTypeRegion: '地域',

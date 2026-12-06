@@ -92,6 +92,7 @@ NavigationFailure navigationFailureFrom(Object error) {
     StatusCode.unavailable => NavigationFailureKind.offline,
     StatusCode.notFound => NavigationFailureKind.notFound,
     StatusCode.failedPrecondition => NavigationFailureKind.noPosition,
+    StatusCode.permissionDenied => NavigationFailureKind.notAllowed,
     _ => NavigationFailureKind.unknown,
   };
   return NavigationFailure(kind, message);

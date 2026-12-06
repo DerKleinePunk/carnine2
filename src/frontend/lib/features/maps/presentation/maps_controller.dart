@@ -144,6 +144,12 @@ class MapsController extends ChangeNotifier {
   /// while the backend is down.
   bool get demoMode => _status?.demoMode ?? false;
 
+  /// Trade fair mode with the tour driving: no own destination (#174). The
+  /// backend refuses one then as well; "Abbrechen" stays.
+  bool get destinationLocked =>
+      demoMode &&
+      _status?.positionSource == pb.PositionSourceKind.POSITION_SOURCE_REPLAY;
+
   /// What the position source delivers, for the GPS dot of the start page.
   /// [GpsState.none] without a source, and while the backend is down.
   GpsState get gps {

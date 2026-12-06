@@ -317,6 +317,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Trasa nenalezena',
   AppTextKey.mapsNoPosition: 'Žádná poloha GPS',
   AppTextKey.mapsRouteError: 'Trasu nelze vypočítat',
+  AppTextKey.mapsTradeFairNoDestination:
+      'V režimu veletrhu nelze zadat vlastní cíl.',
   AppTextKey.mapsSearchNoResults: 'Žádné výsledky',
   AppTextKey.mapsTypePlace: 'Místo',
   AppTextKey.mapsTypeRegion: 'Oblast',

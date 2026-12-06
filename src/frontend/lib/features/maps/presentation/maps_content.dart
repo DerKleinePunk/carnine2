@@ -259,6 +259,7 @@ class _Overlays extends StatelessWidget {
       message = l10n.text(AppTextKey.mapsSearchNoResults);
     }
     return DestinationSearch(
+      locked: controller.destinationLocked,
       results: controller.results,
       searching: controller.searching,
       message: message,
@@ -332,6 +333,7 @@ class _Overlays extends StatelessWidget {
       NavigationFailureKind.notFound => AppTextKey.mapsNoRouteFound,
       NavigationFailureKind.noPosition => AppTextKey.mapsNoPosition,
       NavigationFailureKind.offline => AppTextKey.mapsRoutingOffline,
+      NavigationFailureKind.notAllowed => AppTextKey.mapsTradeFairNoDestination,
       NavigationFailureKind.unknown => AppTextKey.mapsRouteError,
     };
     return (l10n.text(key), true);

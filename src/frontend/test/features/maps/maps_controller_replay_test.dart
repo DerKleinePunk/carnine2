@@ -440,6 +440,25 @@ void main() {
       await poll();
       expect(controller.demoMode, isFalse);
     });
+
+    test('the destination is locked while the tour drives (#174)', () async {
+      expect(controller.destinationLocked, isFalse, reason: 'no status yet');
+
+      service.replay(lap: 1);
+      await poll();
+      expect(controller.destinationLocked, isTrue);
+
+      service.replay(lap: 1, demo: false);
+      await poll();
+      expect(controller.destinationLocked, isFalse, reason: 'a replay alone');
+
+      service.status = pb.NavigationStatus(
+        positionSource: pb.PositionSourceKind.POSITION_SOURCE_SERIAL,
+        demoMode: true,
+      );
+      await poll();
+      expect(controller.destinationLocked, isFalse, reason: 'no tour drives');
+    });
   });
 
   group('the zoom in the log (#130)', () {

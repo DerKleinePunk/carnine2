@@ -327,6 +327,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nie znaleziono trasy',
   AppTextKey.mapsNoPosition: 'Brak pozycji GPS',
   AppTextKey.mapsRouteError: 'Nie udało się obliczyć trasy',
+  AppTextKey.mapsTradeFairNoDestination:
+      'W trybie targowym nie można wybierać własnych celów.',
   AppTextKey.mapsSearchNoResults: 'Brak wyników',
   AppTextKey.mapsTypePlace: 'Miejscowość',
   AppTextKey.mapsTypeRegion: 'Region',

@@ -330,6 +330,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Keine Route gefunden',
   AppTextKey.mapsNoPosition: 'Keine GPS-Position',
   AppTextKey.mapsRouteError: 'Route konnte nicht berechnet werden',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Im Messe-Modus sind keine eigenen Ziele möglich.',
   AppTextKey.mapsSearchNoResults: 'Keine Treffer',
   AppTextKey.mapsTypePlace: 'Ort',
   AppTextKey.mapsTypeRegion: 'Gebiet',

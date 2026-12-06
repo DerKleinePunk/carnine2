@@ -12,11 +12,16 @@ Widget _harness(
   LatLng? near,
   String? shown,
   ValueChanged<String>? onChanged,
+  bool locked = false,
+  Locale locale = const Locale('de'),
+  OnScreenKeyboardController? keyboard,
 }) {
-  final keyboard = OnScreenKeyboardController();
-  addTearDown(keyboard.dispose);
+  final board = keyboard ?? OnScreenKeyboardController();
+  if (keyboard == null) {
+    addTearDown(board.dispose);
+  }
   return MaterialApp(
-    locale: const Locale('de'),
+    locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: const [
       AppLocalizations.delegate,
@@ -25,13 +30,14 @@ Widget _harness(
       GlobalCupertinoLocalizations.delegate,
     ],
     home: OnScreenKeyboardScope(
-      controller: keyboard,
+      controller: board,
       child: Scaffold(
         body: DestinationSearch(
           results: results,
           searching: false,
           near: near,
           shownDestination: shown,
+          locked: locked,
           onChanged: onChanged ?? (_) {},
           onSelected: (_) {},
         ),
@@ -193,4 +199,98 @@ void main() {
       expect(fieldText(tester), 'Kunsthalle Montez, Honsellstraße');
     });
   });
+
+  group('locked in trade fair mode (#174)', () {
+    const note = 'Im Messe-Modus sind keine eigenen Ziele möglich.';
+
+    testWidgets('the tour destination stands grey, with a lock, no field', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(const [], shown: 'Montez', locked: true),
+      );
+      await tester.pump();
+
+      expect(find.text('Montez'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byIcon(Icons.close), findsNothing, reason: 'no X');
+    });
+
+    testWidgets('a tap opens no keyboard and says why, for a while', (
+      tester,
+    ) async {
+      final keyboard = OnScreenKeyboardController();
+      addTearDown(keyboard.dispose);
+      final searches = <String>[];
+      await tester.pumpWidget(
+        _harness(
+          const [],
+          shown: 'Montez',
+          locked: true,
+          keyboard: keyboard,
+          onChanged: searches.add,
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('destination-locked')));
+      await tester.pump();
+
+      expect(keyboard.isOpen, isFalse);
+      expect(searches, isEmpty);
+      expect(find.text(note), findsOneWidget);
+
+      await tester.pump(DestinationSearch.lockedNoteDuration);
+      expect(find.text(note), findsNothing);
+    });
+
+    testWidgets('after Abbrechen it shows the placeholder, still locked', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_harness(const [], locked: true));
+      await tester.pump();
+
+      expect(find.text('Ziel eingeben'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('unlocked again it is the field, with the text kept', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(const [], shown: 'Montez', locked: true),
+      );
+      await tester.pump();
+
+      await tester.pumpWidget(_harness(const [], shown: 'Montez'));
+      await tester.pump();
+
+      expect(find.byType(TextField), findsOneWidget);
+      expect(fieldTextOf(tester), 'Montez');
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('${locale.languageCode}: the note fits', (tester) async {
+        tester.view.physicalSize = const Size(1024, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          _harness(const [], shown: 'Montez', locked: true, locale: locale),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byKey(const ValueKey('destination-locked')));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        await tester.pump(DestinationSearch.lockedNoteDuration);
+      });
+    }
+  });
 }
+
+String fieldTextOf(WidgetTester tester) =>
+    tester.widget<TextField>(find.byType(TextField)).controller?.text ?? '';

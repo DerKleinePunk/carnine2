@@ -321,6 +321,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'No route found',
   AppTextKey.mapsNoPosition: 'No GPS position',
   AppTextKey.mapsRouteError: 'Route could not be calculated',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Own destinations are not possible in trade fair mode.',
   AppTextKey.mapsSearchNoResults: 'No results',
   AppTextKey.mapsTypePlace: 'Place',
   AppTextKey.mapsTypeRegion: 'Region',

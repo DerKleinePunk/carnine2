@@ -324,6 +324,8 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Rota bulunamadı',
   AppTextKey.mapsNoPosition: 'GPS konumu yok',
   AppTextKey.mapsRouteError: 'Rota hesaplanamadı',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Fuar modunda kendi varış noktanızı seçemezsiniz.',
   AppTextKey.mapsSearchNoResults: 'Sonuç yok',
   AppTextKey.mapsTypePlace: 'Yer',
   AppTextKey.mapsTypeRegion: 'Bölge',

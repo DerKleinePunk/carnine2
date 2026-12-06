@@ -283,6 +283,7 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: '未找到路线',
   AppTextKey.mapsNoPosition: '无 GPS 位置',
   AppTextKey.mapsRouteError: '无法计算路线',
+  AppTextKey.mapsTradeFairNoDestination: '展会模式下无法设置自定义目的地。',
   AppTextKey.mapsSearchNoResults: '无结果',
   AppTextKey.mapsTypePlace: '地点',
   AppTextKey.mapsTypeRegion: '地区',

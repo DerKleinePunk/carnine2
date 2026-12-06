@@ -203,6 +203,10 @@ nach dem Ende von vorn.
   siehe [Messe-Modus](verhalten.md#messe-modus)), steht er im Suchfeld wie ein
   gewähltes Ziel, mit **X** zum Löschen. Ins Feld tippen öffnet nur die
   Tastatur, eine Suche beginnt erst mit dem ersten getippten Zeichen (#211).
+  Im **Messe-Modus** ist das Feld gesperrt, solange die Tour fährt (#174): Es
+  steht grau mit einem Schloss da, ohne **X**, und öffnet keine Tastatur. Ein
+  Tipp darauf zeigt für ein paar Sekunden „Im Messe-Modus sind keine eigenen
+  Ziele möglich.“ **ABBRECHEN** bleibt.
   Nach **ABBRECHEN** ist das Feld wieder leer. Eine selbst gewählte Route bleibt, wenn das Backend neu startet.
 - Fehlt die Tour oder liefert das Backend keine Route, fragt die Oberfläche in
   wachsenden Pausen wieder nach (3, 6, 15, 30, danach alle 60 Sekunden) und

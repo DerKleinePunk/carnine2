@@ -282,6 +282,7 @@ enum AppTextKey {
   mapsNoRouteFound,
   mapsNoPosition,
   mapsRouteError,
+  mapsTradeFairNoDestination,
   mapsSearchNoResults,
   mapsTypePlace,
   mapsTypeRegion,

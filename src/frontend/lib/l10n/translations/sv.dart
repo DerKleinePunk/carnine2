@@ -322,6 +322,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Ingen rutt hittades',
   AppTextKey.mapsNoPosition: 'Ingen GPS-position',
   AppTextKey.mapsRouteError: 'Rutten kunde inte beräknas',
+  AppTextKey.mapsTradeFairNoDestination:
+      'I mässläget går det inte att välja egna mål.',
   AppTextKey.mapsSearchNoResults: 'Inga träffar',
   AppTextKey.mapsTypePlace: 'Ort',
   AppTextKey.mapsTypeRegion: 'Område',

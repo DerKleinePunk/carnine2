@@ -327,6 +327,8 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Ingen rute fundet',
   AppTextKey.mapsNoPosition: 'Ingen GPS-position',
   AppTextKey.mapsRouteError: 'Ruten kunne ikke beregnes',
+  AppTextKey.mapsTradeFairNoDestination:
+      'I messetilstand kan du ikke vælge egne destinationer.',
   AppTextKey.mapsSearchNoResults: 'Ingen resultater',
   AppTextKey.mapsTypePlace: 'Sted',
   AppTextKey.mapsTypeRegion: 'Område',

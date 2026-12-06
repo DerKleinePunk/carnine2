@@ -331,6 +331,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nem található útvonal',
   AppTextKey.mapsNoPosition: 'Nincs GPS-pozíció',
   AppTextKey.mapsRouteError: 'Az útvonal nem számítható ki',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Vásári módban nem adhat meg saját úti célt.',
   AppTextKey.mapsSearchNoResults: 'Nincs találat',
   AppTextKey.mapsTypePlace: 'Település',
   AppTextKey.mapsTypeRegion: 'Terület',

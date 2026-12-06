@@ -333,6 +333,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nessun percorso trovato',
   AppTextKey.mapsNoPosition: 'Nessuna posizione GPS',
   AppTextKey.mapsRouteError: 'Impossibile calcolare il percorso',
+  AppTextKey.mapsTradeFairNoDestination:
+      'In modalità fiera non è possibile scegliere destinazioni proprie.',
   AppTextKey.mapsSearchNoResults: 'Nessun risultato',
   AppTextKey.mapsTypePlace: 'Luogo',
   AppTextKey.mapsTypeRegion: 'Regione',
