@@ -236,6 +236,24 @@ message UiState {
   // CarNine that sends data out of the car; off until the user turns it on.
   // GetUiState always sets it (false while never saved).
   optional bool traffic_enabled = 4;
+  // How the lanes before a maneuver are shown (#159, #304); unset while none
+  // was saved, then small in the turn card. Saving UNSPECIFIED goes back to
+  // that default; a value this backend does not know is refused.
+  optional LaneGuidanceStyle lane_guidance_style = 5;
+  // From how many meters before a maneuver the lanes are shown (#304); unset
+  // while none was saved, then the frontend's default (2000). Saving 0 goes
+  // back to that default; below 200 or above 5000 is refused.
+  optional uint32 lane_guidance_meters = 6;
+}
+
+// Where the lanes before a maneuver are shown (#304).
+enum LaneGuidanceStyle {
+  // Never saved: the frontend's default, small in the turn card.
+  LANE_GUIDANCE_STYLE_UNSPECIFIED = 0;
+  // Small, at the bottom of the turn card.
+  LANE_GUIDANCE_STYLE_BANNER = 1;
+  // Large, over the map.
+  LANE_GUIDANCE_STYLE_LARGE = 2;
 }
 
 // Routing, own position and place search for the navigation page (ADR-021).

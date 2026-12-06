@@ -64,15 +64,15 @@ use carnine::{
     DeletePlaylistRequest, DisplayBrightness, Empty, ExitPasswordCheck, ExitPasswordRequest,
     GetCoverArtRequest, GetCoverArtResponse, GetInstallSettingsRequest, GetPlaylistRequest,
     ImportMusicVolumeRequest, InstallSetting, InstallSettingChoice, InstallSettingKind,
-    InstallSettings, LibraryEvent, LibraryEventType, LicenseDocument, LicenseList,
-    ListPlaylistsResponse, PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PlayerEvent,
-    PlayerEventType, PlayerState, Playlist, PlaylistEntry, PowerSupplyServiceModeRequest,
-    PowerSupplyState, PowerSupplyStatus, RemovePlaylistEntryRequest, RenamePlaylistRequest,
-    RepeatMode, RescanMediaRequest, ReverseGear, ReverseGearSourceKind, ReverseGearStatus,
-    SaveInstallSettingsRequest, SearchMediaRequest, SearchMediaResponse, SeekRequest,
-    ServiceVersion, SetDisplayBrightnessRequest, SetExitPasswordRequest, SetRepeatModeRequest,
-    SetReverseGearRequest, SetShuffleModeRequest, SetVolumeRequest, SystemMetrics, ThermalStatus,
-    UiState, VolumeResponse,
+    InstallSettings, LaneGuidanceStyle, LibraryEvent, LibraryEventType, LicenseDocument,
+    LicenseList, ListPlaylistsResponse, PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest,
+    PlayerEvent, PlayerEventType, PlayerState, Playlist, PlaylistEntry,
+    PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus, RemovePlaylistEntryRequest,
+    RenamePlaylistRequest, RepeatMode, RescanMediaRequest, ReverseGear, ReverseGearSourceKind,
+    ReverseGearStatus, SaveInstallSettingsRequest, SearchMediaRequest, SearchMediaResponse,
+    SeekRequest, ServiceVersion, SetDisplayBrightnessRequest, SetExitPasswordRequest,
+    SetRepeatModeRequest, SetReverseGearRequest, SetShuffleModeRequest, SetVolumeRequest,
+    SystemMetrics, ThermalStatus, UiState, VolumeResponse,
 };
 
 #[derive(Debug, Default)]
@@ -92,6 +92,9 @@ pub struct SystemServiceImpl {
 const MAX_UI_PAGE_NAME_LEN: usize = 64;
 /// Map tiles stop at z22; SaveUiState refuses a follow zoom above it.
 const MAX_MAP_FOLLOW_ZOOM: u32 = 22;
+/// From how far before a maneuver the lanes may be shown (#304): closer than
+/// 200 m they come too late, beyond 5 km they mean nothing yet.
+const LANE_GUIDANCE_METERS: std::ops::RangeInclusive<u32> = 200..=5000;
 
 /// A language code such as "de" or "zh-Hans": letters and hyphens only.
 fn is_language_code(code: &str) -> bool {
@@ -344,7 +347,7 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
     }
 
     async fn get_ui_state(&self, _request: Request<Empty>) -> Result<Response<UiState>, Status> {
-        let (last_page, language, map_follow_zoom, traffic_enabled) =
+        let (last_page, language, map_follow_zoom, traffic_enabled, lane_style, lane_meters) =
             database::Database::open(&self.database_path)
                 .and_then(|database| {
                     Ok((
@@ -352,6 +355,8 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
                         database.load_language()?,
                         database.load_map_follow_zoom()?,
                         database.load_traffic_enabled()?,
+                        database.load_lane_guidance_style()?,
+                        database.load_lane_guidance_meters()?,
                     ))
                 })
                 .map_err(|error| {
@@ -364,6 +369,8 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
             language: Some(language),
             map_follow_zoom,
             traffic_enabled: Some(traffic_enabled),
+            lane_guidance_style: lane_style,
+            lane_guidance_meters: lane_meters,
         }))
     }
 
@@ -503,12 +510,16 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
             language,
             map_follow_zoom,
             traffic_enabled,
+            lane_guidance_style,
+            lane_guidance_meters,
         } = request.into_inner();
         info!(
             ?last_page,
             ?language,
             ?map_follow_zoom,
             ?traffic_enabled,
+            ?lane_guidance_style,
+            ?lane_guidance_meters,
             "saving UI state requested"
         );
         if last_page
@@ -530,6 +541,18 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
                 "follow zoom above {MAX_MAP_FOLLOW_ZOOM}"
             )));
         }
+        if lane_guidance_style.is_some_and(|style| LaneGuidanceStyle::try_from(style).is_err()) {
+            return Err(Status::invalid_argument("unknown lane guidance style"));
+        }
+        if lane_guidance_meters
+            .is_some_and(|meters| meters != 0 && !LANE_GUIDANCE_METERS.contains(&meters))
+        {
+            return Err(Status::invalid_argument(format!(
+                "lane guidance distance outside {} to {} m (0 for the default)",
+                LANE_GUIDANCE_METERS.start(),
+                LANE_GUIDANCE_METERS.end()
+            )));
+        }
         // Only what the request sets: a page save must not wipe the language.
         database::Database::open(&self.database_path)
             .and_then(|database| {
@@ -546,6 +569,15 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
                 if let Some(enabled) = traffic_enabled {
                     database.save_traffic_enabled(enabled)?;
                 }
+                if let Some(style) = lane_guidance_style {
+                    // UNSPECIFIED goes back to the frontend's default.
+                    let unspecified = LaneGuidanceStyle::Unspecified as i32;
+                    database.save_lane_guidance_style((style != unspecified).then_some(style))?;
+                }
+                if let Some(meters) = lane_guidance_meters {
+                    // 0 goes back to the frontend's default.
+                    database.save_lane_guidance_meters((meters > 0).then_some(meters))?;
+                }
                 Ok(())
             })
             .map_err(|error| {
@@ -557,6 +589,8 @@ impl carnine::system_service_server::SystemService for SystemServiceImpl {
             ?language,
             ?map_follow_zoom,
             ?traffic_enabled,
+            ?lane_guidance_style,
+            ?lane_guidance_meters,
             "UI state saved"
         );
         Ok(Response::new(CommandResponse {
@@ -2553,10 +2587,10 @@ mod tests {
         get_cover_art_request::Target as CoverArtTarget, media_service_server::MediaService,
         system_service_server::SystemService, AddPlaylistEntryRequest, AudioEventType,
         CreatePlaylistRequest, DeletePlaylistRequest, Empty, ExitPasswordRequest,
-        GetCoverArtRequest, GetPlaylistRequest, LibraryEventType, PlayerEventType,
-        RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode, RescanMediaRequest,
-        SeekRequest, SetExitPasswordRequest, SetRepeatModeRequest, SetShuffleModeRequest,
-        SystemMetrics, ThermalStatus, UiState,
+        GetCoverArtRequest, GetPlaylistRequest, LaneGuidanceStyle, LibraryEventType,
+        PlayerEventType, RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode,
+        RescanMediaRequest, SeekRequest, SetExitPasswordRequest, SetRepeatModeRequest,
+        SetShuffleModeRequest, SystemMetrics, ThermalStatus, UiState,
     };
     use crate::config;
     use crate::database;
@@ -2918,6 +2952,8 @@ mod tests {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await
         .expect("UI state should save");
@@ -2928,6 +2964,8 @@ mod tests {
             language: Some("en".to_string()),
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await
         .expect("the language should save");
@@ -2936,6 +2974,8 @@ mod tests {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await
         .expect("the page should save");
@@ -2945,6 +2985,8 @@ mod tests {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await
         .expect_err("an overlong page name is rejected");
@@ -2954,6 +2996,8 @@ mod tests {
             language: Some("de; DROP".to_string()),
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await
         .expect_err("an invalid language code is rejected");
@@ -2995,6 +3039,8 @@ mod tests {
                     language: None,
                     map_follow_zoom: zoom,
                     traffic_enabled: None,
+                    lane_guidance_style: None,
+                    lane_guidance_meters: None,
                 }),
             )
         };
@@ -3024,6 +3070,84 @@ mod tests {
         let _ = std::fs::remove_file(database_path);
     }
 
+    /// #304: style and distance of the lane guidance are kept each on its
+    /// own, a page save leaves them alone, UNSPECIFIED and 0 go back to the
+    /// frontend's defaults, and what is out of range or unknown is refused
+    /// without changing what was saved.
+    #[tokio::test]
+    async fn the_lane_guidance_is_kept_reset_and_checked() {
+        let database_path = std::env::temp_dir().join(format!(
+            "carnine-lane-guidance-{}.sqlite3",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&database_path);
+        let service = SystemServiceImpl::new(
+            Arc::new(system_metrics::SystemMetricsHandle::new()),
+            database_path.clone(),
+            crate::power_supply::PowerSupplyHub::new(false),
+        );
+        let save = |page: Option<&str>, style: Option<i32>, meters: Option<u32>| {
+            SystemService::save_ui_state(
+                &service,
+                Request::new(UiState {
+                    last_page: page.map(str::to_string),
+                    language: None,
+                    map_follow_zoom: None,
+                    traffic_enabled: None,
+                    lane_guidance_style: style,
+                    lane_guidance_meters: meters,
+                }),
+            )
+        };
+        let load = || async {
+            let state = SystemService::get_ui_state(&service, Request::new(Empty {}))
+                .await
+                .expect("UI state should load")
+                .into_inner();
+            (state.lane_guidance_style, state.lane_guidance_meters)
+        };
+        let large = Some(LaneGuidanceStyle::Large as i32);
+
+        assert_eq!(load().await, (None, None), "never saved");
+        save(None, large, None)
+            .await
+            .expect("the style should save");
+        save(None, None, Some(800))
+            .await
+            .expect("the distance should save");
+        save(Some("maps"), None, None)
+            .await
+            .expect("the page should save");
+        assert_eq!(load().await, (large, Some(800)), "each kept on its own");
+
+        for meters in [199, 5001] {
+            let refused = save(None, None, Some(meters))
+                .await
+                .expect_err("outside 200 to 5000 m");
+            assert_eq!(refused.code(), tonic::Code::InvalidArgument, "{meters}");
+        }
+        for meters in [200, 5000] {
+            save(None, None, Some(meters))
+                .await
+                .unwrap_or_else(|error| panic!("{meters} m is allowed: {error}"));
+        }
+        let unknown = save(None, Some(7), None)
+            .await
+            .expect_err("a style this backend does not know");
+        assert_eq!(unknown.code(), tonic::Code::InvalidArgument);
+        assert_eq!(load().await, (large, Some(5000)), "refusals change nothing");
+
+        save(None, Some(LaneGuidanceStyle::Unspecified as i32), Some(0))
+            .await
+            .expect("the defaults should save");
+        assert_eq!(
+            load().await,
+            (None, None),
+            "back to the frontend's defaults"
+        );
+        let _ = std::fs::remove_file(database_path);
+    }
+
     #[tokio::test]
     async fn traffic_is_off_until_switched_on_and_survives_a_restart() {
         let database_path = std::env::temp_dir().join(format!(
@@ -3047,6 +3171,8 @@ mod tests {
                     language: None,
                     map_follow_zoom: None,
                     traffic_enabled: traffic,
+                    lane_guidance_style: None,
+                    lane_guidance_meters: None,
                 }),
             )
         };

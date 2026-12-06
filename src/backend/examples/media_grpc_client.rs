@@ -23,9 +23,9 @@ use carnine::{
     ComputeRouteRequest, CreatePlaylistRequest, DeletePlaylistRequest, DisplayBrightness, Empty,
     ExitPasswordRequest, FixState, GetCoverArtRequest, GetInstallSettingsRequest,
     GetLocationNameRequest, GetPlaylistRequest, GetReplayRouteRequest, ImportMusicVolumeRequest,
-    InstallSettingChange, InstallSettings, LatLon, LibraryEventType, NavigationStatus,
-    PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PositionFix, PositionSourceKind,
-    PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus,
+    InstallSettingChange, InstallSettings, LaneGuidanceStyle, LatLon, LibraryEventType,
+    NavigationStatus, PlayPlaylistRequest, PlayQueueEntryRequest, PlayRequest, PositionFix,
+    PositionSourceKind, PowerSupplyServiceModeRequest, PowerSupplyState, PowerSupplyStatus,
     PrepareAnnouncementsRequest, RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode,
     RescanMediaRequest, ReverseGear, ReverseGearStatus, Route, SaveInstallSettingsRequest,
     SearchMediaRequest, SearchPlacesRequest, SeekRequest, SetDisplayBrightnessRequest,
@@ -107,6 +107,7 @@ async fn main() -> Result<()> {
         "save-language" => save_language(&endpoint).await?,
         "save-follow-zoom" => save_follow_zoom(&endpoint).await?,
         "save-traffic" => save_traffic(&endpoint).await?,
+        "save-lane-guidance" => save_lane_guidance(&endpoint).await?,
         "verify-exit-password" => verify_exit_password(&endpoint).await?,
         "set-exit-password" => set_exit_password(&endpoint).await?,
         "install-settings" => get_install_settings(&endpoint).await?,
@@ -468,13 +469,19 @@ async fn get_ui_state(endpoint: &str) -> Result<()> {
     let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
     let state = client.get_ui_state(Empty {}).await?.into_inner();
     println!(
-        "last_page={} language={} map_follow_zoom={} traffic={}",
+        "last_page={} language={} map_follow_zoom={} traffic={} lane_guidance={} lane_guidance_meters={}",
         state.last_page(),
         state.language(),
         state
             .map_follow_zoom
             .map_or_else(|| "-".to_string(), |zoom| zoom.to_string()),
-        if state.traffic_enabled() { "on" } else { "off" }
+        if state.traffic_enabled() { "on" } else { "off" },
+        state
+            .lane_guidance_style
+            .map_or("-", |_| lane_guidance_name(state.lane_guidance_style())),
+        state
+            .lane_guidance_meters
+            .map_or_else(|| "-".to_string(), |meters| meters.to_string()),
     );
     Ok(())
 }
@@ -494,6 +501,8 @@ async fn save_follow_zoom(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: Some(zoom),
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
@@ -517,6 +526,49 @@ async fn save_traffic(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: Some(enabled),
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
+        })
+        .await?
+        .into_inner();
+    println!("{}: {}", response.success, response.message);
+    Ok(())
+}
+
+fn lane_guidance_name(style: LaneGuidanceStyle) -> &'static str {
+    match style {
+        LaneGuidanceStyle::Unspecified => "default",
+        LaneGuidanceStyle::Banner => "banner",
+        LaneGuidanceStyle::Large => "large",
+    }
+}
+
+/// `save-lane-guidance <banner|large|default> [meters]` (#304): how and from
+/// how far before a maneuver the lanes are shown; `default` and 0 go back to
+/// the frontend's defaults, the distance stays as it was without one.
+async fn save_lane_guidance(endpoint: &str) -> Result<()> {
+    let usage =
+        "usage: media_grpc_client [endpoint] save-lane-guidance <banner|large|default> [meters]";
+    let style = match env::args().nth(3).context(usage)?.as_str() {
+        "banner" => LaneGuidanceStyle::Banner,
+        "large" => LaneGuidanceStyle::Large,
+        "default" => LaneGuidanceStyle::Unspecified,
+        _ => bail!(usage),
+    };
+    let meters = env::args()
+        .nth(4)
+        .map(|meters| meters.parse::<u32>())
+        .transpose()
+        .context("the distance is whole meters, 0 for the default")?;
+    let mut client = SystemServiceClient::<Channel>::connect(endpoint.to_string()).await?;
+    let response = client
+        .save_ui_state(UiState {
+            last_page: None,
+            language: None,
+            map_follow_zoom: None,
+            traffic_enabled: None,
+            lane_guidance_style: Some(style as i32),
+            lane_guidance_meters: meters,
         })
         .await?
         .into_inner();
@@ -603,6 +655,8 @@ async fn save_ui_state(endpoint: &str) -> Result<()> {
             language: None,
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
@@ -773,6 +827,8 @@ async fn save_language(endpoint: &str) -> Result<()> {
             language: Some(language),
             map_follow_zoom: None,
             traffic_enabled: None,
+            lane_guidance_style: None,
+            lane_guidance_meters: None,
         })
         .await?
         .into_inner();
