@@ -24,7 +24,7 @@ Gearbeitet wird **nur am Frontend** (`src/frontend/`). Am Backend (`src/backend/
 
 ## Nach jedem Push: GitHub-Tests prüfen
 
-Nach jedem Push die GitHub-Läufe prüfen (`gh run list`, `gh run view <id> --log-failed`), bis sie fertig sind. Dazu gehören die Läufe des eigenen Zweigs und die auf anderen Zweigen (z. B. `feature/backend`, `main`, `test/*`). Ist ein Test neu rot geworden, sofort Jonas Bescheid geben: welcher Test, welcher Zweig, vermutliche Ursache. Das gilt für Frontend- und Backend-Tests.
+Nach jedem Push die GitHub-Läufe prüfen (`gh run list`, `gh run view <id> --log-failed`), bis sie fertig sind. Das Warten und Prüfen läuft **immer in einem Hintergrund-Agenten**, nie im Hauptgespräch, damit die Arbeit weitergehen kann. Der Agent meldet das Ergebnis zurück, ich gebe es an Jonas weiter. Dazu gehören die Läufe des eigenen Zweigs und die auf anderen Zweigen (z. B. `feature/backend`, `main`, `test/*`). Ist ein Test neu rot geworden, sofort Jonas Bescheid geben: welcher Test, welcher Zweig, vermutliche Ursache. Das gilt für Frontend- und Backend-Tests.
 - **Frontend-Test:** direkt fragen, ob ich ihn beheben soll.
 - **Backend-Test:** nur melden, nicht beheben. Das Backend ist nicht unser Bereich (siehe „Arbeitsumfang“), es geht an Michael.
 
