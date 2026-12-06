@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 
-const CURRENT_SCHEMA_VERSION: i64 = 17;
+const CURRENT_SCHEMA_VERSION: i64 = 18;
 
 /// What the options saved for the turn announcements; `None` where never
 /// set, and then the configuration's `[voice]` value holds.
@@ -17,6 +17,15 @@ pub struct SavedVoiceSettings {
     pub volume_percent: Option<u32>,
     pub music_under_percent: Option<u32>,
     pub lane_hints: Option<bool>,
+}
+
+/// What survives a restart of Bluetooth (#225); `None` where never set,
+/// and then `[bluetooth] enabled` holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SavedBluetoothState {
+    pub enabled: Option<bool>,
+    /// Address of the phone connected last, reconnected at start.
+    pub last_device: Option<String>,
 }
 
 pub struct Database {
@@ -376,20 +385,43 @@ impl Database {
         if version < 17 {
             // How and from how far the lanes before a maneuver are shown
             // (#304); NULL means "the frontend's default".
-            for column in ["lane_guidance_style", "lane_guidance_meters"] {
-                if !self.has_column("ui_state", column)? {
-                    self.connection.execute_batch(&format!(
-                        "ALTER TABLE ui_state ADD COLUMN {column} INTEGER;"
-                    ))?;
-                }
-            }
+            self.add_lane_guidance_columns()?;
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (17);")?;
+        }
+        if version < 18 {
+            // Bluetooth switched in the options and the phone connected
+            // last (#225); NULL means "as [bluetooth] says" and "none".
+            self.connection.execute_batch(
+                "CREATE TABLE IF NOT EXISTS bluetooth_state (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    enabled INTEGER,
+                    last_device TEXT
+                );",
+            )?;
+            // The test backend of #225 (feature/handy-musik, on carnine-pc
+            // from 04.12.2026) recorded this table as version 17, so such a
+            // database skipped the lane guidance above; it gets it here.
+            self.add_lane_guidance_columns()?;
+            self.connection
+                .execute_batch("INSERT INTO schema_migrations (version) VALUES (18);")?;
         }
         if version > CURRENT_SCHEMA_VERSION {
             anyhow::bail!(
                 "database schema version {version} is newer than supported version {CURRENT_SCHEMA_VERSION}"
             );
+        }
+        Ok(())
+    }
+
+    /// The two lane guidance columns of `ui_state` (#304), where missing.
+    fn add_lane_guidance_columns(&self) -> Result<()> {
+        for column in ["lane_guidance_style", "lane_guidance_meters"] {
+            if !self.has_column("ui_state", column)? {
+                self.connection.execute_batch(&format!(
+                    "ALTER TABLE ui_state ADD COLUMN {column} INTEGER;"
+                ))?;
+            }
         }
         Ok(())
     }
@@ -1049,6 +1081,34 @@ impl Database {
             .unwrap_or_default())
     }
 
+    pub fn save_bluetooth_state(&self, state: &SavedBluetoothState) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO bluetooth_state (id, enabled, last_device) VALUES (1, ?1, ?2)
+             ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled,
+                 last_device = excluded.last_device",
+            rusqlite::params![state.enabled, state.last_device],
+        )?;
+        Ok(())
+    }
+
+    /// The saved Bluetooth state, `None` where never saved.
+    pub fn load_bluetooth_state(&self) -> Result<SavedBluetoothState> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT enabled, last_device FROM bluetooth_state WHERE id = 1",
+                [],
+                |row| {
+                    Ok(SavedBluetoothState {
+                        enabled: row.get(0)?,
+                        last_device: row.get(1)?,
+                    })
+                },
+            )
+            .optional()?
+            .unwrap_or_default())
+    }
+
     /// Whether track recording was switched on; off when never set.
     pub fn load_track_recording(&self) -> Result<bool> {
         let mut statement = self
@@ -1346,8 +1406,8 @@ pub fn find_audio_files(folder: &Path, supported_formats: &[String]) -> Result<V
 mod tests {
     use super::{
         extract_cover_art, find_folder_cover_image, read_audio_metadata, AudioMetadata, Database,
-        MediaReader, MediaRecord, RenameOutcome, ResumeState, SavedCameraSettings,
-        SavedVoiceSettings, CURRENT_SCHEMA_VERSION,
+        MediaReader, MediaRecord, RenameOutcome, ResumeState, SavedBluetoothState,
+        SavedCameraSettings, SavedVoiceSettings, CURRENT_SCHEMA_VERSION,
     };
     use std::cell::{Cell, RefCell};
     use std::path::{Path, PathBuf};
@@ -2056,6 +2116,112 @@ mod tests {
             },
             "switch and loudness kept, the music level as configured"
         );
+        drop(database);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn keeps_the_bluetooth_state() {
+        let database = Database::open(":memory:").expect("database should open");
+        assert_eq!(
+            database.load_bluetooth_state().unwrap(),
+            SavedBluetoothState::default()
+        );
+        let state = SavedBluetoothState {
+            enabled: Some(true),
+            last_device: Some("AA:BB:CC:DD:EE:0F".into()),
+        };
+        database.save_bluetooth_state(&state).unwrap();
+        assert_eq!(database.load_bluetooth_state().unwrap(), state);
+        // Removing the phone saves "none" again, switching off keeps it.
+        let state = SavedBluetoothState {
+            enabled: Some(false),
+            last_device: None,
+        };
+        database.save_bluetooth_state(&state).unwrap();
+        assert_eq!(database.load_bluetooth_state().unwrap(), state);
+    }
+
+    #[test]
+    fn schema_18_adds_the_bluetooth_state_and_keeps_the_rest() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-schema-18-{}.sqlite3", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let database = Database::open(&path).expect("database should open");
+        database.save_voice_settings(false, 65, 40, true).unwrap();
+        database.save_lane_guidance_meters(Some(800)).unwrap();
+        // Back to schema 17, as feature/backend 9581b51 left it.
+        database
+            .connection
+            .execute_batch(
+                "DROP TABLE bluetooth_state;
+                 DELETE FROM schema_migrations WHERE version >= 18;",
+            )
+            .unwrap();
+        drop(database);
+
+        let database = Database::open(&path).expect("schema 17 should migrate");
+        assert_eq!(database.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+        assert_eq!(
+            database.load_bluetooth_state().unwrap(),
+            SavedBluetoothState::default()
+        );
+        assert_eq!(
+            database.load_voice_settings().unwrap().volume_percent,
+            Some(65)
+        );
+        assert_eq!(database.load_lane_guidance_meters().unwrap(), Some(800));
+        database
+            .save_bluetooth_state(&SavedBluetoothState {
+                enabled: Some(true),
+                last_device: None,
+            })
+            .unwrap();
+        drop(database);
+        // Opening again neither migrates twice nor loses it.
+        let database = Database::open(&path).expect("reopens");
+        assert_eq!(database.load_bluetooth_state().unwrap().enabled, Some(true));
+        drop(database);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// The test backend of #225 on carnine-pc recorded the Bluetooth table as
+    /// version 17, before #304 took that number for the lane guidance: such
+    /// a database gets the lane guidance columns with version 18 and keeps
+    /// its phone.
+    #[test]
+    fn a_database_of_the_bluetooth_test_backend_gets_the_lane_guidance() {
+        let path = std::env::temp_dir().join(format!(
+            "carnine-schema-17-bluetooth-{}.sqlite3",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let database = Database::open(&path).expect("database should open");
+        let phone = SavedBluetoothState {
+            enabled: Some(true),
+            last_device: Some("AA:BB:CC:DD:EE:FF".to_string()),
+        };
+        database.save_bluetooth_state(&phone).unwrap();
+        // As feature/handy-musik e632f81 left it: Bluetooth recorded as 17,
+        // no lane guidance columns, no version 18.
+        database
+            .connection
+            .execute_batch(
+                "ALTER TABLE ui_state DROP COLUMN lane_guidance_style;
+                 ALTER TABLE ui_state DROP COLUMN lane_guidance_meters;
+                 DELETE FROM schema_migrations WHERE version >= 18;",
+            )
+            .unwrap();
+        drop(database);
+
+        let database = Database::open(&path).expect("the test backend's database migrates");
+        assert_eq!(database.schema_version().unwrap(), CURRENT_SCHEMA_VERSION);
+        assert_eq!(database.load_bluetooth_state().unwrap(), phone);
+        assert_eq!(database.load_lane_guidance_style().unwrap(), None);
+        database.save_lane_guidance_style(Some(2)).unwrap();
+        database.save_lane_guidance_meters(Some(1500)).unwrap();
+        assert_eq!(database.load_lane_guidance_style().unwrap(), Some(2));
+        assert_eq!(database.load_lane_guidance_meters().unwrap(), Some(1500));
         drop(database);
         let _ = std::fs::remove_file(&path);
     }

@@ -512,6 +512,18 @@ message PlayerState {
   uint64 playlist_id = 5;
   RepeatMode repeat_mode = 6;
   bool shuffle_enabled = 7;
+  // What plays: the own music or the phone (#225). While the phone plays,
+  // status and position above are the own music's, paused. A change of the
+  // source comes as PLAYER_SNAPSHOT with the new state.
+  PlaybackSource source = 8;
+  // The phone's name while source is PLAYBACK_SOURCE_PHONE.
+  string phone_name = 9;
+}
+
+enum PlaybackSource {
+  PLAYBACK_SOURCE_UNSPECIFIED = 0;
+  PLAYBACK_SOURCE_LIBRARY = 1;
+  PLAYBACK_SOURCE_PHONE = 2;
 }
 
 message PlayerEvent {
@@ -1077,4 +1089,142 @@ message SaveInstallSettingsRequest {
   // Language of the texts in the answer, as in GetInstallSettingsRequest.
   // Error messages of the configuration check stay as they are.
   string language = 3;
+}
+
+// Bluetooth (#225): the radio, pairing by comparing a six-digit code, and
+// the paired phones. Off until the driver switches it on. Without an
+// adapter or bluetoothd every call answers with available = false or
+// FAILED_PRECONDITION.
+service BluetoothService {
+  rpc GetBluetoothStatus (Empty) returns (BluetoothStatus);
+  // Switches Bluetooth on or off; the switch is saved.
+  rpc SetBluetoothEnabled (SetBluetoothEnabledRequest) returns (BluetoothStatus);
+  // BLUETOOTH_STATUS_SNAPSHOT first, then every event as it happens.
+  rpc StreamBluetoothEvents (Empty) returns (stream BluetoothEvent);
+  // Opens the pairing window (pairing_window_seconds): the car is visible
+  // and pairable until a phone paired, the window ran out or it was
+  // cancelled. Fails with RESOURCE_EXHAUSTED at max_paired_devices.
+  rpc StartPairing (Empty) returns (CommandResponse);
+  rpc CancelPairing (Empty) returns (CommandResponse);
+  // The driver's answer to BLUETOOTH_CONFIRM_PASSKEY: the phone shows the
+  // same code (true) or not (false).
+  rpc ConfirmPairing (ConfirmPairingRequest) returns (CommandResponse);
+  rpc ListPairedDevices (Empty) returns (PairedDevices);
+  rpc RemovePairedDevice (RemovePairedDeviceRequest) returns (CommandResponse);
+  // The phone's own play, pause, next and previous (AVRCP), for the media
+  // page while PlayerState.source is PLAYBACK_SOURCE_PHONE. Play makes the
+  // phone the source again (the own music pauses). Answers before the
+  // phone does; FAILED_PRECONDITION without Bluetooth.
+  rpc ControlPhone (ControlPhoneRequest) returns (CommandResponse);
+  // What the phone plays, as far as it tells; empty address without a
+  // phone that has a player.
+  rpc GetPhoneTrack (Empty) returns (PhoneTrack);
+}
+
+message BluetoothStatus {
+  // Switched on (saved, else [bluetooth] enabled).
+  bool enabled = 1;
+  // An adapter is there and bluetoothd answers.
+  bool available = 2;
+  // 0 while the pairing window is closed.
+  uint32 pairing_seconds_left = 3;
+  // Name of the phone connected now, empty without one.
+  string connected_device = 4;
+}
+
+message SetBluetoothEnabledRequest {
+  bool enabled = 1;
+}
+
+message ConfirmPairingRequest {
+  bool accept = 1;
+}
+
+message RemovePairedDeviceRequest {
+  // AA:BB:CC:DD:EE:FF, as ListPairedDevices gives it.
+  string address = 1;
+}
+
+message BluetoothDevice {
+  string address = 1;
+  string name = 2;
+  bool connected = 3;
+}
+
+message PairedDevices {
+  repeated BluetoothDevice devices = 1;
+  // [bluetooth] max_paired_devices.
+  uint32 max_devices = 2;
+}
+
+enum BluetoothEventType {
+  BLUETOOTH_EVENT_TYPE_UNSPECIFIED = 0;
+  // The status when the stream opens.
+  BLUETOOTH_STATUS_SNAPSHOT = 1;
+  // seconds: how long the window stays open.
+  BLUETOOTH_PAIRING_WINDOW_OPENED = 2;
+  // passkey: the six digits to compare with the phone; answer with
+  // ConfirmPairing. device: the phone's name.
+  BLUETOOTH_CONFIRM_PASSKEY = 3;
+  // device: the phone's name.
+  BLUETOOTH_PAIRED = 4;
+  // failure: why.
+  BLUETOOTH_PAIRING_FAILED = 5;
+  BLUETOOTH_PAIRING_WINDOW_CLOSED = 6;
+  BLUETOOTH_DEVICE_CONNECTED = 7;
+  BLUETOOTH_DEVICE_DISCONNECTED = 8;
+  BLUETOOTH_ADAPTER_UNAVAILABLE = 9;
+  BLUETOOTH_ADAPTER_AVAILABLE = 10;
+  // Switched on or off; see status.
+  BLUETOOTH_ENABLED_CHANGED = 11;
+  // track: the phone's title, artist, status or position changed.
+  BLUETOOTH_PHONE_TRACK_CHANGED = 12;
+}
+
+enum PairingFailure {
+  PAIRING_FAILURE_UNSPECIFIED = 0;
+  // "Abbrechen" on the screen: the codes did not match.
+  PAIRING_FAILURE_REJECTED = 1;
+  // The window ran out before the code was confirmed.
+  PAIRING_FAILURE_TIMEOUT = 2;
+  // The phone or BlueZ gave up.
+  PAIRING_FAILURE_CANCELLED = 3;
+}
+
+message BluetoothEvent {
+  BluetoothEventType event = 1;
+  // The status after the event.
+  BluetoothStatus status = 2;
+  uint32 seconds = 3;
+  string passkey = 4;
+  string device = 5;
+  PairingFailure failure = 6;
+  PhoneTrack track = 7;
+}
+
+enum PhoneCommand {
+  PHONE_COMMAND_UNSPECIFIED = 0;
+  PHONE_COMMAND_PLAY = 1;
+  PHONE_COMMAND_PAUSE = 2;
+  PHONE_COMMAND_NEXT = 3;
+  PHONE_COMMAND_PREVIOUS = 4;
+}
+
+message ControlPhoneRequest {
+  PhoneCommand command = 1;
+}
+
+message PhoneTrack {
+  // The phone's address; empty without a phone.
+  string address = 1;
+  string title = 2;
+  string artist = 3;
+  string album = 4;
+  // 0 when the phone does not tell.
+  uint32 duration_ms = 5;
+  // As of this message; the phone reports it on changes only.
+  uint32 position_ms = 6;
+  // "playing", "paused", "stopped", "forward-seek", "reverse-seek",
+  // "error", or empty.
+  string status = 7;
 }

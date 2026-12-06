@@ -30,6 +30,7 @@ mod audio_mixer;
 mod audio_output;
 mod audio_source;
 mod audio_volume;
+mod bluetooth;
 mod camera;
 mod config;
 mod controls;
@@ -2396,6 +2397,15 @@ async fn run() -> Result<()> {
         Arc::clone(&media_player),
     )));
 
+    // The service keeps the manager's handle for as long as the server
+    // runs; the manager stops with its last handle (#225).
+    let bluetooth_service = bluetooth::start(
+        &configuration.bluetooth,
+        &configuration.media.database_path,
+        Arc::clone(&media_player),
+    )
+    .await;
+
     let socket_mode = configuration.server.socket_permissions()?;
     if socket_mode != config::DEFAULT_SOCKET_MODE {
         // Loud on purpose: this is a deliberate weakening of the only thing
@@ -2447,6 +2457,9 @@ async fn run() -> Result<()> {
         ))
         .add_service(
             carnine::navigation_service_server::NavigationServiceServer::new(navigation_service),
+        )
+        .add_service(
+            carnine::bluetooth_service_server::BluetoothServiceServer::new(bluetooth_service),
         )
         .add_service(carnine::control_service_server::ControlServiceServer::new(
             controls::ControlServiceImpl::new(Arc::clone(&control_hub)),
@@ -2715,6 +2728,7 @@ mod tests {
             display: Default::default(),
             voice: Default::default(),
             reverse_gear: Default::default(),
+            bluetooth: Default::default(),
             ui_drop_in_error: None,
         }
     }
