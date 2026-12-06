@@ -85,7 +85,9 @@ Oben das Logo „CarNine / V8-ACTIVE“ (ohne Funktion), darunter die Seiten:
 
 Drei kleine Symbole (Mobilfunk, Akku, Sonne) und die Uhr. Die drei Symbole
 sind Attrappen ohne Datenquelle (#34). Die Uhr springt genau zum
-Minutenwechsel um. Nichts davon ist antippbar.
+Minutenwechsel um. Nichts davon ist antippbar. Auf der Seite **Start** fehlt
+die Uhr in der Kopfleiste, weil die Startseite sie selbst groß zeigt; die
+Symbole rücken dort an den rechten Rand (#266).
 
 Nur auf einem Gerät mit Netzteil-Modul im Auto
 ([docs/23](../23-power-supply.md)) steht vor der Uhr zusätzlich das Netzteil:
@@ -127,7 +129,8 @@ das Backend nicht, bleibt sie ohne Meldung auf **Start** (#52).
 
 Oben stehen die Uhrzeit groß und rechts daneben das Datum, ausgeschrieben und in
 der Sprache der Oberfläche („Mittwoch, 14. Oktober 2026“). Die Uhrzeit springt
-zum Minutenwechsel um, wie die in der Kopfleiste. Darunter vier Kacheln:
+zum Minutenwechsel um. Die Kopfleiste zeigt hier keine zweite Uhr. Darunter
+vier Kacheln:
 
 | Kachel | Zeigt | Antippen |
 |---|---|---|

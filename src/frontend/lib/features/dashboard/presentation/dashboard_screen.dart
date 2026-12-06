@@ -313,7 +313,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   final status = _powerSupplyController.status;
                   return Column(
                     children: [
-                      CarnineTopBar(powerSupply: status),
+                      CarnineTopBar(
+                        powerSupply: status,
+                        showClock: _controller.showsTopBarClock,
+                      ),
                       PowerSupplyNotice(status: status),
                       ListenableBuilder(
                         listenable: _mediaController.audio,
