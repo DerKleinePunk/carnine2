@@ -202,10 +202,11 @@ die Seite zu. Das Passwort wird bei jedem Öffnen gefragt.
 klein, woher der Wert kommt: **Vorgabe** oder der Name der Datei, die ihn setzt
 (z. B. `99-ui.toml`), und **gilt nach Neustart**, solange der Wert erst nach
 einem Neustart wirkt. Die Seite kennt selbst keinen Wert: Sie zeigt, was das
-Backend nennt. Überschriften, Bezeichnungen und Hilfe sind deshalb vorerst
-deutsch, auch wenn die Oberfläche eine andere Sprache hat. Das Backend kann
-sie schon in allen Sprachen der Oberfläche liefern; die Seite fragt danach,
-sobald #217 auch im Frontend fertig ist.
+Backend nennt, in der Sprache der Oberfläche (#217): Überschriften,
+Bezeichnungen, Hilfe und die Namen der Auswahl. Die Meldungen der Prüfung
+beim Speichern bleiben, wie das Backend sie schreibt (meist englisch). Wird
+die Sprache umgestellt, während die Seite offen ist, lädt sie die Texte neu;
+ungespeicherte Änderungen bleiben dabei erhalten.
 
 | Art des Werts | Ändern |
 |---|---|

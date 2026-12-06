@@ -395,11 +395,11 @@ class CarnineGrpcService
   static const Duration _installCallTimeout = Duration(seconds: 10);
 
   @override
-  Future<InstallValues> loadInstallSettings() async {
+  Future<InstallValues> loadInstallSettings({String language = ''}) async {
     final channel = _channelFactory();
     try {
       final settings = await ConfigServiceClient(channel).getInstallSettings(
-        GetInstallSettingsRequest(),
+        GetInstallSettingsRequest(language: language),
         options: CallOptions(timeout: _installCallTimeout),
       );
       return installValuesFrom(settings);
@@ -414,12 +414,14 @@ class CarnineGrpcService
   Future<InstallValues> saveInstallSettings({
     required String password,
     required List<InstallValueChange> changes,
+    String language = '',
   }) async {
     final channel = _channelFactory();
     try {
       final settings = await ConfigServiceClient(channel).saveInstallSettings(
         SaveInstallSettingsRequest(
           password: password,
+          language: language,
           changes: [
             for (final change in changes)
               change.reset

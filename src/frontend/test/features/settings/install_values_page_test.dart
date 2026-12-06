@@ -30,12 +30,15 @@ class _Rig {
   final OnScreenKeyboardController keyboard = OnScreenKeyboardController();
   PageGuard? guard;
 
+  /// The interface's language, as the options' language page sets it.
+  late final AppLanguageController language;
+
   Widget app({Locale locale = const Locale('de')}) {
     final settings = SettingsController(
       initialSection: SettingsSection.diagnostics,
     );
     addTearDown(settings.dispose);
-    final language = AppLanguageController();
+    language = AppLanguageController(initialLocale: locale);
     addTearDown(language.dispose);
     addTearDown(keyboard.dispose);
 
@@ -566,6 +569,36 @@ void main() {
 
       expect(rig.store.saves.map((save) => save.password), ['4321', 'neu1']);
       expect(find.text('Gespeichert'), findsOneWidget);
+    });
+  });
+
+  group('the language of the interface (#217)', () {
+    testWidgets('opening asks for the texts in it', (tester) async {
+      final rig = await _openExperts(tester, locale: const Locale('en'));
+
+      expect(rig.store.loadLanguages, ['en']);
+    });
+
+    testWidgets('saving answers in it too', (tester) async {
+      final rig = await _openExperts(tester);
+      await _tap(tester, _inRow('reverse_gear.source', find.text('Demo')));
+
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(rig.store.saves.single.language, 'de');
+    });
+
+    testWidgets('a change of the language loads the texts again and keeps '
+        'what was changed', (tester) async {
+      final rig = await _openExperts(tester);
+      await _tap(tester, _inRow('reverse_gear.source', find.text('Demo')));
+
+      rig.language.setLocale(const Locale('en'));
+      await tester.pumpAndSettle();
+
+      expect(rig.store.loadLanguages, ['de', 'en']);
+      expect(find.text('Geänderte Werte: 1'), findsOneWidget);
     });
   });
 

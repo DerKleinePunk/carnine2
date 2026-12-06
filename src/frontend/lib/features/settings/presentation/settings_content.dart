@@ -218,7 +218,11 @@ class _SettingsContentState extends State<SettingsContent> {
       return;
     }
     _experts?.dispose();
-    _experts = InstallValuesController(store: store, password: password);
+    _experts = InstallValuesController(
+      store: store,
+      password: password,
+      language: () => widget.languageController.locale.languageCode,
+    );
     _controller.showExperts();
   }
 
@@ -649,7 +653,11 @@ class _SettingsSectionPage extends StatelessWidget {
   Widget _diagnosticsBody() {
     final open = experts;
     if (open != null) {
-      return InstallValuesPage(controller: open, askPassword: askPassword);
+      return InstallValuesPage(
+        controller: open,
+        askPassword: askPassword,
+        languageChanges: languageController,
+      );
     }
     return SystemPage(
       exitPasswordStore: exitPasswordStore,
