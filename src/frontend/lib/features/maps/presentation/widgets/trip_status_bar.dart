@@ -58,41 +58,69 @@ class TripStatusBar extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          _TripStat(
-            label: l10n.text(
-              days == 1
-                  ? AppTextKey.mapsArrivalTomorrowLabel
-                  : AppTextKey.mapsArrivalLabel,
+      child: _ShrinkToFit(
+        child: Row(
+          children: [
+            _TripStat(
+              label: l10n.text(
+                days == 1
+                    ? AppTextKey.mapsArrivalTomorrowLabel
+                    : AppTextKey.mapsArrivalLabel,
+              ),
+              // Two days and more (rare within Germany) as "+2".
+              parts: [(arrival, days > 1 ? '+$days' : null)],
+              note: trafficDelayNote(l10n, delaySeconds),
             ),
-            // Two days and more (rare within Germany) as "+2".
-            parts: [(arrival, days > 1 ? '+$days' : null)],
-            note: trafficDelayNote(l10n, delaySeconds),
-          ),
-          const SizedBox(width: 20),
-          Container(
-            width: 1,
-            height: 32,
-            color: AppColors.onSurfaceVariant.withValues(alpha: 0.1),
-          ),
-          const SizedBox(width: 20),
-          _TripStat(
-            label: l10n.text(AppTextKey.mapsDurationLabel),
-            parts: formatRouteDuration(total),
-            valueColor: AppColors.primary,
-          ),
-          const SizedBox(width: 28),
-          Expanded(child: _TripProgressTrack(progress: share.clamp(0.0, 1.0))),
-          const SizedBox(width: 28),
-          _TripStat(
-            label: l10n.text(AppTextKey.mapsDistanceLabel),
-            parts: [(distance, distanceUnit)],
-            alignEnd: true,
-          ),
-          const SizedBox(width: 20),
-          _CancelButton(onPressed: onCancel),
-        ],
+            const SizedBox(width: 20),
+            Container(
+              width: 1,
+              height: 32,
+              color: AppColors.onSurfaceVariant.withValues(alpha: 0.1),
+            ),
+            const SizedBox(width: 20),
+            _TripStat(
+              label: l10n.text(AppTextKey.mapsDurationLabel),
+              parts: formatRouteDuration(total),
+              valueColor: AppColors.primary,
+            ),
+            const SizedBox(width: 28),
+            Expanded(
+              child: _TripProgressTrack(progress: share.clamp(0.0, 1.0)),
+            ),
+            const SizedBox(width: 28),
+            _TripStat(
+              label: l10n.text(AppTextKey.mapsDistanceLabel),
+              parts: [(distance, distanceUnit)],
+              alignEnd: true,
+            ),
+            const SizedBox(width: 20),
+            _CancelButton(onPressed: onCancel),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays [child] out at the width there is, or at the width it needs when
+/// that is more, scaled down to fit then. Only in rare cases (arrival
+/// tomorrow, a long trip, a long label) is anything smaller; otherwise the
+/// progress track takes up the rest as before.
+class _ShrinkToFit extends StatelessWidget {
+  const _ShrinkToFit({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: IntrinsicWidth(child: child),
+        ),
       ),
     );
   }
