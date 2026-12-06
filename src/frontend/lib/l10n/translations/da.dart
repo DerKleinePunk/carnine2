@@ -322,6 +322,7 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'Flere valgmuligheder for {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Angiv destination',
   AppTextKey.mapsNextTurnLabel: 'Næste sving',
+  AppTextKey.mapsLanesSemantic: 'Rigtige vognbaner: {count} af {total}',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} kø',
   AppTextKey.mapsTrafficJamAhead: 'Kø om {distance}',

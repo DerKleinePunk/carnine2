@@ -274,6 +274,7 @@ enum AppTextKey {
   keyboardDiacriticOptionsSemantic,
   mapsSearchPlaceholder,
   mapsNextTurnLabel,
+  mapsLanesSemantic,
   mapsArrivalLabel,
   mapsTrafficDelay,
   mapsTrafficJamAhead,

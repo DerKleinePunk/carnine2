@@ -333,6 +333,7 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Plus d’options pour {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Entrer une destination',
   AppTextKey.mapsNextTurnLabel: 'Prochain virage',
+  AppTextKey.mapsLanesSemantic: 'Bonnes voies : {count} sur {total}',
   AppTextKey.mapsArrivalLabel: 'Arrivée',
   AppTextKey.mapsTrafficDelay: '+{duration} de bouchon',
   AppTextKey.mapsTrafficJamAhead: 'Bouchon dans {distance}',

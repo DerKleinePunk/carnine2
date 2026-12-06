@@ -320,6 +320,7 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: '{letter} için diğer seçenekler',
   AppTextKey.mapsSearchPlaceholder: 'Varış noktası girin',
   AppTextKey.mapsNextTurnLabel: 'Sıradaki dönüş',
+  AppTextKey.mapsLanesSemantic: 'Doğru şeritler: {total} şeritten {count}',
   AppTextKey.mapsArrivalLabel: 'Varış',
   AppTextKey.mapsTrafficDelay: '+{duration} trafik',
   AppTextKey.mapsTrafficJamAhead: '{distance} sonra sıkışıklık',

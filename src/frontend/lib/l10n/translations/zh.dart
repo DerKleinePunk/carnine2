@@ -276,6 +276,7 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: '{letter} 的更多选项',
   AppTextKey.mapsSearchPlaceholder: '输入目的地',
   AppTextKey.mapsNextTurnLabel: '下一个转弯',
+  AppTextKey.mapsLanesSemantic: '正确车道：{total} 条中的 {count} 条',
   AppTextKey.mapsArrivalLabel: '到达时间',
   AppTextKey.mapsTrafficDelay: '拥堵 +{duration}',
   AppTextKey.mapsTrafficJamAhead: '{distance}后拥堵',

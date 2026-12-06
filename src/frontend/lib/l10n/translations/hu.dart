@@ -327,6 +327,7 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'További lehetőségek: {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Adja meg az úticélt',
   AppTextKey.mapsNextTurnLabel: 'Következő kanyar',
+  AppTextKey.mapsLanesSemantic: 'Helyes sávok: {count} / {total}',
   AppTextKey.mapsArrivalLabel: 'Érkezés',
   AppTextKey.mapsTrafficDelay: '+{duration} dugó',
   AppTextKey.mapsTrafficJamAhead: 'Dugó {distance} múlva',

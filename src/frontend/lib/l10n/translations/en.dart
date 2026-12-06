@@ -318,6 +318,7 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'More options for {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Enter destination',
   AppTextKey.mapsNextTurnLabel: 'Next Turn',
+  AppTextKey.mapsLanesSemantic: 'Correct lanes: {count} of {total}',
   AppTextKey.mapsArrivalLabel: 'Arrival',
   AppTextKey.mapsTrafficDelay: '+{duration} traffic',
   AppTextKey.mapsTrafficJamAhead: 'Jam in {distance}',

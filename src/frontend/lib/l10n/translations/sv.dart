@@ -318,6 +318,7 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Fler alternativ för {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Ange destination',
   AppTextKey.mapsNextTurnLabel: 'Nästa sväng',
+  AppTextKey.mapsLanesSemantic: 'Rätt körfält: {count} av {total}',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} kö',
   AppTextKey.mapsTrafficJamAhead: 'Kö om {distance}',

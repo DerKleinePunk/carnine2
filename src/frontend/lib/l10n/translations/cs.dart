@@ -314,6 +314,7 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Další možnosti pro {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Zadejte cíl',
   AppTextKey.mapsNextTurnLabel: 'Další zatáčka',
+  AppTextKey.mapsLanesSemantic: 'Správné pruhy: {count} z {total}',
   AppTextKey.mapsArrivalLabel: 'Příjezd',
   AppTextKey.mapsTrafficDelay: '+{duration} kolona',
   AppTextKey.mapsTrafficJamAhead: 'Kolona za {distance}',

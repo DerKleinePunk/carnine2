@@ -326,6 +326,7 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Mais opções para {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Introduzir destino',
   AppTextKey.mapsNextTurnLabel: 'Próxima curva',
+  AppTextKey.mapsLanesSemantic: 'Vias corretas: {count} de {total}',
   AppTextKey.mapsArrivalLabel: 'Chegada',
   AppTextKey.mapsTrafficDelay: '+{duration} de fila',
   AppTextKey.mapsTrafficJamAhead: 'Fila daqui a {distance}',

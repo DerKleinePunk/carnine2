@@ -329,6 +329,7 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Altre opzioni per {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Inserisca la destinazione',
   AppTextKey.mapsNextTurnLabel: 'Prossima svolta',
+  AppTextKey.mapsLanesSemantic: 'Corsie giuste: {count} su {total}',
   AppTextKey.mapsArrivalLabel: 'Arrivo',
   AppTextKey.mapsTrafficDelay: '+{duration} di coda',
   AppTextKey.mapsTrafficJamAhead: 'Coda tra {distance}',

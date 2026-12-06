@@ -320,6 +320,7 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Meer opties voor {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Bestemming invoeren',
   AppTextKey.mapsNextTurnLabel: 'Volgende afslag',
+  AppTextKey.mapsLanesSemantic: 'Juiste rijstroken: {count} van {total}',
   AppTextKey.mapsArrivalLabel: 'Aankomst',
   AppTextKey.mapsTrafficDelay: '+{duration} file',
   AppTextKey.mapsTrafficJamAhead: 'File over {distance}',

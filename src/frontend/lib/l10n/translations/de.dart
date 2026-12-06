@@ -326,6 +326,7 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Weitere Optionen für {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Ziel eingeben',
   AppTextKey.mapsNextTurnLabel: 'Nächste Abbiegung',
+  AppTextKey.mapsLanesSemantic: 'Richtige Spuren: {count} von {total}',
   AppTextKey.mapsArrivalLabel: 'Ankunft',
   AppTextKey.mapsTrafficDelay: '+{duration} Stau',
   AppTextKey.mapsTrafficJamAhead: 'Stau in {distance}',

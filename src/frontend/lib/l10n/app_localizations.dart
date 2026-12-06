@@ -208,6 +208,12 @@ class AppLocalizations {
   String trackWriting(String file) =>
       text(AppTextKey.settingsTrackWriting).replaceFirst('{file}', file);
 
+  /// For screen readers on the lane arrows (#159): how many are right.
+  String lanesSemantic({required int count, required int total}) =>
+      text(AppTextKey.mapsLanesSemantic)
+          .replaceFirst('{count}', count.toString())
+          .replaceFirst('{total}', total.toString());
+
   /// "+12 min Stau" under the arrival (#179).
   String trafficDelay(String duration) =>
       text(AppTextKey.mapsTrafficDelay).replaceFirst('{duration}', duration);

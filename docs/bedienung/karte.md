@@ -109,6 +109,16 @@ erreichbar“ (Backend weg, rot).
 
 - **Abbiegekarte** oben links: Manöver-Symbol, Entfernung, „NÄCHSTE
   ABBIEGUNG“ und Straßenname.
+  - **Spuren:** In den letzten 2 km vor einer Ausfahrt, Gabelung oder
+    Kreuzung stehen unten in der Abbiegekarte die Fahrspuren als Pfeile, von links
+    nach rechts wie auf dem Wegweiser. Hell ist die Spur, auf der man ohne
+    weiteren Wechsel durchkommt; nur wenn es die nicht gibt, die Spuren, von
+    denen es überhaupt geht. Trägt eine Spur mehrere Pfeile, ist nur der hell,
+    dem die Route folgt.
+  - Die Spuren kommen nur, wo die Karte sie kennt (auf Autobahnen fast
+    überall, in der Stadt seltener) und wo eine davon zur Route passt. Sonst
+    bleibt die Abbiegekarte wie sonst. Bei sehr vielen Spuren werden die Pfeile
+    kleiner.
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
   „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten

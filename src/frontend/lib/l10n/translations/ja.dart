@@ -283,6 +283,7 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: '{letter} のその他のオプション',
   AppTextKey.mapsSearchPlaceholder: '目的地を入力',
   AppTextKey.mapsNextTurnLabel: '次の曲がり角',
+  AppTextKey.mapsLanesSemantic: '正しい車線：{total}車線中{count}車線',
   AppTextKey.mapsArrivalLabel: '到着',
   AppTextKey.mapsTrafficDelay: '渋滞 +{duration}',
   AppTextKey.mapsTrafficJamAhead: '{distance}先で渋滞',
