@@ -194,7 +194,11 @@ its values, use the page or the CLI below, and by hand only delete the file.
 - **Language** (#217, since 0.23.0): texts come in the
   requested `language`; `SaveInstallSettingsRequest` has `language` too.
   An empty or unknown language and an old client sending `Empty` get German.
-  The texts are in `src/backend/src/install_settings_texts.toml`.
+  The texts are in `src/backend/src/install_settings_texts.toml`. The
+  frontend's expert page asks in the language of the interface (#217
+  frontend, 0.24.0) and loads the texts again when the language changes
+  while the page is open; unsaved edits stay. Validation messages stay as
+  the backend writes them.
 
 ```bash
 media_grpc_client <endpoint> install-settings [<language>]     # values, origin, restart pending
@@ -620,6 +624,13 @@ recording is switched on and whenever the receiver is reopened (unplugged,
 backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
+
+In the frontend the switch is under Options → Map settings → Map (#35,
+0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
+(`track_recording_available`), with the file being written or why nothing
+is written (replay, no position) below it. While a file is written, the map
+shows a small red **REC** in its top right corner. User manual:
+[Optionen, Karteneinstellungen](bedienung/optionen.md#karteneinstellungen).
 
 #### Reversing camera
 
@@ -1743,6 +1754,107 @@ Known differences from the Pi:
   PulseAudio. The volume backend reports `pactl`.
 - The frontend logs `NOTIFY_SOCKET is not set` because systemd does not start
   it here. This is harmless.
+
+### 3.5 Run on a Linux Desktop (Debian 13, GTK window)
+
+`./run_linux.sh` builds and runs CarNine on an x86_64 desktop with Debian 13
+(trixie): the backend natively, the frontend as a normal GTK window of
+1024x600 (window_manager keeps it at that size). It needs neither the emb
+workspace nor ivi-homescreen nor root; nothing is installed and no service is
+set up.
+
+```bash
+./run_linux.sh             # check the tools, build what changed, start both
+./run_linux.sh --no-build  # start the last build again
+./run_linux.sh --check     # only check the tools
+```
+
+Closing the window or Ctrl+C in the terminal stops the frontend and the
+backend.
+
+**What it needs once:**
+
+```bash
+sudo apt install build-essential clang cmake ninja-build pkg-config \
+  libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg \
+  alsa-utils pulseaudio-utils psmisc rsync git curl unzip xz-utils
+curl -sSf https://sh.rustup.rs | sh              # Rust >= 1.88; trixie's 1.85 is too old
+git clone -b 3.47.5 https://github.com/flutter/flutter.git ~/flutter
+export PATH="$HOME/flutter/bin:$PATH"            # Dart >= 3.12.2
+```
+
+`--check` (and every build) names what is missing and prints the apt line
+above when packages are missing.
+
+Measured in a fresh `debian:trixie` (04.12.2026): rustup and cargo 0.8 GB,
+Flutter 1.2 GB, pub cache 0.4 GB, backend `target/` 0.65 GB,
+`build/linux-dev/` 0.2 GB, about 3.3 GB in the home directory together, plus
+the apt packages and the map data. The map folder has to be writable: the
+backend builds the place search's word index (`*_names.words.fst`) beside the
+names database on the first start.
+
+What the script does:
+
+1. Builds the backend with `cargo build --release --jobs 2`
+   (`CARNINE_BUILD_JOBS` changes the 2; few jobs spare the memory of small
+   machines).
+2. Copies `src/frontend` to `build/linux-dev/frontend`, adds the GTK runner
+   there with `flutter create --platforms=linux` (only the first time; the
+   repository has no `linux/` folder and gets none) and runs
+   `flutter build linux --release`. The protobuf stubs in `lib/` are used as
+   they are, so `protoc-gen-dart` is not needed.
+3. Writes `build/linux-dev/config.toml` anew on every start: socket,
+   database, covers, logs and volume state all in `build/linux-dev/`, voice
+   output off, the demo controls of the "Technik" page. Own settings go into
+   `build/linux-dev/config.d/*.toml`, which the script does not touch.
+4. Starts the backend, waits for its socket and starts the frontend with
+   `CARNINE_SOCKET_PATH`, `CARNINE_MAP_TILES` and `CARNINE_LOG_PATH`.
+
+Overrides, each an environment variable:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CARNINE_MAPS_DIR` | `~/carnine-maps` | Folder with the map data |
+| `CARNINE_MAP_TILES` | `map.mbtiles` in `CARNINE_MAPS_DIR`, else the first other `*.mbtiles` (never `contours.mbtiles`) | Map tiles; a name other than `map.mbtiles` becomes `map_region`. The frontend reads `contours.mbtiles` beside it by itself, so a whole unpacked map package can go into the folder |
+| `CARNINE_NAMES_DATABASE` | first `*_names.db` in `CARNINE_MAPS_DIR` | Place search index |
+| `CARNINE_MEDIA_DIR` | `~/Musik`, else `build/linux-dev/media` with the test MP3 | Music folder |
+| `CARNINE_REPLAY_FILE` | `GPS-Adnan-Tour.txt` in `CARNINE_MAPS_DIR`, else the tour shipped with the resolved `local_map` revision | NMEA replay for the own position; without it there is none |
+| `CARNINE_BUILD_JOBS` | `2` | Parallel compile jobs of the backend |
+
+What is missing compared with the car:
+
+- **Routing:** there is no Valhalla for x86_64 Debian, so the map shows no
+  route and destination guidance does not start. The replay tour still moves
+  the own position, but its line is not drawn: map-matching it needs Valhalla,
+  so the backend logs `replay route failed … Valhalla unreachable` now and
+  then, which is expected here.
+- **MapLibre:** it is a platform view of ivi-homescreen; the map is
+  flutter_map. Likewise the reversing camera.
+- **Spoken announcements, GPS mouse, power supply, Bluetooth:** not
+  configured.
+- **Music library:** the script sets `rescan_on_start = true`, so the backend
+  reads the music folder once in the background at every start (#286); the
+  log says `media scan at start finished` with the number imported. Music
+  added while it runs needs "Rescan" on the media page. The image keeps
+  `rescan_on_start = false`: in the car the library stays in the database and
+  a USB import reads it in.
+- **Volume:** the backend tries `amixer` on the `PCM` control first and falls
+  back to `pactl`. A sound card whose mixer calls it differently is set with
+  `mixer_control` in a drop-in (see [Audio output](#audio-output)).
+
+**Tested in CI:** the workflow `run_linux.sh (Debian 13)`
+(`.github/workflows/run-linux.yml`) does what a new user does on a fresh
+`debian:trixie`: `--check` on the bare system must fail and print the apt
+line, then the script's own apt line, rustup and Flutter 3.47.5, `--check`
+again, and `resources/tools/run-linux/run-linux-smoke.sh` under Xvfb. The
+smoke test builds and starts (first frame of the frontend, start scan imports
+the sample song), checks that a second start is refused, stops with Ctrl+C,
+starts with `--no-build` and closes the frontend; after each stop nothing may
+keep running. It runs without a map folder, so the map path of the script
+(missing data only warns) is covered too. The workflow runs only when
+`run_linux.sh`, the smoke test, the backend, the frontend or `VERSION`
+change, because the two release builds make it the slowest job. The smoke
+test also runs on a real desktop (it needs `DISPLAY`).
 
 ---
 

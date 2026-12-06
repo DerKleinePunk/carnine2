@@ -148,6 +148,13 @@ void main() {
         NavigationFailureKind.noPosition,
       );
       expect(
+        navigationFailureFrom(
+          const GrpcError.permissionDenied('trade fair mode'),
+        ).kind,
+        NavigationFailureKind.notAllowed,
+        reason: 'an own destination in trade fair mode (#174)',
+      );
+      expect(
         navigationFailureFrom(const GrpcError.internal()).kind,
         NavigationFailureKind.unknown,
       );

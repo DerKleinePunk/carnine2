@@ -685,12 +685,17 @@ class UiState extends $pb.GeneratedMessage {
     $core.String? language,
     $core.int? mapFollowZoom,
     $core.bool? trafficEnabled,
+    LaneGuidanceStyle? laneGuidanceStyle,
+    $core.int? laneGuidanceMeters,
   }) {
     final result = create();
     if (lastPage != null) result.lastPage = lastPage;
     if (language != null) result.language = language;
     if (mapFollowZoom != null) result.mapFollowZoom = mapFollowZoom;
     if (trafficEnabled != null) result.trafficEnabled = trafficEnabled;
+    if (laneGuidanceStyle != null) result.laneGuidanceStyle = laneGuidanceStyle;
+    if (laneGuidanceMeters != null)
+      result.laneGuidanceMeters = laneGuidanceMeters;
     return result;
   }
 
@@ -712,6 +717,10 @@ class UiState extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'mapFollowZoom',
         fieldType: $pb.PbFieldType.OU3)
     ..aOB(4, _omitFieldNames ? '' : 'trafficEnabled')
+    ..aE<LaneGuidanceStyle>(5, _omitFieldNames ? '' : 'laneGuidanceStyle',
+        enumValues: LaneGuidanceStyle.values)
+    ..aI(6, _omitFieldNames ? '' : 'laneGuidanceMeters',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -779,6 +788,30 @@ class UiState extends $pb.GeneratedMessage {
   $core.bool hasTrafficEnabled() => $_has(3);
   @$pb.TagNumber(4)
   void clearTrafficEnabled() => $_clearField(4);
+
+  /// How the lanes before a maneuver are shown (#159, #304); unset while none
+  /// was saved, then small in the turn card. Saving UNSPECIFIED goes back to
+  /// that default; a value this backend does not know is refused.
+  @$pb.TagNumber(5)
+  LaneGuidanceStyle get laneGuidanceStyle => $_getN(4);
+  @$pb.TagNumber(5)
+  set laneGuidanceStyle(LaneGuidanceStyle value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLaneGuidanceStyle() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLaneGuidanceStyle() => $_clearField(5);
+
+  /// From how many meters before a maneuver the lanes are shown (#304); unset
+  /// while none was saved, then the frontend's default (2000). Saving 0 goes
+  /// back to that default; below 200 or above 5000 is refused.
+  @$pb.TagNumber(6)
+  $core.int get laneGuidanceMeters => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set laneGuidanceMeters($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLaneGuidanceMeters() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLaneGuidanceMeters() => $_clearField(6);
 }
 
 class CanDataRequest extends $pb.GeneratedMessage {

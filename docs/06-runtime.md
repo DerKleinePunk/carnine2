@@ -180,8 +180,8 @@ language chosen last (#30):
    the page keeps the language and the other way round (`ui_state.language`,
    schema 8).
 6. The map's zoom while it follows the car is kept the same way
-   (`map_follow_zoom`, schema 14) for the options page (#131, not wired in
-   the frontend yet). While it is unset the frontend uses its default 16
+   (`map_follow_zoom`, schema 14) for the options page (#131, Options →
+   Map settings → Map). While it is unset the frontend uses its default 16
    (local_map's `MapConfig.followZoom`, since 0.8.8); saving 0 clears it
    again, above 22 is refused. `media_grpc_client <endpoint> ui-state` shows
    it, `save-follow-zoom <0-22>` sets it.
@@ -189,7 +189,24 @@ language chosen last (#30):
    **off until the user turns it on**: it is the only part of CarNine that
    sends requests out of the car. `GetUiState` always answers it, `false`
    while it was never saved; a database from before schema 15 stays off.
-   `ui-state` shows it, `save-traffic <on|off>` sets it.
+   `ui-state` shows it, `save-traffic <on|off>` sets it. The switch is on
+   the same options tab (#179). The backend only keeps it: with it on and a
+   route set, the frontend fetches the messages itself, through local_map's
+   `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
+   the route by severity and adds the delay to arrival and duration.
+8. How the lanes before a maneuver are shown (#159, #304, schema 17):
+   `lane_guidance_style` (`LANE_GUIDANCE_STYLE_BANNER`, small at the bottom
+   of the turn card, or `LANE_GUIDANCE_STYLE_LARGE`, large over the map) and
+   `lane_guidance_meters`, from how far before the maneuver. Both stay unset
+   while never saved, and the frontend uses its defaults: banner, 2000 m.
+   Each clears only itself: saving `UNSPECIFIED` resets the style, 0 the
+   distance. An unknown style and a distance outside 200 to 5000 m are
+   refused (`INVALID_ARGUMENT`). Saving the page or the language leaves both
+   as they are. `ui-state` shows them
+   (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
+   `save-lane-guidance <banner|large|default> [meters]` sets them; without
+   meters the distance stays. The options page for them is not built yet
+   (frontend, #159).
 
 ### Scenario 4: Vehicle Data Display (planned)
 

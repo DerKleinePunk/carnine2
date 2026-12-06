@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:carnine_frontend/core/keyboard/on_screen_text_field.dart';
 import 'package:carnine_frontend/features/maps/presentation/format/route_format.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
@@ -21,8 +23,12 @@ class DestinationSearch extends StatefulWidget {
     this.message,
     this.near,
     this.shownDestination,
+    this.locked = false,
     super.key,
   });
+
+  /// How long the note on a tap into the locked field stays.
+  static const Duration lockedNoteDuration = Duration(seconds: 4);
 
   final List<GeocoderResult> results;
   final bool searching;
@@ -40,6 +46,10 @@ class DestinationSearch extends StatefulWidget {
   /// the route is gone, and the field is empty again.
   final String? shownDestination;
 
+  /// Trade fair mode with the tour driving (#174): the field shows its text
+  /// grey and opens no keyboard; a tap says why for a few seconds.
+  final bool locked;
+
   @override
   State<DestinationSearch> createState() => _DestinationSearchState();
 }
@@ -50,6 +60,10 @@ class _DestinationSearchState extends State<DestinationSearch> {
   /// Set while the text is changed by the page, not by the user: that is no
   /// search.
   bool _quiet = false;
+
+  /// The note on a tap into the locked field is on screen.
+  bool _showsLockedNote = false;
+  Timer? _lockedNoteTimer;
 
   @override
   void initState() {
@@ -84,8 +98,19 @@ class _DestinationSearchState extends State<DestinationSearch> {
 
   @override
   void dispose() {
+    _lockedNoteTimer?.cancel();
     _text.dispose();
     super.dispose();
+  }
+
+  void _showLockedNote() {
+    _lockedNoteTimer?.cancel();
+    setState(() => _showsLockedNote = true);
+    _lockedNoteTimer = Timer(DestinationSearch.lockedNoteDuration, () {
+      if (mounted) {
+        setState(() => _showsLockedNote = false);
+      }
+    });
   }
 
   void _select(GeocoderResult place) {
@@ -102,6 +127,9 @@ class _DestinationSearchState extends State<DestinationSearch> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.locked) {
+      return _locked(l10n);
+    }
     return SizedBox(
       width: 420,
       child: Column(
@@ -137,6 +165,72 @@ class _DestinationSearchState extends State<DestinationSearch> {
     );
   }
 
+  /// The field as it looks while it is locked: what it shows, grey, with a
+  /// lock; a tap brings the note instead of the keyboard.
+  Widget _locked(AppLocalizations l10n) {
+    final text = _text.text;
+    return SizedBox(
+      width: 420,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label: l10n.text(AppTextKey.mapsSearchSemantic),
+            value: text,
+            hint: l10n.text(AppTextKey.mapsTradeFairNoDestination),
+            excludeSemantics: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('destination-locked'),
+                onTap: _showLockedNote,
+                borderRadius: BorderRadius.circular(28),
+                child: DecoratedBox(
+                  decoration: _lockedDecoration,
+                  child: SizedBox(
+                    height: 56,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 14),
+                        const Icon(
+                          Icons.lock_outline,
+                          color: AppColors.outline,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            text.isEmpty
+                                ? l10n.text(AppTextKey.mapsSearchPlaceholder)
+                                : text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_showsLockedNote)
+            _Results(
+              results: const [],
+              searching: false,
+              message: l10n.text(AppTextKey.mapsTradeFairNoDestination),
+              near: null,
+              onSelected: (_) {},
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _clearButton(AppLocalizations l10n) {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _text,
@@ -150,6 +244,12 @@ class _DestinationSearchState extends State<DestinationSearch> {
       },
     );
   }
+
+  static final _lockedDecoration = BoxDecoration(
+    color: AppColors.surfaceContainer,
+    borderRadius: BorderRadius.circular(28),
+    border: Border.all(color: AppColors.outlineVariant20),
+  );
 
   static final _fieldDecoration = BoxDecoration(
     color: AppColors.surfaceContainerHigh,

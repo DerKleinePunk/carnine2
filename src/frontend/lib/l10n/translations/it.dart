@@ -271,6 +271,18 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Annunci',
   AppTextKey.settingsMapTabMap: 'Mappa',
   AppTextKey.settingsFollowZoomTitle: 'Zoom durante il seguimento',
+  AppTextKey.settingsTrafficTitle: 'Notizie sul traffico (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Con un percorso attivo, scarica ogni 5 minuti code, chiusure e cantieri da Autobahn GmbH (senza account). Solo allora una richiesta lascia l’auto.',
+  AppTextKey.settingsTrackTitle: 'Registra il viaggio',
+  AppTextKey.settingsTrackDescription:
+      'Scrive le posizioni GPS del viaggio in un file, per ripercorrerlo o analizzarlo.',
+  AppTextKey.settingsTrackWriting: 'Scrittura in {file}',
+  AppTextKey.settingsTrackIdle: 'Non viene scritto nulla.',
+  AppTextKey.settingsTrackReplay:
+      'Durante la riproduzione non viene registrato nulla, solo con un ricevitore GPS.',
+  AppTextKey.settingsTrackUnavailable:
+      'Nessuna cartella di registrazione configurata.',
   AppTextKey.settingsFollowZoomDescription:
       'Quanto è vicina la mappa mentre segue l’auto. Più alto è il livello, più è vicina. La modifica ha effetto subito.',
   AppTextKey.settingsFollowZoomFar: 'lontano',
@@ -313,6 +325,13 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Inserisca la destinazione',
   AppTextKey.mapsNextTurnLabel: 'Prossima svolta',
   AppTextKey.mapsArrivalLabel: 'Arrivo',
+  AppTextKey.mapsTrafficDelay: '+{duration} di coda',
+  AppTextKey.mapsTrafficJamAhead: 'Coda tra {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Chiusura tra {distance}',
+  AppTextKey.mapsTrafficInJam: 'In coda, ancora {distance}',
+  AppTextKey.mapsTrafficLength: 'lunga {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Il viaggio viene registrato',
   AppTextKey.mapsArrivalTomorrowLabel: 'Arrivo domani',
   AppTextKey.mapsDurationLabel: 'Durata',
   AppTextKey.mapsDistanceLabel: 'Distanza',
@@ -333,6 +352,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Nessun percorso trovato',
   AppTextKey.mapsNoPosition: 'Nessuna posizione GPS',
   AppTextKey.mapsRouteError: 'Impossibile calcolare il percorso',
+  AppTextKey.mapsTradeFairNoDestination:
+      'In modalità fiera non è possibile scegliere destinazioni proprie.',
   AppTextKey.mapsSearchNoResults: 'Nessun risultato',
   AppTextKey.mapsTypePlace: 'Luogo',
   AppTextKey.mapsTypeRegion: 'Regione',

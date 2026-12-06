@@ -1,0 +1,293 @@
+import 'dart:async';
+
+import 'package:carnine_frontend/core/widgets/mini_switch.dart';
+import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
+import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
+import 'package:carnine_frontend/features/settings/presentation/widgets/follow_zoom_tab.dart';
+import 'package:carnine_frontend/l10n/app_localizations.dart';
+import 'package:carnine_frontend/styles/colors.dart';
+import 'package:carnine_frontend/styles/text_styles.dart';
+import 'package:flutter/material.dart';
+
+/// The tab "Karte" of the map settings: traffic from the internet (#179),
+/// recording the drive (#35) and the zoom of following the car (#131), one
+/// block under the other, in that order. A block whose controller is missing
+/// (tests, no backend) is left out; the tab scrolls when they do not fit.
+class MapTab extends StatelessWidget {
+  const MapTab({this.traffic, this.recording, this.followZoom, super.key});
+
+  final TrafficController? traffic;
+  final TrackRecording? recording;
+  final MapFollowZoomController? followZoom;
+
+  /// There is at least one block to show.
+  bool get hasContent =>
+      traffic != null || recording != null || followZoom != null;
+
+  static const double _gap = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final trafficController = traffic;
+    final recordingSource = recording;
+    final zoom = followZoom;
+    final blocks = [
+      if (trafficController != null)
+        _TrafficBlock(controller: trafficController),
+      if (recordingSource != null) _RecordingBlock(recording: recordingSource),
+      if (zoom != null) FollowZoomTab(controller: zoom),
+    ];
+
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, block) in blocks.indexed) ...[
+            if (index > 0) const SizedBox(height: _gap),
+            block,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Verkehrsmeldungen (Internet)": off until the user turns it on, because
+/// it is the only part of CarNine that sends requests out of the car.
+class _TrafficBlock extends StatelessWidget {
+  const _TrafficBlock({required this.controller});
+
+  final TrafficController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final errorKey = controller.errorKey;
+        return SettingsSwitchBlock(
+          key: const ValueKey('settings-traffic'),
+          icon: Icons.traffic,
+          title: l10n.text(AppTextKey.settingsTrafficTitle),
+          description: l10n.text(AppTextKey.settingsTrafficDescription),
+          isOn: controller.enabled,
+          onTap: () => unawaited(controller.setEnabled(!controller.enabled)),
+          error: errorKey == null ? null : l10n.text(errorKey),
+        );
+      },
+    );
+  }
+}
+
+/// "Fahrt aufzeichnen": the switch, and under it the file being written or
+/// that nothing is. Grey without a recording folder.
+class _RecordingBlock extends StatefulWidget {
+  const _RecordingBlock({required this.recording});
+
+  final TrackRecording recording;
+
+  @override
+  State<_RecordingBlock> createState() => _RecordingBlockState();
+}
+
+class _RecordingBlockState extends State<_RecordingBlock> {
+  static const Duration _errorDuration = Duration(seconds: 4);
+
+  bool _failed = false;
+  Timer? _errorTimer;
+
+  @override
+  void dispose() {
+    _errorTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    final recording = widget.recording;
+    final done = await recording.setTrackRecording(
+      enabled: !recording.trackRecordingEnabled,
+    );
+    if (!mounted || done) {
+      return;
+    }
+    _errorTimer?.cancel();
+    setState(() => _failed = true);
+    _errorTimer = Timer(_errorDuration, () {
+      if (mounted) {
+        setState(() => _failed = false);
+      }
+    });
+  }
+
+  /// The line under the switch: the file, why nothing is written, or that
+  /// it cannot be used.
+  static String _status(AppLocalizations l10n, TrackRecording recording) {
+    if (!recording.trackRecordingAvailable) {
+      return l10n.text(AppTextKey.settingsTrackUnavailable);
+    }
+    final file = recording.trackFile;
+    if (!recording.trackRecordingEnabled) {
+      return l10n.text(AppTextKey.settingsTrackIdle);
+    }
+    if (file.isNotEmpty) {
+      return l10n.trackWriting(file.split('/').last);
+    }
+    return l10n.text(
+      recording.trackFromReplay
+          ? AppTextKey.settingsTrackReplay
+          : AppTextKey.settingsTrackIdle,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final recording = widget.recording;
+
+    return ListenableBuilder(
+      listenable: recording,
+      builder: (context, _) {
+        final available = recording.trackRecordingAvailable;
+        return SettingsSwitchBlock(
+          key: const ValueKey('settings-recording'),
+          icon: Icons.route,
+          title: l10n.text(AppTextKey.settingsTrackTitle),
+          description: l10n.text(AppTextKey.settingsTrackDescription),
+          status: _status(l10n, recording),
+          isOn: recording.trackRecordingEnabled,
+          isAvailable: available,
+          onTap: () => unawaited(_toggle()),
+          error: _failed ? l10n.text(AppTextKey.mediaCommandFailed) : null,
+        );
+      },
+    );
+  }
+}
+
+/// A block with a switch: icon, title, description, an optional status line
+/// and an error that comes and goes. The whole block toggles, like the
+/// switch of the announcements; without [isAvailable] it is grey and inert.
+class SettingsSwitchBlock extends StatelessWidget {
+  const SettingsSwitchBlock({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.isOn,
+    required this.onTap,
+    this.status,
+    this.error,
+    this.isAvailable = true,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final String? status;
+  final String? error;
+  final bool isOn;
+  final bool isAvailable;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = isAvailable && isOn;
+    final statusText = status;
+    final errorText = error;
+
+    return Semantics(
+      button: true,
+      toggled: lit,
+      enabled: isAvailable,
+      label: title,
+      value: statusText ?? description,
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: isAvailable ? onTap : null,
+          borderRadius: BorderRadius.circular(8),
+          splashColor: AppColors.primary20,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: lit ? AppColors.primary : AppColors.outlineVariant20,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    color: isAvailable ? AppColors.primary : AppColors.outline,
+                    size: 34,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.headlineLarge.copyWith(
+                            color: isAvailable
+                                ? AppColors.onSurface
+                                : AppColors.onSurfaceVariant,
+                            fontSize: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          description,
+                          style: AppTextStyles.bodyLarge.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                        if (statusText != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            statusText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: lit
+                                  ? AppColors.primary
+                                  : AppColors.onSurfaceVariant,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                        if (errorText != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            errorText,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              color: AppColors.error,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  MiniSwitch(isOn: isOn, isAvailable: isAvailable),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

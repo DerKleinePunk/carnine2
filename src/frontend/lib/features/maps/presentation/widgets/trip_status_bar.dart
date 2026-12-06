@@ -1,4 +1,5 @@
 import 'package:carnine_frontend/features/maps/presentation/format/route_format.dart';
+import 'package:carnine_frontend/features/maps/presentation/format/traffic_format.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
@@ -13,6 +14,7 @@ class TripStatusBar extends StatelessWidget {
     required this.share,
     required this.onCancel,
     this.clock,
+    this.delaySeconds = 0,
     super.key,
   });
 
@@ -27,11 +29,16 @@ class TripStatusBar extends StatelessWidget {
   /// GPS time of the last fix when it has one.
   final DateTime? clock;
 
+  /// What the traffic ahead costs (#179): in the arrival and the duration,
+  /// and as "+12 min Stau" under the arrival. 0 without traffic.
+  final int delaySeconds;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final now = (clock ?? DateTime.now()).toLocal();
-    final (arrival, days) = formatArrival(now, remainingSeconds);
+    final total = remainingSeconds + delaySeconds;
+    final (arrival, days) = formatArrival(now, total);
     final (distance, distanceUnit) = formatRouteDistance(
       remainingMeters,
       decimalSeparator: l10n.decimalSeparator,
@@ -51,40 +58,69 @@ class TripStatusBar extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          _TripStat(
-            label: l10n.text(
-              days == 1
-                  ? AppTextKey.mapsArrivalTomorrowLabel
-                  : AppTextKey.mapsArrivalLabel,
+      child: _ShrinkToFit(
+        child: Row(
+          children: [
+            _TripStat(
+              label: l10n.text(
+                days == 1
+                    ? AppTextKey.mapsArrivalTomorrowLabel
+                    : AppTextKey.mapsArrivalLabel,
+              ),
+              // Two days and more (rare within Germany) as "+2".
+              parts: [(arrival, days > 1 ? '+$days' : null)],
+              note: trafficDelayNote(l10n, delaySeconds),
             ),
-            // Two days and more (rare within Germany) as "+2".
-            parts: [(arrival, days > 1 ? '+$days' : null)],
-          ),
-          const SizedBox(width: 20),
-          Container(
-            width: 1,
-            height: 32,
-            color: AppColors.onSurfaceVariant.withValues(alpha: 0.1),
-          ),
-          const SizedBox(width: 20),
-          _TripStat(
-            label: l10n.text(AppTextKey.mapsDurationLabel),
-            parts: formatRouteDuration(remainingSeconds),
-            valueColor: AppColors.primary,
-          ),
-          const SizedBox(width: 28),
-          Expanded(child: _TripProgressTrack(progress: share.clamp(0.0, 1.0))),
-          const SizedBox(width: 28),
-          _TripStat(
-            label: l10n.text(AppTextKey.mapsDistanceLabel),
-            parts: [(distance, distanceUnit)],
-            alignEnd: true,
-          ),
-          const SizedBox(width: 20),
-          _CancelButton(onPressed: onCancel),
-        ],
+            const SizedBox(width: 20),
+            Container(
+              width: 1,
+              height: 32,
+              color: AppColors.onSurfaceVariant.withValues(alpha: 0.1),
+            ),
+            const SizedBox(width: 20),
+            _TripStat(
+              label: l10n.text(AppTextKey.mapsDurationLabel),
+              parts: formatRouteDuration(total),
+              valueColor: AppColors.primary,
+            ),
+            const SizedBox(width: 28),
+            Expanded(
+              child: _TripProgressTrack(progress: share.clamp(0.0, 1.0)),
+            ),
+            const SizedBox(width: 28),
+            _TripStat(
+              label: l10n.text(AppTextKey.mapsDistanceLabel),
+              parts: [(distance, distanceUnit)],
+              alignEnd: true,
+            ),
+            const SizedBox(width: 20),
+            _CancelButton(onPressed: onCancel),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays [child] out at the width there is, or at the width it needs when
+/// that is more, scaled down to fit then. Only in rare cases (arrival
+/// tomorrow, a long trip, a long label) is anything smaller; otherwise the
+/// progress track takes up the rest as before.
+class _ShrinkToFit extends StatelessWidget {
+  const _ShrinkToFit({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: IntrinsicWidth(child: child),
+        ),
       ),
     );
   }
@@ -122,9 +158,16 @@ class _TripStat extends StatelessWidget {
     required this.parts,
     this.valueColor = AppColors.onSurface,
     this.alignEnd = false,
+    this.note,
   });
 
   final String label;
+
+  /// A short line under the value in the traffic colour: "+12 min Stau".
+  final String? note;
+
+  /// The note breaks into lines at this width.
+  static const double noteWidth = 110;
 
   /// Value/unit pairs, several for "4 h 49 min"; the unit may be missing.
   final List<(String, String?)> parts;
@@ -133,6 +176,7 @@ class _TripStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final noteText = note;
     return Column(
       crossAxisAlignment: alignEnd
           ? CrossAxisAlignment.end
@@ -172,6 +216,23 @@ class _TripStat extends StatelessWidget {
             ],
           ),
         ),
+        if (noteText != null)
+          // Narrow, so a long delay ("+1 h 5 min Stau") breaks into two
+          // lines instead of widening the column and pushing the bar wider
+          // than the page; the cancel button leaves the height for it.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: noteWidth),
+            child: Text(
+              noteText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.labelLarge.copyWith(
+                color: AppColors.trafficModerate,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
       ],
     );
   }

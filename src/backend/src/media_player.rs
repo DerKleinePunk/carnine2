@@ -1712,7 +1712,7 @@ mod tests {
 
     use super::MediaPlayer;
     use crate::audio_engine::{AudioEngine, Playback};
-    use crate::carnine::{PlayerEventType, RepeatMode};
+    use crate::carnine::{PlayerEvent, PlayerEventType, RepeatMode};
     use anyhow::Result;
 
     fn player() -> MediaPlayer {
@@ -3365,5 +3365,331 @@ mod tests {
             player.execute("next", "").is_err(),
             "four tracks left, all played once"
         );
+    }
+
+    /// The index of `path` ("/music/t3.mp3" → 3) in a playlist of
+    /// [`playlist_at`].
+    fn track_of(path: &str) -> usize {
+        path.trim_start_matches("/music/t")
+            .trim_end_matches(".mp3")
+            .parse()
+            .expect("a track of playlist_at")
+    }
+
+    /// Removing a track the shuffle round already played keeps the round
+    /// where it is: the same tracks follow, none twice.
+    #[test]
+    fn removing_an_already_played_track_while_shuffling_keeps_the_round() {
+        let (player, starts) = playlist_at(5, 11, "auto-play");
+        player.set_shuffle_mode(true);
+        let order = player.shuffle_order.lock().unwrap().clone();
+        let path = |index: usize| format!("/music/t{index}.mp3");
+        player.execute("next", "").expect("the round goes on");
+        player.execute("next", "").expect("the round goes on");
+        assert_eq!(last_start(&starts).0, path(order[2]));
+
+        // order[0] is the track the round began with, played before.
+        player
+            .remove_playlist_entry(11 + order[0] as i64)
+            .expect("an earlier entry");
+
+        assert_eq!(player.media_path(), path(order[2]), "the track plays on");
+        player.execute("next", "").expect("the round goes on");
+        assert_eq!(last_start(&starts).0, path(order[3]));
+        player.execute("next", "").expect("the round goes on");
+        assert_eq!(last_start(&starts).0, path(order[4]));
+        assert!(
+            player.execute("next", "").is_err(),
+            "every track of the round played once"
+        );
+    }
+
+    /// The last track of a shuffle round removed while it plays: the player
+    /// stops, unless the queue repeats - then a new round starts.
+    #[test]
+    fn removing_the_last_shuffled_track_stops_unless_the_queue_repeats() {
+        for repeat in [false, true] {
+            let (player, starts) = playlist_at(3, 11, "auto-play");
+            player.set_shuffle_mode(true);
+            if repeat {
+                player.set_repeat_mode(RepeatMode::RepeatQueue);
+            }
+            player.execute("next", "").expect("the round goes on");
+            player.execute("next", "").expect("the round goes on");
+            let last = track_of(&player.media_path());
+            let started = starts.lock().unwrap().len();
+
+            player
+                .remove_playlist_entry(11 + last as i64)
+                .expect("the current entry");
+
+            if repeat {
+                assert_eq!(player.state(), "playing");
+                assert_eq!(starts.lock().unwrap().len(), started + 1);
+                assert_ne!(
+                    track_of(&player.media_path()),
+                    last,
+                    "the removed track is gone"
+                );
+                assert_eq!(player.shuffle_order.lock().unwrap().len(), 2);
+            } else {
+                assert_eq!(player.state(), "stopped");
+                assert_eq!(player.media_path(), "");
+                assert_eq!(starts.lock().unwrap().len(), started);
+            }
+        }
+    }
+
+    #[test]
+    fn removing_the_only_track_while_shuffling_stops_the_player() {
+        let (player, _) = playlist_at(1, 11, "auto-play");
+        player.set_shuffle_mode(true);
+        player.set_repeat_mode(RepeatMode::RepeatQueue);
+
+        player.remove_playlist_entry(11).expect("the current entry");
+
+        assert_eq!(player.state(), "stopped");
+        assert_eq!(player.playlist_entry_id(), None);
+    }
+
+    /// At the first track of a shuffle round there is nothing before it.
+    #[test]
+    fn previous_at_the_start_of_a_shuffle_round_has_no_track() {
+        let (player, starts) = playlist_at(3, 11, "auto-play");
+        player.set_shuffle_mode(true);
+
+        let error = player
+            .execute("previous", "")
+            .expect_err("nothing before the first track of the round");
+
+        assert!(error.to_string().contains("no adjacent track"), "{error}");
+        assert_eq!(starts.lock().unwrap().len(), 1, "nothing restarted");
+        assert_eq!(player.media_path(), "/music/t0.mp3");
+    }
+
+    #[test]
+    fn a_queue_entry_that_is_not_a_number_is_refused() {
+        let (player, starts) = playlist_at(3, 11, "auto-play");
+
+        let error = player
+            .execute("queue-entry", "zwei")
+            .expect_err("not an index");
+
+        assert!(error.to_string().contains("invalid queue index: zwei"));
+        assert_eq!(starts.lock().unwrap().len(), 1);
+    }
+
+    /// A file of its own in the temp directory, removed when dropped.
+    struct TempTrack(std::path::PathBuf);
+
+    impl TempTrack {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir()
+                .join(format!("carnine-restore-{name}-{}.mp3", std::process::id()));
+            std::fs::write(&path, b"not really audio").expect("track should be writable");
+            Self(path)
+        }
+
+        fn path(&self) -> &str {
+            self.0.to_str().expect("temp paths are UTF-8")
+        }
+    }
+
+    impl Drop for TempTrack {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    #[test]
+    fn restoring_with_an_unknown_resume_mode_is_refused() {
+        let track = TempTrack::new("unknown-mode");
+        let (player, _, starts) = player_with_start_log();
+
+        let error = player
+            .restore_path(track.path(), 5_000, "shuffle")
+            .expect_err("an unknown mode");
+
+        assert!(error
+            .to_string()
+            .contains("unsupported resume mode: shuffle"));
+        assert_eq!(player.media_path(), "");
+        assert!(starts.lock().unwrap().is_empty());
+    }
+
+    /// The last loose track comes back as a queue of one: paused where it
+    /// stopped, paused at its start for start-last-title, playing from
+    /// where it stopped for auto-play.
+    #[test]
+    fn a_restored_track_comes_back_as_the_resume_mode_says() {
+        let track = TempTrack::new("modes");
+        for (mode, position, state, started) in [
+            ("restore_paused", 5_000, "paused", None),
+            ("start-last-title", 0, "paused", None),
+            ("auto-play", 5_000, "playing", Some(5_000)),
+        ] {
+            let (player, _, starts) = player_with_start_log();
+
+            let message = player
+                .restore_path(track.path(), 5_000, mode)
+                .expect("the track should load");
+
+            assert_eq!(message, "track loaded");
+            assert_eq!(player.media_path(), track.path(), "{mode}");
+            assert_eq!(player.position_ms(), position, "{mode}");
+            assert_eq!(player.state(), state, "{mode}");
+            assert_eq!(player.playlist_id(), None, "{mode}");
+            assert_eq!(
+                starts.lock().unwrap().last().map(|start| start.1),
+                started,
+                "{mode}"
+            );
+        }
+    }
+
+    /// With shuffle on, the restored track is the whole new round.
+    #[test]
+    fn a_track_restored_while_shuffling_is_its_own_round() {
+        let track = TempTrack::new("shuffle");
+        let (player, starts) = playlist_at(4, 12, "auto-play");
+        player.set_shuffle_mode(true);
+
+        player
+            .restore_path(track.path(), 0, "restore_paused")
+            .expect("the track should load");
+
+        assert_eq!(*player.shuffle_order.lock().unwrap(), vec![0]);
+        assert!(player.execute("next", "").is_err(), "nothing follows");
+        assert_eq!(starts.lock().unwrap().len(), 1, "nothing new started");
+    }
+
+    /// An engine whose starts and stops can be made to fail from the test.
+    #[derive(Default)]
+    struct FailingEngine {
+        fail_start: Arc<AtomicBool>,
+        fail_stop: Arc<AtomicBool>,
+        finished: Arc<AtomicBool>,
+        starts: StartLog,
+    }
+
+    struct FailingPlayback {
+        fail_stop: Arc<AtomicBool>,
+        finished: Arc<AtomicBool>,
+    }
+
+    impl Playback for FailingPlayback {
+        fn pause(&self) -> Result<()> {
+            Ok(())
+        }
+        fn resume(&self) -> Result<()> {
+            Ok(())
+        }
+        fn stop(self: Box<Self>) -> Result<()> {
+            if self.fail_stop.load(Ordering::SeqCst) {
+                anyhow::bail!("the output would not stop");
+            }
+            Ok(())
+        }
+        fn is_finished(&self) -> bool {
+            self.finished.load(Ordering::SeqCst)
+        }
+    }
+
+    impl AudioEngine for FailingEngine {
+        fn start(&self, input_path: &str) -> Result<Box<dyn Playback>> {
+            self.start_at(input_path, 0)
+        }
+
+        fn start_at(&self, input_path: &str, position_ms: i64) -> Result<Box<dyn Playback>> {
+            if self.fail_start.load(Ordering::SeqCst) {
+                anyhow::bail!("no output device");
+            }
+            self.starts
+                .lock()
+                .unwrap()
+                .push((input_path.to_string(), position_ms));
+            self.finished.store(false, Ordering::SeqCst);
+            Ok(Box::new(FailingPlayback {
+                fail_stop: Arc::clone(&self.fail_stop),
+                finished: Arc::clone(&self.finished),
+            }))
+        }
+    }
+
+    /// A two-track playlist playing its first track on a [`FailingEngine`];
+    /// returns the switches (fail start, fail stop) and the start log.
+    fn playing_on_failing_engine() -> (MediaPlayer, Arc<AtomicBool>, Arc<AtomicBool>, StartLog) {
+        let engine = FailingEngine::default();
+        let (fail_start, fail_stop, starts) = (
+            Arc::clone(&engine.fail_start),
+            Arc::clone(&engine.fail_stop),
+            Arc::clone(&engine.starts),
+        );
+        let player = MediaPlayer::with_engine(Box::new(engine));
+        player
+            .play_playlist(
+                7,
+                vec![
+                    (11, "/music/first.mp3".to_string()),
+                    (12, "/music/second.mp3".to_string()),
+                ],
+                Some(11),
+                10_000,
+                "auto-play",
+            )
+            .expect("playlist should start");
+        (player, fail_start, fail_stop, starts)
+    }
+
+    /// A seek that cannot start the track again leaves it paused at the
+    /// target, so Play tries again from there.
+    #[test]
+    fn a_seek_that_cannot_restart_leaves_the_track_paused_at_the_target() {
+        let (player, fail_start, _, _) = playing_on_failing_engine();
+        fail_start.store(true, Ordering::SeqCst);
+
+        let error = player.seek(5_000).expect_err("the restart fails");
+
+        assert!(error.to_string().contains("no output device"), "{error}");
+        assert_eq!(player.state(), "paused");
+        assert_lands_near(player.position_ms(), 15_000);
+    }
+
+    fn player_errors(events: &mut tokio::sync::broadcast::Receiver<PlayerEvent>) -> Vec<String> {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|event| event.event == PlayerEventType::PlayerError as i32)
+            .map(|event| event.message)
+            .collect()
+    }
+
+    /// A finished track whose output does not stop: the error is published
+    /// and the next track is not started over it.
+    #[test]
+    fn a_finished_track_that_does_not_stop_reports_the_error() {
+        let (player, _, fail_stop, starts) = playing_on_failing_engine();
+        let mut events = player.subscribe_events();
+        fail_stop.store(true, Ordering::SeqCst);
+
+        player.handle_track_finished();
+
+        assert_eq!(
+            player_errors(&mut events),
+            ["the output would not stop".to_string()]
+        );
+        assert_eq!(starts.lock().unwrap().len(), 1, "the next did not start");
+        assert_eq!(player.media_path(), "/music/first.mp3");
+    }
+
+    /// A finished track whose follower cannot start: the error is published.
+    #[test]
+    fn a_follower_that_cannot_start_reports_the_error() {
+        let (player, fail_start, _, starts) = playing_on_failing_engine();
+        let mut events = player.subscribe_events();
+        fail_start.store(true, Ordering::SeqCst);
+
+        player.handle_track_finished();
+
+        assert_eq!(player_errors(&mut events), ["no output device".to_string()]);
+        assert_eq!(starts.lock().unwrap().len(), 1);
     }
 }

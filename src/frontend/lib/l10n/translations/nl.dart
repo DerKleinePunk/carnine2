@@ -263,6 +263,17 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Aankondigingen',
   AppTextKey.settingsMapTabMap: 'Kaart',
   AppTextKey.settingsFollowZoomTitle: 'Zoom bij volgen',
+  AppTextKey.settingsTrafficTitle: 'Verkeersinformatie (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Haalt bij een actieve route elke 5 minuten files, afsluitingen en wegwerkzaamheden op bij Autobahn GmbH (zonder account). Alleen dan verlaat een verzoek de auto.',
+  AppTextKey.settingsTrackTitle: 'Rit opnemen',
+  AppTextKey.settingsTrackDescription:
+      'Schrijft de GPS-posities van de rit naar een bestand, om na te rijden of te analyseren.',
+  AppTextKey.settingsTrackWriting: 'Schrijft naar {file}',
+  AppTextKey.settingsTrackIdle: 'Er wordt niets geschreven.',
+  AppTextKey.settingsTrackReplay:
+      'Tijdens de replay wordt niets opgenomen, alleen met een gps-ontvanger.',
+  AppTextKey.settingsTrackUnavailable: 'Geen opnamemap ingesteld.',
   AppTextKey.settingsFollowZoomDescription:
       'Hoe dichtbij de kaart is terwijl ze de auto volgt. Hoe hoger het niveau, hoe dichterbij. De wijziging geldt direct.',
   AppTextKey.settingsFollowZoomFar: 'ver',
@@ -305,6 +316,13 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Bestemming invoeren',
   AppTextKey.mapsNextTurnLabel: 'Volgende afslag',
   AppTextKey.mapsArrivalLabel: 'Aankomst',
+  AppTextKey.mapsTrafficDelay: '+{duration} file',
+  AppTextKey.mapsTrafficJamAhead: 'File over {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Afsluiting over {distance}',
+  AppTextKey.mapsTrafficInJam: 'In de file, nog {distance}',
+  AppTextKey.mapsTrafficLength: '{length} lang',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Rit wordt opgenomen',
   AppTextKey.mapsArrivalTomorrowLabel: 'Aankomst morgen',
   AppTextKey.mapsDurationLabel: 'Duur',
   AppTextKey.mapsDistanceLabel: 'Afstand',
@@ -324,6 +342,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Geen route gevonden',
   AppTextKey.mapsNoPosition: 'Geen GPS-positie',
   AppTextKey.mapsRouteError: 'Route kon niet worden berekend',
+  AppTextKey.mapsTradeFairNoDestination:
+      'In beursmodus zijn geen eigen bestemmingen mogelijk.',
   AppTextKey.mapsSearchNoResults: 'Geen resultaten',
   AppTextKey.mapsTypePlace: 'Plaats',
   AppTextKey.mapsTypeRegion: 'Gebied',

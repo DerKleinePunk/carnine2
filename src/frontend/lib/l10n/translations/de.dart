@@ -269,6 +269,17 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Ansagen',
   AppTextKey.settingsMapTabMap: 'Karte',
   AppTextKey.settingsFollowZoomTitle: 'Zoom beim Folgen',
+  AppTextKey.settingsTrafficTitle: 'Verkehrsmeldungen (Internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Holt bei aktiver Route alle 5 Minuten Staus, Sperrungen und Baustellen von der Autobahn GmbH (ohne Konto). Nur dann verlässt eine Anfrage das Auto.',
+  AppTextKey.settingsTrackTitle: 'Fahrt aufzeichnen',
+  AppTextKey.settingsTrackDescription:
+      'Schreibt die GPS-Positionen der Fahrt in eine Datei, zum Nachfahren oder Auswerten.',
+  AppTextKey.settingsTrackWriting: 'Schreibt in {file}',
+  AppTextKey.settingsTrackIdle: 'Es wird nichts geschrieben.',
+  AppTextKey.settingsTrackReplay:
+      'Im Replay wird nichts aufgezeichnet, nur mit GPS-Empfänger.',
+  AppTextKey.settingsTrackUnavailable: 'Kein Aufzeichnungsordner eingerichtet.',
   AppTextKey.settingsFollowZoomDescription:
       'Wie nah die Karte ist, wenn sie dem Auto folgt. Je höher die Stufe, desto näher. Die Änderung gilt sofort.',
   AppTextKey.settingsFollowZoomFar: 'weit',
@@ -311,6 +322,13 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Ziel eingeben',
   AppTextKey.mapsNextTurnLabel: 'Nächste Abbiegung',
   AppTextKey.mapsArrivalLabel: 'Ankunft',
+  AppTextKey.mapsTrafficDelay: '+{duration} Stau',
+  AppTextKey.mapsTrafficJamAhead: 'Stau in {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Sperrung in {distance}',
+  AppTextKey.mapsTrafficInJam: 'Im Stau, noch {distance}',
+  AppTextKey.mapsTrafficLength: '{length} lang',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Fahrt wird aufgezeichnet',
   AppTextKey.mapsArrivalTomorrowLabel: 'Ankunft morgen',
   AppTextKey.mapsDurationLabel: 'Dauer',
   AppTextKey.mapsDistanceLabel: 'Distanz',
@@ -330,6 +348,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Keine Route gefunden',
   AppTextKey.mapsNoPosition: 'Keine GPS-Position',
   AppTextKey.mapsRouteError: 'Route konnte nicht berechnet werden',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Im Messe-Modus sind keine eigenen Ziele möglich.',
   AppTextKey.mapsSearchNoResults: 'Keine Treffer',
   AppTextKey.mapsTypePlace: 'Ort',
   AppTextKey.mapsTypeRegion: 'Gebiet',

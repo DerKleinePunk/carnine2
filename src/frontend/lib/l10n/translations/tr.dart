@@ -263,6 +263,17 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Anonslar',
   AppTextKey.settingsMapTabMap: 'Harita',
   AppTextKey.settingsFollowZoomTitle: 'Takip sırasında yakınlaştırma',
+  AppTextKey.settingsTrafficTitle: 'Trafik bilgileri (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Etkin bir rota varken her 5 dakikada bir Autobahn GmbH’dan sıkışıklık, kapanma ve yol çalışması bilgilerini alır (hesapsız). Yalnızca o zaman bir istek arabadan çıkar.',
+  AppTextKey.settingsTrackTitle: 'Sürüşü kaydet',
+  AppTextKey.settingsTrackDescription:
+      'Sürüşün GPS konumlarını bir dosyaya yazar; yeniden oynatmak veya incelemek için.',
+  AppTextKey.settingsTrackWriting: '{file} dosyasına yazılıyor',
+  AppTextKey.settingsTrackIdle: 'Hiçbir şey yazılmıyor.',
+  AppTextKey.settingsTrackReplay:
+      'Tekrar oynatma sırasında hiçbir şey kaydedilmez, yalnızca GPS alıcısıyla.',
+  AppTextKey.settingsTrackUnavailable: 'Kayıt klasörü ayarlanmamış.',
   AppTextKey.settingsFollowZoomDescription:
       'Harita arabayı takip ederken ne kadar yakın olacağı. Düzey yükseldikçe harita yaklaşır. Değişiklik hemen geçerli olur.',
   AppTextKey.settingsFollowZoomFar: 'uzak',
@@ -305,6 +316,13 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Varış noktası girin',
   AppTextKey.mapsNextTurnLabel: 'Sıradaki dönüş',
   AppTextKey.mapsArrivalLabel: 'Varış',
+  AppTextKey.mapsTrafficDelay: '+{duration} trafik',
+  AppTextKey.mapsTrafficJamAhead: '{distance} sonra sıkışıklık',
+  AppTextKey.mapsTrafficClosedAhead: '{distance} sonra kapanma',
+  AppTextKey.mapsTrafficInJam: 'Sıkışıklıkta, {distance} kaldı',
+  AppTextKey.mapsTrafficLength: '{length} uzunluğunda',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Sürüş kaydediliyor',
   AppTextKey.mapsArrivalTomorrowLabel: 'Varış yarın',
   AppTextKey.mapsDurationLabel: 'Süre',
   AppTextKey.mapsDistanceLabel: 'Mesafe',
@@ -324,6 +342,8 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Rota bulunamadı',
   AppTextKey.mapsNoPosition: 'GPS konumu yok',
   AppTextKey.mapsRouteError: 'Rota hesaplanamadı',
+  AppTextKey.mapsTradeFairNoDestination:
+      'Fuar modunda kendi varış noktanızı seçemezsiniz.',
   AppTextKey.mapsSearchNoResults: 'Sonuç yok',
   AppTextKey.mapsTypePlace: 'Yer',
   AppTextKey.mapsTypeRegion: 'Bölge',

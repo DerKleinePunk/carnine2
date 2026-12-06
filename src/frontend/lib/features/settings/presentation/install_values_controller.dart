@@ -19,14 +19,22 @@ class InstallValuesController extends ChangeNotifier {
   InstallValuesController({
     required this._store,
     required this._password,
+    ValueGetter<String>? language,
     this.messageDuration = const Duration(seconds: 4),
     Logger? logger,
-  }) : _logger = logger ?? Logger('InstallValuesController');
+  }) : _language = language ?? _german,
+       _logger = logger ?? Logger('InstallValuesController');
+
+  static String _german() => '';
 
   /// How long "Gespeichert" stays.
   final Duration messageDuration;
 
   final InstallValuesStore _store;
+
+  /// The interface's language code, asked at every call: the texts come
+  /// back in it (#217).
+  final ValueGetter<String> _language;
   final Logger _logger;
   String _password;
 
@@ -78,7 +86,7 @@ class InstallValuesController extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      final values = await _store.loadInstallSettings();
+      final values = await _store.loadInstallSettings(language: _language());
       if (_disposed) {
         return;
       }
@@ -148,6 +156,7 @@ class InstallValuesController extends ChangeNotifier {
       final values = await _store.saveInstallSettings(
         password: _password,
         changes: changes,
+        language: _language(),
       );
       _logger.info(
         'Saved installation values: '

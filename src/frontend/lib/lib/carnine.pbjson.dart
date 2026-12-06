@@ -49,6 +49,22 @@ final $typed_data.Uint8List reverseGearDescriptor = $convert.base64Decode(
     'dFQVJfVU5LTk9XThABEhQKEFJFVkVSU0VfR0VBUl9PVVQQAhITCg9SRVZFUlNFX0dFQVJfSU4Q'
     'Aw==');
 
+@$core.Deprecated('Use laneGuidanceStyleDescriptor instead')
+const LaneGuidanceStyle$json = {
+  '1': 'LaneGuidanceStyle',
+  '2': [
+    {'1': 'LANE_GUIDANCE_STYLE_UNSPECIFIED', '2': 0},
+    {'1': 'LANE_GUIDANCE_STYLE_BANNER', '2': 1},
+    {'1': 'LANE_GUIDANCE_STYLE_LARGE', '2': 2},
+  ],
+};
+
+/// Descriptor for `LaneGuidanceStyle`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List laneGuidanceStyleDescriptor = $convert.base64Decode(
+    'ChFMYW5lR3VpZGFuY2VTdHlsZRIjCh9MQU5FX0dVSURBTkNFX1NUWUxFX1VOU1BFQ0lGSUVEEA'
+    'ASHgoaTEFORV9HVUlEQU5DRV9TVFlMRV9CQU5ORVIQARIdChlMQU5FX0dVSURBTkNFX1NUWUxF'
+    'X0xBUkdFEAI=');
+
 @$core.Deprecated('Use libraryEventTypeDescriptor instead')
 const LibraryEventType$json = {
   '1': 'LibraryEventType',
@@ -591,12 +607,33 @@ const UiState$json = {
       '10': 'trafficEnabled',
       '17': true
     },
+    {
+      '1': 'lane_guidance_style',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.carnine.LaneGuidanceStyle',
+      '9': 4,
+      '10': 'laneGuidanceStyle',
+      '17': true
+    },
+    {
+      '1': 'lane_guidance_meters',
+      '3': 6,
+      '4': 1,
+      '5': 13,
+      '9': 5,
+      '10': 'laneGuidanceMeters',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_last_page'},
     {'1': '_language'},
     {'1': '_map_follow_zoom'},
     {'1': '_traffic_enabled'},
+    {'1': '_lane_guidance_style'},
+    {'1': '_lane_guidance_meters'},
   ],
 };
 
@@ -605,8 +642,11 @@ final $typed_data.Uint8List uiStateDescriptor = $convert.base64Decode(
     'CgdVaVN0YXRlEiAKCWxhc3RfcGFnZRgBIAEoCUgAUghsYXN0UGFnZYgBARIfCghsYW5ndWFnZR'
     'gCIAEoCUgBUghsYW5ndWFnZYgBARIrCg9tYXBfZm9sbG93X3pvb20YAyABKA1IAlINbWFwRm9s'
     'bG93Wm9vbYgBARIsCg90cmFmZmljX2VuYWJsZWQYBCABKAhIA1IOdHJhZmZpY0VuYWJsZWSIAQ'
-    'FCDAoKX2xhc3RfcGFnZUILCglfbGFuZ3VhZ2VCEgoQX21hcF9mb2xsb3dfem9vbUISChBfdHJh'
-    'ZmZpY19lbmFibGVk');
+    'ESTwoTbGFuZV9ndWlkYW5jZV9zdHlsZRgFIAEoDjIaLmNhcm5pbmUuTGFuZUd1aWRhbmNlU3R5'
+    'bGVIBFIRbGFuZUd1aWRhbmNlU3R5bGWIAQESNQoUbGFuZV9ndWlkYW5jZV9tZXRlcnMYBiABKA'
+    '1IBVISbGFuZUd1aWRhbmNlTWV0ZXJziAEBQgwKCl9sYXN0X3BhZ2VCCwoJX2xhbmd1YWdlQhIK'
+    'EF9tYXBfZm9sbG93X3pvb21CEgoQX3RyYWZmaWNfZW5hYmxlZEIWChRfbGFuZV9ndWlkYW5jZV'
+    '9zdHlsZUIXChVfbGFuZV9ndWlkYW5jZV9tZXRlcnM=');
 
 @$core.Deprecated('Use canDataRequestDescriptor instead')
 const CanDataRequest$json = {

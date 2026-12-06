@@ -13,6 +13,7 @@ import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart
 import 'package:carnine_frontend/features/media/presentation/media_content.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
@@ -37,6 +38,7 @@ class DashboardContent extends StatelessWidget {
     this.exitPasswordStore,
     this.announcementSettingsStore,
     this.followZoomController,
+    this.trafficController,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.onPageGuard,
@@ -64,6 +66,9 @@ class DashboardContent extends StatelessWidget {
 
   /// The zoom of following the car; shared by the map and the options.
   final MapFollowZoomController? followZoomController;
+
+  /// The switch for traffic from the internet, for the options (#179).
+  final TrafficController? trafficController;
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
 
@@ -89,6 +94,8 @@ class DashboardContent extends StatelessWidget {
         exitPasswordStore: exitPasswordStore,
         announcementSettingsStore: announcementSettingsStore,
         followZoomController: followZoomController,
+        trafficController: trafficController,
+        trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,
         onPageGuard: onPageGuard,

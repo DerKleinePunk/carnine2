@@ -154,8 +154,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final MapFollowZoomController _followZoomController =
       MapFollowZoomController(store: widget.mapFollowZoomStore);
 
-  // Traffic from the internet on the map, off until the user turns it on.
-  // The switch for it in the options is still to come (UI).
+  // Traffic from the internet on the map, off until the user turns it on;
+  // the switch is on the options' tab "Karte" (#179).
   late final TrafficController _trafficController = TrafficController(
     store: widget.trafficSettingStore,
     apply: _mapsController.setTrafficEnabled,
@@ -313,7 +313,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   final status = _powerSupplyController.status;
                   return Column(
                     children: [
-                      CarnineTopBar(powerSupply: status),
+                      CarnineTopBar(
+                        powerSupply: status,
+                        showClock: _controller.showsTopBarClock,
+                      ),
                       PowerSupplyNotice(status: status),
                       ListenableBuilder(
                         listenable: _mediaController.audio,
@@ -339,6 +342,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   exitPasswordStore: widget.exitPasswordStore,
                   announcementSettingsStore: widget.announcementSettingsStore,
                   followZoomController: _followZoomController,
+                  trafficController: _trafficController,
                   displayBrightnessStore: widget.displayBrightnessStore,
                   installValuesStore: widget.installValuesStore,
                   onPageGuard: (guard) => _controller.pageGuard = guard,

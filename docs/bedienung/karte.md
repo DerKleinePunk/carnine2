@@ -111,7 +111,11 @@ erreichbar“ (Backend weg, rot).
   ABBIEGUNG“ und Straßenname.
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
-  „4 h 49 min“, „2 h“), Fortschritt, DISTANZ.
+  „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten
+  Ankunft und Dauer die Verzögerung durch Staus, siehe
+  [Verkehr auf der Route](#verkehr-auf-der-route).
+- **REC** oben rechts (klein, rot): Die Fahrt wird gerade in eine Datei
+  geschrieben ([Optionen, Fahrt aufzeichnen](optionen.md#karteneinstellungen)).
 - **Entfernungen** überall gleich: unter 1 km in Metern auf 10 m gerundet
   („350 m“), bis 10 km mit einer Nachkommastelle („3,2 km“), darüber ganze
   Kilometer („498 km“). Das Dezimalzeichen folgt der Sprache (Englisch,
@@ -148,6 +152,33 @@ erreichbar“ (Backend weg, rot).
 
 Die Fahranweisungen erscheinen in der unter [Optionen → Darstellung & Sprache](optionen.md#darstellung--sprache)
 gewählten Sprache.
+
+
+## Verkehr auf der Route
+
+Nur wenn unter **Optionen → Karteneinstellungen → Karte** die
+**Verkehrsmeldungen (Internet)** eingeschaltet sind und eine Route besteht
+(#179). Die Meldungen kommen von der Autobahn GmbH, also nur für Autobahnen,
+und werden alle 5 Minuten neu geholt.
+
+- **Auf der Route:** Staus und Sperrungen färben die Linie ein: gelb
+  (zähfließend), orange (Stau oder ab 5 Minuten Verlust), rot (ab 15 Minuten
+  Verlust oder Stillstand),
+  dunkelrot (gesperrt). Baustellen und Warnungen stehen als Symbole an der
+  Route.
+- **Ankunft und Dauer** in der Leiste unten rechnen die Verzögerung schon
+  ein. Unter der Ankunft steht dann orange, wie viel es ausmacht, z. B.
+  „+12 min Stau“. Dasselbe steht auf der Startseite in der Kachel Navigation.
+- **Über der Leiste**, bündig mit ihrem linken Ende, steht der nächste Stau
+  oder die nächste Sperrung vor einem, mit einem Punkt in der Farbe der
+  Linie: „Stau in 4,2 km · 3,1 km lang · +8 min“ (ohne Angabe der Quelle
+  fehlt der Verlust), „Sperrung in 4,2 km“, im Stau „Im Stau, noch 1,2 km“.
+  Der Hinweis kommt erst, wenn man nah genug ist, um noch über eine
+  Ausfahrt auszuweichen: bei einem Stau ab 10 km plus seiner Länge davor
+  (3 km Stau ab 13 km, höchstens ab 25 km), bei einer Sperrung ab 25 km,
+  bei zähfließendem Verkehr erst ab 3 km. Die Farbe auf der Linie und die
+  Verzögerung bei der Ankunft gibt es schon vorher.
+- Ohne Schalter, ohne Route oder ohne Meldung ändert sich an der Karte nichts.
 
 ## Sprachansagen
 
@@ -213,6 +244,10 @@ nach dem Ende von vorn.
   siehe [Messe-Modus](verhalten.md#messe-modus)), steht er im Suchfeld wie ein
   gewähltes Ziel, mit **X** zum Löschen. Ins Feld tippen öffnet nur die
   Tastatur, eine Suche beginnt erst mit dem ersten getippten Zeichen (#211).
+  Im **Messe-Modus** ist das Feld gesperrt, solange die Tour fährt (#174): Es
+  steht grau mit einem Schloss da, ohne **X**, und öffnet keine Tastatur. Ein
+  Tipp darauf zeigt für ein paar Sekunden „Im Messe-Modus sind keine eigenen
+  Ziele möglich.“ **ABBRECHEN** bleibt.
   Nach **ABBRECHEN** ist das Feld wieder leer. Eine selbst gewählte Route bleibt, wenn das Backend neu startet.
 - Fehlt die Tour oder liefert das Backend keine Route, fragt die Oberfläche in
   wachsenden Pausen wieder nach (3, 6, 15, 30, danach alle 60 Sekunden) und
