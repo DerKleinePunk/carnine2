@@ -9,6 +9,8 @@ import 'package:carnine_frontend/features/maps/presentation/widgets/map_icon_but
 import 'package:carnine_frontend/features/maps/presentation/widgets/map_status_pill.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/reroute_notice_card.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/trip_status_bar.dart';
+import 'package:carnine_frontend/features/maps/presentation/widgets/traffic_pills.dart';
+import 'package:carnine_frontend/features/maps/presentation/format/traffic_format.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/turn_by_turn_card.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
@@ -40,6 +42,10 @@ class MapsContent extends StatelessWidget {
   /// display (Michael, 2026-10-10).
   @visibleForTesting
   static const tripBarInsets = EdgeInsets.only(left: 24, right: 148, bottom: 6);
+
+  /// The note about the next jam stands this far up: above the trip bar
+  /// (about 108 high with its cancel button) and its shadow (#179).
+  static const double trafficPillBottom = 124;
 
   /// "© OpenMapTiles © OpenStreetMap-Mitwirkende" (the library's
   /// `defaultAttributionGerman`) in three lines, broken at the hyphen, and
@@ -231,6 +237,26 @@ class _Overlays extends StatelessWidget {
           child: Center(child: _buttons(l10n)),
         ),
         if (_map.route != null)
+          Positioned(
+            left: MapsContent.tripBarInsets.left,
+            right: MapsContent.tripBarInsets.right,
+            bottom: MapsContent.trafficPillBottom,
+            // Flush with the left end of the trip bar, out of the map's
+            // middle.
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TrafficAheadPill(
+                note: nextTrafficNote(
+                  l10n,
+                  _map.routeTraffic,
+                  _map.progress?.traveledMeters ?? 0,
+                ),
+              ),
+            ),
+          ),
+        if (controller.isRecordingTrack)
+          const Positioned(top: 16, right: 12, child: RecordingPill()),
+        if (_map.route != null)
           // Low enough that its shadow, cast upwards, stays clear of the map
           // credit; at bottom 20 the display showed the credit doubled
           // (Michael, 2026-10-10).
@@ -315,6 +341,7 @@ class _Overlays extends StatelessWidget {
           progress?.remainingSeconds ?? route?.durationSeconds ?? 0,
       share: total <= 0 ? 0 : traveled / total,
       clock: _map.position?.timestampUtc,
+      delaySeconds: _map.trafficDelaySeconds,
       onCancel: controller.cancelRoute,
     );
   }

@@ -69,4 +69,11 @@ class AppColors {
   static const Color outlineVariant20 = Color(0x33484848); // 20% opacity
   // Dims the page behind a warning that has to be confirmed.
   static const Color scrim = Color(0xCC000000); // 80% opacity
+
+  // Traffic on the route (#179): the colors local_map draws the spans in, so
+  // the notes beside the map match them.
+  static const Color trafficLight = Color(0xFFF2C200); // slow, < 5 min
+  static const Color trafficModerate = Color(0xFFF07F00); // jam, >= 5 min
+  static const Color trafficHeavy = Color(0xFFD32F2F); // >= 15 min, standstill
+  static const Color trafficClosed = Color(0xFF6A1B1B); // closed
 }

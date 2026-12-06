@@ -139,7 +139,8 @@ zum Minutenwechsel um, wie die in der Kopfleiste. Darunter vier Kacheln:
 **Navigation.** Mit Route zeigt die Kachel dasselbe wie die Karte: links den
 Pfeil der nächsten Abbiegung, daneben die Entfernung bis dorthin und die
 Straße (hat die Straße keinen Namen, die Anweisung), darunter **ANKUNFT**
-(Uhrzeit, nach Mitternacht „ANKUNFT MORGEN“) und **DISTANZ** (Rest der Strecke).
+(Uhrzeit, nach Mitternacht „ANKUNFT MORGEN“; mit Verkehrsmeldungen samt
+Stau, darunter z. B. „+12 min Stau“) und **DISTANZ** (Rest der Strecke).
 Nach der letzten Abbiegung zeigt sie die Zielflagge, die Entfernung bis zum
 Ziel und die Anweisung, z. B. „Ziel erreicht.“
 Verlässt das Auto die Route, steht an Stelle der Abbiegung „Route wird neu

@@ -6,7 +6,9 @@ import 'package:carnine_frontend/core/navigation/page_guard.dart';
 import 'package:carnine_frontend/core/platform/app_window.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/dashboard/presentation/power_supply_controller.dart';
+import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
@@ -20,9 +22,9 @@ import 'package:carnine_frontend/features/settings/presentation/widgets/system_p
 import 'package:carnine_frontend/features/settings/presentation/widgets/display_brightness_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/exit_password_dialog.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/install_values_page.dart';
-import 'package:carnine_frontend/features/settings/presentation/widgets/follow_zoom_tab.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/language_flag.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/map_settings_page.dart';
+import 'package:carnine_frontend/features/settings/presentation/widgets/map_tab.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/settings_choice_button.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_language_option.dart';
@@ -44,6 +46,8 @@ class SettingsContent extends StatefulWidget {
     this.exitPasswordStore,
     this.announcementSettingsStore,
     this.followZoomController,
+    this.trafficController,
+    this.trackRecording,
     this.displayBrightnessStore,
     this.onShowCamera,
     this.powerSupplyController,
@@ -71,6 +75,13 @@ class SettingsContent extends StatefulWidget {
   /// The zoom of following the car (#131); without one the tab "Karte" stays
   /// a placeholder.
   final MapFollowZoomController? followZoomController;
+
+  /// The switch for traffic from the internet (#179); without one its block
+  /// on the tab "Karte" is left out.
+  final TrafficController? trafficController;
+
+  /// Recording the drive (#35); without it its block is left out.
+  final TrackRecording? trackRecording;
 
   /// Where the display brightness is read and set (#102). Without one the
   /// "Display" row on "Geräte" stays a preview.
@@ -191,6 +202,8 @@ class _SettingsContentState extends State<SettingsContent> {
       exitPasswordStore: widget.exitPasswordStore,
       announcementSettingsStore: widget.announcementSettingsStore,
       followZoomController: widget.followZoomController,
+      trafficController: widget.trafficController,
+      trackRecording: widget.trackRecording,
       displayBrightnessController: _displayController,
       onShowCamera: widget.onShowCamera,
       onOpenLogs: _openLogViewer,
@@ -535,6 +548,8 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.exitPasswordStore,
     required this.announcementSettingsStore,
     required this.followZoomController,
+    required this.trafficController,
+    required this.trackRecording,
     required this.displayBrightnessController,
     required this.onShowCamera,
     required this.onOpenLogs,
@@ -558,6 +573,8 @@ class _SettingsSectionPage extends StatelessWidget {
   final ExitPasswordStore? exitPasswordStore;
   final AnnouncementSettingsStore? announcementSettingsStore;
   final MapFollowZoomController? followZoomController;
+  final TrafficController? trafficController;
+  final TrackRecording? trackRecording;
   final DisplayBrightnessController? displayBrightnessController;
   final VoidCallback? onShowCamera;
   final VoidCallback onOpenLogs;
@@ -639,13 +656,15 @@ class _SettingsSectionPage extends StatelessWidget {
       return placeholder;
     }
 
-    final followZoom = followZoomController;
+    final mapTab = MapTab(
+      traffic: trafficController,
+      recording: trackRecording,
+      followZoom: followZoomController,
+    );
 
     return MapSettingsPage(
       announcementSettingsStore: store,
-      mapTab: followZoom == null
-          ? placeholder
-          : FollowZoomTab(controller: followZoom),
+      mapTab: mapTab.hasContent ? mapTab : placeholder,
     );
   }
 

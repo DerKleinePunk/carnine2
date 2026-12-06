@@ -275,6 +275,18 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Annonces',
   AppTextKey.settingsMapTabMap: 'Carte',
   AppTextKey.settingsFollowZoomTitle: 'Zoom pendant le suivi',
+  AppTextKey.settingsTrafficTitle: 'Infos trafic (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Avec un itinéraire actif, récupère toutes les 5 minutes les bouchons, fermetures et travaux auprès d’Autobahn GmbH (sans compte). Ce n’est qu’alors qu’une requête quitte la voiture.',
+  AppTextKey.settingsTrackTitle: 'Enregistrer le trajet',
+  AppTextKey.settingsTrackDescription:
+      'Écrit les positions GPS du trajet dans un fichier, pour le rejouer ou l’analyser.',
+  AppTextKey.settingsTrackWriting: 'Écriture dans {file}',
+  AppTextKey.settingsTrackIdle: 'Rien n’est écrit.',
+  AppTextKey.settingsTrackReplay:
+      'Rien n’est enregistré pendant la relecture, uniquement avec un récepteur GPS.',
+  AppTextKey.settingsTrackUnavailable:
+      'Aucun dossier d’enregistrement n’est configuré.',
   AppTextKey.settingsFollowZoomDescription:
       'Distance de la carte quand elle suit la voiture. Plus le niveau est élevé, plus la carte est proche. La modification s’applique immédiatement.',
   AppTextKey.settingsFollowZoomFar: 'loin',
@@ -317,6 +329,13 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Entrer une destination',
   AppTextKey.mapsNextTurnLabel: 'Prochain virage',
   AppTextKey.mapsArrivalLabel: 'Arrivée',
+  AppTextKey.mapsTrafficDelay: '+{duration} de bouchon',
+  AppTextKey.mapsTrafficJamAhead: 'Bouchon dans {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Fermeture dans {distance}',
+  AppTextKey.mapsTrafficInJam: 'Dans le bouchon, encore {distance}',
+  AppTextKey.mapsTrafficLength: 'sur {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Trajet en cours d’enregistrement',
   AppTextKey.mapsArrivalTomorrowLabel: 'Arrivée demain',
   AppTextKey.mapsDurationLabel: 'Durée',
   AppTextKey.mapsDistanceLabel: 'Distance',

@@ -270,6 +270,18 @@ const Map<AppTextKey, String> esTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Anuncios',
   AppTextKey.settingsMapTabMap: 'Mapa',
   AppTextKey.settingsFollowZoomTitle: 'Zoom al seguir',
+  AppTextKey.settingsTrafficTitle: 'Información de tráfico (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Con una ruta activa, obtiene cada 5 minutos atascos, cortes y obras de Autobahn GmbH (sin cuenta). Solo entonces sale una consulta del coche.',
+  AppTextKey.settingsTrackTitle: 'Grabar el trayecto',
+  AppTextKey.settingsTrackDescription:
+      'Escribe las posiciones GPS del trayecto en un archivo, para reproducirlo o analizarlo.',
+  AppTextKey.settingsTrackWriting: 'Escribiendo en {file}',
+  AppTextKey.settingsTrackIdle: 'No se está escribiendo nada.',
+  AppTextKey.settingsTrackReplay:
+      'Durante la reproducción no se graba nada, solo con un receptor GPS.',
+  AppTextKey.settingsTrackUnavailable:
+      'No hay ninguna carpeta de grabación configurada.',
   AppTextKey.settingsFollowZoomDescription:
       'Qué cerca está el mapa mientras sigue al coche. Cuanto mayor es el nivel, más cerca. El cambio se aplica al instante.',
   AppTextKey.settingsFollowZoomFar: 'lejos',
@@ -312,6 +324,13 @@ const Map<AppTextKey, String> esTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Introducir destino',
   AppTextKey.mapsNextTurnLabel: 'Próximo giro',
   AppTextKey.mapsArrivalLabel: 'Llegada',
+  AppTextKey.mapsTrafficDelay: '+{duration} de atasco',
+  AppTextKey.mapsTrafficJamAhead: 'Atasco en {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Corte en {distance}',
+  AppTextKey.mapsTrafficInJam: 'En el atasco, quedan {distance}',
+  AppTextKey.mapsTrafficLength: '{length} de largo',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Se está grabando el trayecto',
   AppTextKey.mapsArrivalTomorrowLabel: 'Llegada mañana',
   AppTextKey.mapsDurationLabel: 'Duración',
   AppTextKey.mapsDistanceLabel: 'Distancia',

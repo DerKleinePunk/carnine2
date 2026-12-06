@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:carnine_frontend/features/maps/data/grpc_navigation_adapters.dart';
 import 'package:carnine_frontend/features/maps/data/navigation_channel.dart';
 import 'package:carnine_frontend/features/maps/domain/navigation_failure.dart';
+import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
 import 'package:carnine_frontend/lib/carnine.pb.dart' as pb;
 import 'package:flutter/foundation.dart';
 import 'package:local_map/local_map.dart';
@@ -28,7 +29,7 @@ enum GpsState {
 /// Owned by `DashboardScreen`, like `MediaController`, so route and position
 /// survive switching sidebar sections. No routing or progress logic here -
 /// that is the backend's and the library's job.
-class MapsController extends ChangeNotifier {
+class MapsController extends ChangeNotifier implements TrackRecording {
   MapsController({
     NavigationChannel? channel,
     LanguageTag? language,
@@ -143,6 +144,37 @@ class MapsController extends ChangeNotifier {
   /// on its own and returns to the map when nobody touches it (#128). Unknown
   /// while the backend is down.
   bool get demoMode => _status?.demoMode ?? false;
+
+  @override
+  bool get trackRecordingAvailable => _status?.trackRecordingAvailable ?? false;
+
+  @override
+  bool get trackRecordingEnabled => _status?.trackRecordingEnabled ?? false;
+
+  @override
+  String get trackFile => _status?.trackFile ?? '';
+
+  @override
+  bool get trackFromReplay =>
+      _status?.positionSource == pb.PositionSourceKind.POSITION_SOURCE_REPLAY;
+
+  /// A file is being written: the REC dot on the map.
+  bool get isRecordingTrack => trackRecordingEnabled && trackFile.isNotEmpty;
+
+  @override
+  Future<bool> setTrackRecording({required bool enabled}) async {
+    try {
+      final status = await _statusClient.setTrackRecording(enabled: enabled);
+      _logger.info('Track recording ${enabled ? 'on' : 'off'}');
+      if (!_disposed) {
+        _onStatus(status);
+      }
+      return true;
+    } catch (error) {
+      _logger.warning('Switching track recording failed: $error');
+      return false;
+    }
+  }
 
   /// Trade fair mode with the tour driving: no own destination (#174). The
   /// backend refuses one then as well; "Abbrechen" stays.

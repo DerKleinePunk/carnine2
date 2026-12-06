@@ -268,6 +268,18 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Anúncios',
   AppTextKey.settingsMapTabMap: 'Mapa',
   AppTextKey.settingsFollowZoomTitle: 'Zoom ao seguir',
+  AppTextKey.settingsTrafficTitle: 'Informações de trânsito (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Com uma rota ativa, obtém a cada 5 minutos filas, cortes e obras da Autobahn GmbH (sem conta). Só então um pedido sai do automóvel.',
+  AppTextKey.settingsTrackTitle: 'Gravar a viagem',
+  AppTextKey.settingsTrackDescription:
+      'Escreve as posições GPS da viagem num ficheiro, para a repetir ou analisar.',
+  AppTextKey.settingsTrackWriting: 'A escrever em {file}',
+  AppTextKey.settingsTrackIdle: 'Nada está a ser escrito.',
+  AppTextKey.settingsTrackReplay:
+      'Durante a reprodução nada é gravado, apenas com um recetor GPS.',
+  AppTextKey.settingsTrackUnavailable:
+      'Não está configurada nenhuma pasta de gravação.',
   AppTextKey.settingsFollowZoomDescription:
       'Quão perto está o mapa enquanto segue o carro. Quanto mais alto o nível, mais perto. A alteração aplica-se de imediato.',
   AppTextKey.settingsFollowZoomFar: 'longe',
@@ -310,6 +322,13 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Introduzir destino',
   AppTextKey.mapsNextTurnLabel: 'Próxima curva',
   AppTextKey.mapsArrivalLabel: 'Chegada',
+  AppTextKey.mapsTrafficDelay: '+{duration} de fila',
+  AppTextKey.mapsTrafficJamAhead: 'Fila daqui a {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Corte daqui a {distance}',
+  AppTextKey.mapsTrafficInJam: 'Na fila, faltam {distance}',
+  AppTextKey.mapsTrafficLength: 'com {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'A viagem está a ser gravada',
   AppTextKey.mapsArrivalTomorrowLabel: 'Chegada amanhã',
   AppTextKey.mapsDurationLabel: 'Duração',
   AppTextKey.mapsDistanceLabel: 'Distância',

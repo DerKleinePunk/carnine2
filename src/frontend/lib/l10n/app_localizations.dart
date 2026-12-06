@@ -204,6 +204,27 @@ class AppLocalizations {
         .replaceFirst('{max}', max.toString());
   }
 
+  /// "Schreibt in …" with the file, under the switch of the recording (#35).
+  String trackWriting(String file) =>
+      text(AppTextKey.settingsTrackWriting).replaceFirst('{file}', file);
+
+  /// "+12 min Stau" under the arrival (#179).
+  String trafficDelay(String duration) =>
+      text(AppTextKey.mapsTrafficDelay).replaceFirst('{duration}', duration);
+
+  String trafficJamAhead(String distance) =>
+      text(AppTextKey.mapsTrafficJamAhead).replaceFirst('{distance}', distance);
+
+  String trafficClosedAhead(String distance) => text(
+    AppTextKey.mapsTrafficClosedAhead,
+  ).replaceFirst('{distance}', distance);
+
+  String trafficInJam(String distance) =>
+      text(AppTextKey.mapsTrafficInJam).replaceFirst('{distance}', distance);
+
+  String trafficLength(String length) =>
+      text(AppTextKey.mapsTrafficLength).replaceFirst('{length}', length);
+
   String mediaVolumeSemantic(int percent) {
     return text(
       AppTextKey.mediaVolumeSemantic,

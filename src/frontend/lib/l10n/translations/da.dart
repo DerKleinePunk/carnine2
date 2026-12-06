@@ -264,6 +264,17 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Meddelelser',
   AppTextKey.settingsMapTabMap: 'Kort',
   AppTextKey.settingsFollowZoomTitle: 'Zoom ved følgning',
+  AppTextKey.settingsTrafficTitle: 'Trafikmeldinger (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Henter hvert 5. minut køer, spærringer og vejarbejde fra Autobahn GmbH, når en rute er aktiv (uden konto). Kun da forlader en forespørgsel bilen.',
+  AppTextKey.settingsTrackTitle: 'Optag turen',
+  AppTextKey.settingsTrackDescription:
+      'Skriver turens GPS-positioner til en fil, så den kan afspilles eller analyseres.',
+  AppTextKey.settingsTrackWriting: 'Skriver til {file}',
+  AppTextKey.settingsTrackIdle: 'Der skrives intet.',
+  AppTextKey.settingsTrackReplay:
+      'Under afspilningen optages intet, kun med en GPS-modtager.',
+  AppTextKey.settingsTrackUnavailable: 'Der er ikke oprettet en optagemappe.',
   AppTextKey.settingsFollowZoomDescription:
       'Hvor tæt kortet er, mens det følger bilen. Jo højere niveau, desto tættere. Ændringen gælder med det samme.',
   AppTextKey.settingsFollowZoomFar: 'langt',
@@ -307,6 +318,13 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.mapsSearchPlaceholder: 'Angiv destination',
   AppTextKey.mapsNextTurnLabel: 'Næste sving',
   AppTextKey.mapsArrivalLabel: 'Ankomst',
+  AppTextKey.mapsTrafficDelay: '+{duration} kø',
+  AppTextKey.mapsTrafficJamAhead: 'Kø om {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Spærring om {distance}',
+  AppTextKey.mapsTrafficInJam: 'I køen, {distance} tilbage',
+  AppTextKey.mapsTrafficLength: '{length} lang',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Turen optages',
   AppTextKey.mapsArrivalTomorrowLabel: 'Ankomst i morgen',
   AppTextKey.mapsDurationLabel: 'Varighed',
   AppTextKey.mapsDistanceLabel: 'Afstand',
