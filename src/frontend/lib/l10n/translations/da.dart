@@ -211,6 +211,21 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
       'Monteringsværdier, adgangskode kræves',
   AppTextKey.settingsExpertsPageSubtitle: 'Værdier til monteringen i bilen',
   AppTextKey.settingsBackToSystem: 'Tilbage til system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenser',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Fri software i CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licenstekster for den medfølgende software',
+  AppTextKey.settingsBackToLicenses: 'Tilbage til licenser',
+  AppTextKey.settingsLicensesUnavailable:
+      'Systemets licenser er ikke tilgængelige lige nu.',
+  AppTextKey.licenseSourceOffer: 'Tilbud om kildekode (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-biblioteker i backend',
+  AppTextKey.licenseInterface: 'CarNine-brugerflade',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (ruteberegning)',
+  AppTextKey.licenseVoice: 'Stemme (meddelelser)',
+  AppTextKey.licenseFlutter: 'Flutter- og Dart-pakker',
   AppTextKey.settingsExpertsDefault: 'Standard',
   AppTextKey.settingsExpertsRestartPending: 'gælder efter genstart',
   AppTextKey.settingsExpertsRestartHint:

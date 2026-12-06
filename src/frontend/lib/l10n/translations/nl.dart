@@ -210,6 +210,21 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
       'Inbouwwaarden, wachtwoord vereist',
   AppTextKey.settingsExpertsPageSubtitle: 'Waarden voor de inbouw in de auto',
   AppTextKey.settingsBackToSystem: 'Terug naar systeem',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenties',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Vrije software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licentieteksten van de meegeleverde software',
+  AppTextKey.settingsBackToLicenses: 'Terug naar licenties',
+  AppTextKey.settingsLicensesUnavailable:
+      'De systeemlicenties zijn op dit moment niet beschikbaar.',
+  AppTextKey.licenseSourceOffer: 'Aanbod broncode (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-bibliotheken in de backend',
+  AppTextKey.licenseInterface: 'CarNine-interface',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (routeplanning)',
+  AppTextKey.licenseVoice: 'Stem (meldingen)',
+  AppTextKey.licenseFlutter: 'Flutter- en Dart-pakketten',
   AppTextKey.settingsExpertsDefault: 'Standaard',
   AppTextKey.settingsExpertsRestartPending: 'geldt na herstart',
   AppTextKey.settingsExpertsRestartHint:

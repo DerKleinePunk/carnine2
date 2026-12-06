@@ -17,6 +17,7 @@ import 'package:carnine_frontend/features/maps/presentation/traffic_controller.d
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/features/settings/presentation/settings_content.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
@@ -41,6 +42,7 @@ class DashboardContent extends StatelessWidget {
     this.trafficController,
     this.displayBrightnessStore,
     this.installValuesStore,
+    this.licenseSource,
     this.onPageGuard,
     this.cameraSourceFactory,
     this.reverseGearSignalMissing,
@@ -72,6 +74,9 @@ class DashboardContent extends StatelessWidget {
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
 
+  /// The licence texts of the system for "Lizenzen" (#123).
+  final LicenseSource? licenseSource;
+
   /// Where a page with unsaved work registers itself (#207).
   final ValueChanged<PageGuard?>? onPageGuard;
   final GrabberSourceFactory? cameraSourceFactory;
@@ -98,6 +103,7 @@ class DashboardContent extends StatelessWidget {
         trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,
+        licenseSource: licenseSource,
         onPageGuard: onPageGuard,
         onShowCamera: onShowCamera,
         powerSupplyController: powerSupplyController,

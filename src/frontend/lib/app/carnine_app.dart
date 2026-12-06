@@ -12,6 +12,7 @@ import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
@@ -32,6 +33,7 @@ class CarnineApp extends StatefulWidget {
     this.trafficSettingStore,
     this.displayBrightnessStore,
     this.installValuesStore,
+    this.licenseSource,
     this.controlsRepository,
     super.key,
   });
@@ -62,6 +64,9 @@ class CarnineApp extends StatefulWidget {
 
   /// Where the expert page reads and saves the installation values.
   final InstallValuesStore? installValuesStore;
+
+  /// The licence texts of the system for "Lizenzen" (#123).
+  final LicenseSource? licenseSource;
 
   /// Where the Technik page gets its controls from; tests leave it out.
   final ControlsRepository? controlsRepository;
@@ -141,6 +146,7 @@ class _CarnineAppState extends State<CarnineApp> {
             trafficSettingStore: widget.trafficSettingStore,
             displayBrightnessStore: widget.displayBrightnessStore,
             installValuesStore: widget.installValuesStore,
+            licenseSource: widget.licenseSource,
             controlsRepository: widget.controlsRepository,
           ),
         );

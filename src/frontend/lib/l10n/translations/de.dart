@@ -213,6 +213,21 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.settingsDiagnosticsExpertsSubtitle: 'Einbau-Werte, Passwort nötig',
   AppTextKey.settingsExpertsPageSubtitle: 'Werte für den Einbau ins Auto',
   AppTextKey.settingsBackToSystem: 'Zurück zu System',
+  AppTextKey.settingsDiagnosticsLicenses: 'Lizenzen',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Freie Software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Lizenztexte der enthaltenen Software',
+  AppTextKey.settingsBackToLicenses: 'Zurück zu Lizenzen',
+  AppTextKey.settingsLicensesUnavailable:
+      'Die Lizenzen des Systems sind gerade nicht verfügbar.',
+  AppTextKey.licenseSourceOffer: 'Quellcode-Angebot (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine Backend',
+  AppTextKey.licenseRustCrates: 'Rust-Bibliotheken im Backend',
+  AppTextKey.licenseInterface: 'CarNine Oberfläche',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-Embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (Routing)',
+  AppTextKey.licenseVoice: 'Stimme (Ansagen)',
+  AppTextKey.licenseFlutter: 'Flutter und Dart-Pakete',
   AppTextKey.settingsExpertsDefault: 'Vorgabe',
   AppTextKey.settingsExpertsRestartPending: 'gilt nach Neustart',
   AppTextKey.settingsExpertsRestartHint:

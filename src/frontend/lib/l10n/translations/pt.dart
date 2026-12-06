@@ -213,6 +213,21 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.settingsExpertsPageSubtitle:
       'Valores para a instalação no automóvel',
   AppTextKey.settingsBackToSystem: 'Voltar a sistema',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenças',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Software livre no CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Textos de licença do software incluído',
+  AppTextKey.settingsBackToLicenses: 'Voltar a licenças',
+  AppTextKey.settingsLicensesUnavailable:
+      'As licenças do sistema não estão disponíveis de momento.',
+  AppTextKey.licenseSourceOffer: 'Oferta de código-fonte (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'Backend do CarNine',
+  AppTextKey.licenseRustCrates: 'Bibliotecas Rust do backend',
+  AppTextKey.licenseInterface: 'Interface do CarNine',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutter)',
+  AppTextKey.licenseValhalla: 'Valhalla (cálculo de rotas)',
+  AppTextKey.licenseVoice: 'Voz (avisos)',
+  AppTextKey.licenseFlutter: 'Pacotes Flutter e Dart',
   AppTextKey.settingsExpertsDefault: 'Predefinição',
   AppTextKey.settingsExpertsRestartPending: 'aplica-se após reiniciar',
   AppTextKey.settingsExpertsRestartHint:

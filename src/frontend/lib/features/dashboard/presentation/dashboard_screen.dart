@@ -26,6 +26,7 @@ import 'package:carnine_frontend/features/maps/presentation/traffic_controller.d
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:flutter/gestures.dart';
@@ -49,6 +50,7 @@ class DashboardScreen extends StatefulWidget {
     this.trafficSettingStore,
     this.displayBrightnessStore,
     this.installValuesStore,
+    this.licenseSource,
     this.controlsRepository,
     this.cameraSourceFactory,
     this.reverseGearSource,
@@ -88,6 +90,9 @@ class DashboardScreen extends StatefulWidget {
 
   /// Where the expert page reads and saves the installation values.
   final InstallValuesStore? installValuesStore;
+
+  /// The licence texts of the system for "Lizenzen" (#123).
+  final LicenseSource? licenseSource;
 
   /// Where the Technik page gets its controls from; tests leave it out.
   final ControlsRepository? controlsRepository;
@@ -345,6 +350,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   trafficController: _trafficController,
                   displayBrightnessStore: widget.displayBrightnessStore,
                   installValuesStore: widget.installValuesStore,
+                  licenseSource: widget.licenseSource,
                   onPageGuard: (guard) => _controller.pageGuard = guard,
                   cameraSourceFactory: widget.cameraSourceFactory,
                   reverseGearSignalMissing: _reverseGear.signalMissing,

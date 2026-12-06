@@ -51,6 +51,7 @@ Future<void> main() async {
       trafficSettingStore: backend,
       displayBrightnessStore: backend,
       installValuesStore: backend,
+      licenseSource: backend,
       controlsRepository: GrpcControlsRepository(),
     ),
   );

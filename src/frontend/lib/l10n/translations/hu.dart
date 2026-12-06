@@ -215,6 +215,22 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
       'Beépítési értékek, jelszó szükséges',
   AppTextKey.settingsExpertsPageSubtitle: 'Az autóba való beépítés értékei',
   AppTextKey.settingsBackToSystem: 'Vissza a rendszerhez',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licencek',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      'Szabad szoftverek a CarNine-ban',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'A mellékelt szoftverek licencszövegei',
+  AppTextKey.settingsBackToLicenses: 'Vissza a licencekhez',
+  AppTextKey.settingsLicensesUnavailable:
+      'A rendszer licencei jelenleg nem érhetők el.',
+  AppTextKey.licenseSourceOffer: 'Forráskód-ajánlat (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine háttérrendszer',
+  AppTextKey.licenseRustCrates: 'Rust-könyvtárak a háttérrendszerben',
+  AppTextKey.licenseInterface: 'CarNine felület',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-beágyazó)',
+  AppTextKey.licenseValhalla: 'Valhalla (útvonaltervezés)',
+  AppTextKey.licenseVoice: 'Hang (bemondások)',
+  AppTextKey.licenseFlutter: 'Flutter- és Dart-csomagok',
   AppTextKey.settingsExpertsDefault: 'Alapértelmezett',
   AppTextKey.settingsExpertsRestartPending: 'újraindítás után érvényes',
   AppTextKey.settingsExpertsRestartHint:

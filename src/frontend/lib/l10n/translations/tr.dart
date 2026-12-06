@@ -210,6 +210,22 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
       'Montaj değerleri, şifre gerekli',
   AppTextKey.settingsExpertsPageSubtitle: 'Araca montaj için değerler',
   AppTextKey.settingsBackToSystem: 'Sisteme dön',
+  AppTextKey.settingsDiagnosticsLicenses: 'Lisanslar',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      "CarNine'daki özgür yazılımlar",
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Dahil edilen yazılımların lisans metinleri',
+  AppTextKey.settingsBackToLicenses: 'Lisanslara dön',
+  AppTextKey.settingsLicensesUnavailable:
+      'Sistem lisansları şu anda kullanılamıyor.',
+  AppTextKey.licenseSourceOffer: 'Kaynak kodu teklifi (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine arka ucu',
+  AppTextKey.licenseRustCrates: 'Arka uçtaki Rust kütüphaneleri',
+  AppTextKey.licenseInterface: 'CarNine arayüzü',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter gömücüsü)',
+  AppTextKey.licenseValhalla: 'Valhalla (rota hesaplama)',
+  AppTextKey.licenseVoice: 'Ses (anonslar)',
+  AppTextKey.licenseFlutter: 'Flutter ve Dart paketleri',
   AppTextKey.settingsExpertsDefault: 'Varsayılan',
   AppTextKey.settingsExpertsRestartPending: 'yeniden başlatınca geçerli',
   AppTextKey.settingsExpertsRestartHint:

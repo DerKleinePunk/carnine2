@@ -171,7 +171,7 @@ String _fieldText(WidgetTester tester) => tester
 
 void main() {
   group('System page', () {
-    testWidgets('has six tiles in two groups, and no inline logs', (
+    testWidgets('has its tiles in two groups, and no inline logs', (
       tester,
     ) async {
       await _open(tester);
@@ -184,6 +184,7 @@ void main() {
         'Passwort ändern',
         'Neustart',
         'Beenden',
+        'Lizenzen',
         'Version',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
@@ -198,6 +199,10 @@ void main() {
       expect(at('Beenden').dy, at('Neustart').dy);
       expect(at('Neustart').dy, greaterThan(at('Logansicht öffnen').dy));
       expect(at('Beenden').dx, greaterThan(at('Neustart').dx));
+      // Lizenzen right of Beenden, left of Version (#123).
+      expect(at('Lizenzen').dy, at('Beenden').dy);
+      expect(at('Lizenzen').dx, greaterThan(at('Beenden').dx));
+      expect(at('Version').dx, greaterThan(at('Lizenzen').dx));
     });
 
     testWidgets('Logansicht öffnen shows the log viewer', (tester) async {

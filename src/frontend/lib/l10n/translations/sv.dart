@@ -209,6 +209,21 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
       'Monteringsvärden, lösenord krävs',
   AppTextKey.settingsExpertsPageSubtitle: 'Värden för monteringen i bilen',
   AppTextKey.settingsBackToSystem: 'Tillbaka till system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licenser',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Fri programvara i CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licenstexter för den medföljande programvaran',
+  AppTextKey.settingsBackToLicenses: 'Tillbaka till licenser',
+  AppTextKey.settingsLicensesUnavailable:
+      'Systemets licenser är inte tillgängliga just nu.',
+  AppTextKey.licenseSourceOffer: 'Erbjudande om källkod (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine-backend',
+  AppTextKey.licenseRustCrates: 'Rust-bibliotek i backend',
+  AppTextKey.licenseInterface: 'CarNine-gränssnitt',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (ruttberäkning)',
+  AppTextKey.licenseVoice: 'Röst (meddelanden)',
+  AppTextKey.licenseFlutter: 'Flutter- och Dart-paket',
   AppTextKey.settingsExpertsDefault: 'Standard',
   AppTextKey.settingsExpertsRestartPending: 'gäller efter omstart',
   AppTextKey.settingsExpertsRestartHint:

@@ -208,6 +208,21 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
       'Installation values, password required',
   AppTextKey.settingsExpertsPageSubtitle: 'Values for installing in the car',
   AppTextKey.settingsBackToSystem: 'Back to system',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licences',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle: 'Free software in CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Licence texts of the included software',
+  AppTextKey.settingsBackToLicenses: 'Back to licences',
+  AppTextKey.settingsLicensesUnavailable:
+      'The system licences are not available right now.',
+  AppTextKey.licenseSourceOffer: 'Source code offer (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'CarNine backend',
+  AppTextKey.licenseRustCrates: 'Rust libraries in the backend',
+  AppTextKey.licenseInterface: 'CarNine interface',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter embedder)',
+  AppTextKey.licenseValhalla: 'Valhalla (routing)',
+  AppTextKey.licenseVoice: 'Voice (announcements)',
+  AppTextKey.licenseFlutter: 'Flutter and Dart packages',
   AppTextKey.settingsExpertsDefault: 'Default',
   AppTextKey.settingsExpertsRestartPending: 'applies after restart',
   AppTextKey.settingsExpertsRestartHint:
