@@ -1496,6 +1496,18 @@ years on request to software@carnine.de. Next to it,
 `source-packages.txt` lists every source package of the image with its
 version, read from the image's dpkg database after the last install.
 
+The backend hands these texts to the user interface:
+`SystemService.GetLicenses` reads a fixed list below `/usr/share/doc`
+(`src/backend/src/licenses.rs`) in this order: source offer, backend
+`copyright`, Rust crates, frontend `copyright`, ivi-homescreen, MapLibre
+(`maplibre-licenses.txt`, see 3.3; #312), Valhalla, voice. A file that is
+not installed is left out (in the WSL the list may be empty), one above
+4 MB or unreadable is left out with a warning. Titles are German. `media_grpc_client <endpoint> licenses [full]` lists them (with
+`full` the texts too). The frontend shows them under Options → System →
+**Lizenzen** (#123 point 4, 0.24.0), followed by its own Flutter and Dart
+licences, which it always has; known titles are translated, the texts stay
+as they are. User manual: [Optionen, Lizenzen](bedienung/optionen.md#lizenzen).
+
 Every package carries `DEBIAN/md5sums` (`resources/tools/deb/md5sums.sh`;
 the backend is repacked after `cargo deb`, which writes none; conffiles stay
 out), so `dpkg -V <package>` on a device shows a changed file.
