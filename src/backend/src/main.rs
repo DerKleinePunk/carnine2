@@ -1116,6 +1116,13 @@ impl MediaServiceImpl {
         if !source_path.is_absolute() || !source_path.starts_with("/media") {
             bail!("music source must be a mounted path below /media");
         }
+        self.copy_music_volume(source_path)
+    }
+
+    /// The import itself, once the source is known to be a mounted volume:
+    /// copies the MP3 files below `source_path` into the first media folder,
+    /// keeping their folders, with each folder's cover image once.
+    fn copy_music_volume(&self, source_path: PathBuf) -> anyhow::Result<Vec<LibraryEvent>> {
         let target_root = self
             .media_folders
             .first()
@@ -2587,10 +2594,11 @@ mod tests {
         get_cover_art_request::Target as CoverArtTarget, media_service_server::MediaService,
         system_service_server::SystemService, AddPlaylistEntryRequest, AudioEventType,
         CreatePlaylistRequest, DeletePlaylistRequest, Empty, ExitPasswordRequest,
-        GetCoverArtRequest, GetPlaylistRequest, LaneGuidanceStyle, LibraryEventType,
-        PlayerEventType, RemovePlaylistEntryRequest, RenamePlaylistRequest, RepeatMode,
-        RescanMediaRequest, SeekRequest, SetExitPasswordRequest, SetRepeatModeRequest,
-        SetShuffleModeRequest, SystemMetrics, ThermalStatus, UiState,
+        GetCoverArtRequest, GetPlaylistRequest, ImportMusicVolumeRequest, LaneGuidanceStyle,
+        LibraryEventType, PlayPlaylistRequest, PlayerEventType, RemovePlaylistEntryRequest,
+        RenamePlaylistRequest, RepeatMode, RescanMediaRequest, SearchMediaRequest, SeekRequest,
+        SetExitPasswordRequest, SetRepeatModeRequest, SetShuffleModeRequest, SystemMetrics,
+        ThermalStatus, UiState,
     };
     use crate::config;
     use crate::database;
@@ -5941,5 +5949,322 @@ mod tests {
 
         assert_eq!(status.code(), tonic::Code::InvalidArgument);
         let _ = std::fs::remove_file(database_path);
+    }
+
+    /// A folder of its own below the temp directory, gone again when the
+    /// test ends, also when it fails.
+    struct TestFolder(PathBuf);
+
+    impl TestFolder {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("carnine-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).expect("test folder should be creatable");
+            Self(path)
+        }
+
+        fn write(&self, relative: &str, contents: &str) -> PathBuf {
+            let path = self.0.join(relative);
+            std::fs::create_dir_all(path.parent().expect("a file has a folder"))
+                .expect("folder should be creatable");
+            std::fs::write(&path, contents).expect("file should be writable");
+            path
+        }
+    }
+
+    impl Drop for TestFolder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn import_test_service(folder: &TestFolder, media_folders: Vec<PathBuf>) -> MediaServiceImpl {
+        MediaServiceImpl::with_player(
+            MediaPlayer::with_engine(Box::new(FakeAudioEngine)),
+            folder.0.join("library.sqlite3"),
+            media_folders,
+            Vec::new(),
+            "restore_paused".to_string(),
+            folder.0.join("covers"),
+        )
+    }
+
+    /// Only a volume the system mounted below /media may be imported; a
+    /// relative path, another folder or a name that merely starts with
+    /// "/media" is refused before anything is copied.
+    #[test]
+    fn an_import_only_takes_a_mounted_path_below_media() {
+        let folder = TestFolder::new("import-path");
+        let target = folder.0.join("music");
+        let service = import_test_service(&folder, vec![target.clone()]);
+
+        for source in ["media/MUSIK", "/home/pi/MUSIK", "/mediathek/MUSIK"] {
+            let error = service
+                .import_music_volume(PathBuf::from(source))
+                .expect_err("a source outside /media should be refused");
+            assert!(
+                error.to_string().contains("below /media"),
+                "{source}: unexpected error {error}"
+            );
+        }
+        assert!(!target.exists(), "nothing should have been copied");
+    }
+
+    #[test]
+    fn an_import_needs_an_internal_media_folder() {
+        let folder = TestFolder::new("import-no-target");
+        let service = import_test_service(&folder, Vec::new());
+
+        let error = service
+            .import_music_volume(PathBuf::from("/media/carnine/MUSIK"))
+            .expect_err("without a media folder there is nowhere to copy to");
+
+        assert!(
+            error.to_string().contains("no internal media folder"),
+            "unexpected error {error}"
+        );
+    }
+
+    /// The MP3 files keep their folders below the first media folder, other
+    /// files stay behind, and each folder's cover comes along once - an
+    /// existing cover in the target is kept. The events count every file,
+    /// and the offer of the volume is gone afterwards.
+    #[test]
+    fn an_import_copies_the_tracks_with_their_folders_and_covers() {
+        let folder = TestFolder::new("import-copy");
+        let source = folder.0.join("stick");
+        let target = folder.0.join("music");
+        folder.write("stick/Band/Erstes/01.mp3", "track 1");
+        folder.write("stick/Band/Erstes/02.MP3", "track 2");
+        folder.write("stick/Band/Erstes/cover.jpg", "cover of the first");
+        folder.write("stick/Band/Zweites/01.mp3", "track 3");
+        folder.write("stick/Band/Zweites/folder.jpg", "cover of the second");
+        folder.write("stick/einzeln.mp3", "track 4");
+        folder.write("stick/notizen.txt", "not music");
+        folder.write("music/Band/Zweites/folder.jpg", "cover already there");
+        let service = import_test_service(&folder, vec![target.clone()]);
+        service
+            .discover_music_volume("MUSIK".to_string(), source.clone())
+            .expect("discovery should succeed");
+        assert!(service.take_pending_music_volume().is_some());
+
+        let events = service
+            .copy_music_volume(source.clone())
+            .expect("import should succeed");
+
+        let read = |relative: &str| {
+            std::fs::read_to_string(target.join(relative))
+                .unwrap_or_else(|error| panic!("{relative} should have been copied: {error}"))
+        };
+        assert_eq!(read("Band/Erstes/01.mp3"), "track 1");
+        assert_eq!(read("Band/Erstes/02.MP3"), "track 2");
+        assert_eq!(read("Band/Zweites/01.mp3"), "track 3");
+        assert_eq!(read("einzeln.mp3"), "track 4");
+        assert_eq!(read("Band/Erstes/cover.jpg"), "cover of the first");
+        assert_eq!(read("Band/Zweites/folder.jpg"), "cover already there");
+        assert!(!target.join("notizen.txt").exists());
+
+        let source_text = source.display().to_string();
+        let scan_id = events[0].scan_id;
+        assert!(events.iter().all(|event| event.scan_id == scan_id));
+        assert!(events.iter().all(|event| event.source_path == source_text));
+        assert_eq!(
+            events.len(),
+            6,
+            "started, four files, completed: {events:?}"
+        );
+        assert_eq!(
+            events[0].event,
+            LibraryEventType::LibraryImportStarted as i32
+        );
+        assert_eq!(events[0].matching_files, 4);
+        let mut copied = Vec::new();
+        for (index, event) in events[1..5].iter().enumerate() {
+            assert_eq!(event.event, LibraryEventType::LibraryImportProgress as i32);
+            assert_eq!(event.processed, index as u64 + 1);
+            assert_eq!(event.imported, index as u64 + 1);
+            copied.push(PathBuf::from(&event.path));
+        }
+        copied.sort();
+        assert_eq!(
+            copied,
+            [
+                "Band/Erstes/01.mp3",
+                "Band/Erstes/02.MP3",
+                "Band/Zweites/01.mp3",
+                "einzeln.mp3"
+            ]
+            .map(|relative| target.join(relative))
+        );
+        let completed = &events[5];
+        assert_eq!(
+            completed.event,
+            LibraryEventType::LibraryImportCompleted as i32
+        );
+        assert_eq!((completed.processed, completed.imported), (4, 4));
+        assert_eq!(completed.message, "imported 4 MP3 file(s)");
+        assert!(
+            service.take_pending_music_volume().is_none(),
+            "an imported volume must not be offered again"
+        );
+    }
+
+    /// While the backend shuts down an import stops before the next file
+    /// (#43); the volume stays offered, as it was not taken over.
+    #[test]
+    fn a_cancelled_import_copies_nothing_more() {
+        let folder = TestFolder::new("import-cancel");
+        let source = folder.0.join("stick");
+        let target = folder.0.join("music");
+        folder.write("stick/01.mp3", "track 1");
+        let service = import_test_service(&folder, vec![target.clone()]);
+        service
+            .discover_music_volume("MUSIK".to_string(), source.clone())
+            .expect("discovery should succeed");
+        service.cancel_scans();
+
+        let error = service
+            .copy_music_volume(source)
+            .expect_err("a cancelled import should fail");
+
+        assert!(
+            error.to_string().contains("cancelled"),
+            "unexpected error {error}"
+        );
+        assert!(!target.join("01.mp3").exists());
+        assert!(service.take_pending_music_volume().is_some());
+    }
+
+    #[tokio::test]
+    async fn an_import_request_without_a_path_is_invalid() {
+        let folder = TestFolder::new("import-request-empty");
+        let service = import_test_service(&folder, vec![folder.0.join("music")]);
+
+        let status = match MediaService::import_music_volume(
+            &service,
+            Request::new(ImportMusicVolumeRequest {
+                source_path: String::new(),
+            }),
+        )
+        .await
+        {
+            Ok(_) => panic!("an empty path should be refused"),
+            Err(status) => status,
+        };
+
+        assert_eq!(status.code(), tonic::Code::InvalidArgument);
+    }
+
+    /// A refused import ends the request with an error and tells the other
+    /// clients nothing.
+    #[tokio::test]
+    async fn a_refused_import_request_announces_nothing() {
+        let folder = TestFolder::new("import-request-refused");
+        let service = import_test_service(&folder, vec![folder.0.join("music")]);
+        let mut library_events = service.library_events.subscribe();
+
+        let status = match MediaService::import_music_volume(
+            &service,
+            Request::new(ImportMusicVolumeRequest {
+                source_path: "/home/pi/MUSIK".to_string(),
+            }),
+        )
+        .await
+        {
+            Ok(_) => panic!("a path outside /media should be refused"),
+            Err(status) => status,
+        };
+
+        assert_eq!(status.code(), tonic::Code::Internal);
+        assert!(status.message().contains("below /media"));
+        assert!(matches!(
+            library_events.try_recv(),
+            Err(tokio::sync::broadcast::error::TryRecvError::Empty)
+        ));
+    }
+
+    /// The search looks at titles and artists regardless of case, sorts by
+    /// artist and hands every field on; a cover path becomes has_cover_art.
+    #[tokio::test]
+    async fn the_search_finds_titles_and_artists_with_all_fields() {
+        let folder = TestFolder::new("search");
+        let database_path = folder.0.join("library.sqlite3");
+        let database = database::Database::open(&database_path).expect("database should open");
+        // A source first that holds nothing, so source and media ids differ.
+        database
+            .upsert_source("/media/carnine/MUSIK", "AVAILABLE")
+            .expect("source should save");
+        let source_id = database
+            .upsert_source("/music", "AVAILABLE")
+            .expect("source should save");
+        let mut ids = Vec::new();
+        for (title, artist, cover_path) in [
+            ("Weit weg", "Queen", Some("/covers/1.jpg")),
+            ("Queen of the Night", "Mozart", None),
+            ("Anderes", "Niemand", None),
+        ] {
+            ids.push(
+                database
+                    .upsert_media(&database::MediaRecord {
+                        id: 0,
+                        source_id,
+                        path: format!("/music/{title}.mp3"),
+                        title: title.to_string(),
+                        artist: artist.to_string(),
+                        duration_ms: 180_000,
+                        status: "AVAILABLE".to_string(),
+                        cover_path: cover_path.map(str::to_string),
+                    })
+                    .expect("media should save"),
+            );
+        }
+        drop(database);
+        let service = import_test_service(&folder, Vec::new());
+
+        let items = service
+            .search_media(Request::new(SearchMediaRequest {
+                query: "  QUEEN ".to_string(),
+            }))
+            .await
+            .expect("search should succeed")
+            .into_inner()
+            .items;
+
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.title.as_str())
+                .collect::<Vec<_>>(),
+            ["Queen of the Night", "Weit weg"]
+        );
+        let queen = &items[1];
+        assert_eq!(queen.id, ids[0] as u64);
+        assert_eq!(queen.source_id, source_id as u64);
+        assert_eq!(queen.path, "/music/Weit weg.mp3");
+        assert_eq!(queen.artist, "Queen");
+        assert_eq!(queen.duration_ms, 180_000);
+        assert_eq!(queen.status, "AVAILABLE");
+        assert!(queen.has_cover_art);
+        assert!(!items[0].has_cover_art);
+    }
+
+    /// A playlist without playable entries - also one that does not exist -
+    /// is refused as a failed precondition, and nothing starts.
+    #[tokio::test]
+    async fn playing_a_playlist_without_entries_is_refused() {
+        let folder = TestFolder::new("empty-playlist");
+        let service = import_test_service(&folder, Vec::new());
+
+        let status = match service
+            .play_playlist(Request::new(PlayPlaylistRequest { playlist_id: 42 }))
+            .await
+        {
+            Ok(_) => panic!("an empty playlist should be refused"),
+            Err(status) => status,
+        };
+
+        assert_eq!(status.code(), tonic::Code::FailedPrecondition);
+        assert!(status.message().contains("no playable entries"));
+        assert_eq!(service.player.playlist_id(), None);
     }
 }
