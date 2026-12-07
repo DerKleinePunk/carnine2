@@ -7,6 +7,10 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 
 ![Optionen: vier Kacheln Karteneinstellungen, Darstellung & Sprache, Geräte, System](bilder/optionen.png)
 
+Alle vier Kacheln und die Köpfe ihrer Seiten stehen im Blau (Cyan) der übrigen
+Oberfläche (#310). (Das Bild zeigt noch die früheren Farben: Karteneinstellungen
+blau-violett, Darstellung & Sprache magenta.)
+
 | Kachel | Inhalt |
 |---|---|
 | **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Spuranzeige, Fahrt aufzeichnen, Zoom beim Folgen) |
@@ -224,7 +228,8 @@ Bild zeigt noch den Stand vor der Kachel **Lizenzen**.)
   es nicht. Auf dem Pi übernimmt systemd den Neustart; Backend und Musik laufen
   weiter. Im Log steht davor „Restart requested by user“, so ist ein gewollter
   Neustart von einem Absturz zu unterscheiden (#173).
-- **Beenden** (rot): der **Wartungsmodus**. Fragt nach dem
+- **Beenden**: der **Wartungsmodus**. Die Kachel steht im selben Blau wie die
+  anderen; vor einem versehentlichen Beenden schützt das Passwort (#310). Fragt nach dem
   [Beenden-Passwort](#beenden-passwort) und beendet dann die Oberfläche.
   Vorher schaltet sie das Netzteil in den Service-Modus, damit es den Pi
   nicht abschaltet, während man an der Konsole arbeitet (#233); siehe

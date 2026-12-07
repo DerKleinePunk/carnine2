@@ -169,6 +169,36 @@ String _fieldText(WidgetTester tester) => tester
     .controller
     .text;
 
+/// Every colour a tile is drawn with: icons, texts, frames, glows, splash.
+Set<Color> _colorsIn(WidgetTester tester, Finder tile) {
+  final colors = <Color>{};
+  void add(Color? c) {
+    if (c != null) colors.add(c);
+  }
+
+  for (final w in tester.widgetList(
+    find.descendant(of: tile, matching: find.byWidgetPredicate((_) => true)),
+  )) {
+    switch (w) {
+      case Icon(:final color):
+        add(color);
+      case Text(:final style):
+        add(style?.color);
+      case InkWell(:final splashColor):
+        add(splashColor);
+      case DecoratedBox(
+        decoration: BoxDecoration(:final border, :final boxShadow),
+      ):
+        if (border is Border) add(border.top.color);
+        for (final s in boxShadow ?? const <BoxShadow>[]) {
+          add(s.color);
+        }
+      default:
+    }
+  }
+  return colors;
+}
+
 void main() {
   group('System page', () {
     testWidgets('has its tiles in two groups, and no inline logs', (
@@ -203,6 +233,22 @@ void main() {
       expect(at('Lizenzen').dy, at('Beenden').dy);
       expect(at('Lizenzen').dx, greaterThan(at('Beenden').dx));
       expect(at('Version').dx, greaterThan(at('Lizenzen').dx));
+    });
+
+    testWidgets('Beenden in the blue like the others, no red (#310)', (
+      tester,
+    ) async {
+      await _open(tester);
+
+      Set<Color> tile(String title) => _colorsIn(
+        tester,
+        find.ancestor(of: find.text(title), matching: find.byType(InkWell)),
+      );
+      final exit = tile('Beenden');
+      expect(exit, contains(AppColors.primary));
+      expect(exit, isNot(contains(AppColors.error)));
+      expect(exit, isNot(contains(AppColors.errorContainer)));
+      expect(exit, tile('Neustart'));
     });
 
     testWidgets('Logansicht öffnen shows the log viewer', (tester) async {

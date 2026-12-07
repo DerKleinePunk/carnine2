@@ -221,7 +221,6 @@ class SystemPage extends StatelessWidget {
                 icon: Icons.power_settings_new,
                 title: l10n.text(AppTextKey.settingsDiagnosticsExit),
                 subtitle: l10n.text(AppTextKey.settingsDiagnosticsExitSubtitle),
-                isWarning: true,
                 onTap: () => _confirmExit(context),
               ),
               _SystemTile(
@@ -292,19 +291,18 @@ class _SystemTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.onTap,
-    this.isWarning = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final bool isWarning;
 
   @override
   Widget build(BuildContext context) {
     final isActive = onTap != null;
-    final accent = isWarning ? AppColors.error : AppColors.primary;
+    // Exit too: red is for errors, the password guards it (#310).
+    const accent = AppColors.primary;
 
     return Semantics(
       button: isActive,
@@ -316,9 +314,7 @@ class _SystemTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          splashColor: isWarning
-              ? AppColors.errorContainer
-              : AppColors.primary20,
+          splashColor: AppColors.primary20,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),

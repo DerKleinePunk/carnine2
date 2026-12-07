@@ -506,7 +506,7 @@ class _SettingsOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Semantics(
       button: true,
@@ -517,10 +517,10 @@ class _SettingsOptionTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          splashColor: _softGlowColor(item.section),
+          splashColor: AppColors.primary20,
           highlightColor: AppColors.surfaceContainerHigh,
           child: DecoratedBox(
-            decoration: _tileDecoration(item.section),
+            decoration: _tileDecoration,
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: _SettingsOptionTileContent(
@@ -802,7 +802,7 @@ class _SettingsPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Row(
       children: [
@@ -1487,51 +1487,27 @@ class _PlannedPage extends StatelessWidget {
   }
 }
 
-BoxDecoration _tileDecoration(SettingsSection section) {
+/// Every area in the blue of the rest of the interface (#310).
+final BoxDecoration _tileDecoration = _buildTileDecoration();
+
+BoxDecoration _buildTileDecoration() {
   return BoxDecoration(
     color: AppColors.surfaceContainer,
     borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: _accentColor(section)),
+    border: Border.all(color: AppColors.primary),
     boxShadow: [
       BoxShadow(
-        color: _softGlowColor(section),
+        color: AppColors.primary20,
         blurRadius: 34,
         spreadRadius: -10,
       ),
       BoxShadow(
-        color: _strongGlowColor(section),
+        color: AppColors.primary40,
         blurRadius: 16,
         spreadRadius: -12,
       ),
     ],
   );
-}
-
-Color _accentColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary,
-    SettingsSection.devices => AppColors.primary,
-    SettingsSection.diagnostics => AppColors.primary,
-    SettingsSection.maps => AppColors.tertiary,
-  };
-}
-
-Color _softGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary20,
-    SettingsSection.devices => AppColors.primary20,
-    SettingsSection.diagnostics => AppColors.primary20,
-    SettingsSection.maps => AppColors.tertiary20,
-  };
-}
-
-Color _strongGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary40,
-    SettingsSection.devices => AppColors.primary40,
-    SettingsSection.diagnostics => AppColors.primary40,
-    SettingsSection.maps => AppColors.tertiary40,
-  };
 }
 
 abstract final class _SettingsMotion {
