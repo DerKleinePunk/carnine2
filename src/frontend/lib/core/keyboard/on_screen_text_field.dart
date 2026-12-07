@@ -140,6 +140,7 @@ class _OnScreenTextFieldState extends State<OnScreenTextField> {
         onSubmitted: widget.onSubmitted,
         maxLength: widget.maxLength,
         layer: widget.keyboardLayer,
+        obscureText: widget.obscureText,
       );
     } else {
       scope.releaseKeyboard(widget.controller);
