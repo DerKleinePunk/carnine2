@@ -206,7 +206,7 @@ void main() {
       expect(find.text('Darstellung vorbereitet'), findsNothing);
     });
 
-    testWidgets('Geräte lists camera, audio, phone app and power supply', (
+    testWidgets('Geräte lists camera, audio, Bluetooth and power supply', (
       tester,
     ) async {
       await openOverview(tester);
@@ -217,7 +217,7 @@ void main() {
       for (final title in [
         'Kamera',
         'Audio-Ausgang',
-        'Handy-App',
+        'Bluetooth',
         'Netzteil',
       ]) {
         expect(find.text(title), findsOneWidget);

@@ -18,6 +18,9 @@ enum SettingsDevicePage {
 
   /// "Geräte" > "Display": the brightness of the backlight (#102).
   display,
+
+  /// "Geräte" > "Bluetooth": the switch, pairing and the phones (#284).
+  bluetooth,
 }
 
 /// Immutable tile definition for the automotive options screen.

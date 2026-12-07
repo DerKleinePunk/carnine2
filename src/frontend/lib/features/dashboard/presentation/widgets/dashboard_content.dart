@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
 import 'package:carnine_frontend/core/navigation/page_guard.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/camera/presentation/camera_content.dart';
@@ -42,6 +43,7 @@ class DashboardContent extends StatelessWidget {
     this.followZoomController,
     this.trafficController,
     this.laneGuidanceController,
+    this.bluetoothController,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.licenseSource,
@@ -74,6 +76,7 @@ class DashboardContent extends StatelessWidget {
   /// The switch for traffic from the internet, for the options (#179).
   final TrafficController? trafficController;
   final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
 
@@ -104,6 +107,7 @@ class DashboardContent extends StatelessWidget {
         followZoomController: followZoomController,
         trafficController: trafficController,
         laneGuidanceController: laneGuidanceController,
+        bluetoothController: bluetoothController,
         trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,

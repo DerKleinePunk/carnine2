@@ -10,6 +10,7 @@ class CarnineTopBar extends StatelessWidget {
   const CarnineTopBar({
     this.powerSupply = PowerSupplyStatus.none,
     this.showClock = true,
+    this.connectedPhone = '',
     super.key,
   });
 
@@ -19,6 +20,9 @@ class CarnineTopBar extends StatelessWidget {
   /// Off on the start page, which shows the time large itself (#266); the
   /// icons then move up to the right edge.
   final bool showClock;
+
+  /// The phone connected over Bluetooth (#284); empty without one.
+  final String connectedPhone;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,15 @@ class CarnineTopBar extends StatelessWidget {
             const _StatusIcon(icon: Icons.signal_cellular_4_bar),
             const _StatusIcon(icon: Icons.battery_full),
             const _StatusIcon(icon: Icons.light_mode),
+            if (connectedPhone.isNotEmpty)
+              Semantics(
+                key: const ValueKey('top-bar-phone'),
+                label: AppLocalizations.of(
+                  context,
+                ).bluetoothConnectedTo(connectedPhone),
+                excludeSemantics: true,
+                child: const _StatusIcon(icon: Icons.bluetooth_connected),
+              ),
             if (powerSupply.configured)
               PowerSupplyIndicator(status: powerSupply),
             if (showClock) ...[const _Divider(), const TopBarClock()],

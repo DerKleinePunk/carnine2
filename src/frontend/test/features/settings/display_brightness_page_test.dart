@@ -77,7 +77,7 @@ void main() {
         'Kamera',
         'Display',
         'Audio-Ausgang',
-        'Handy-App',
+        'Bluetooth',
         'Netzteil',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
@@ -144,7 +144,7 @@ void main() {
       await _open(tester, FakeDisplayBrightnessStore());
 
       expect(
-        find.text('Kamera, Display, Audio-Ausgang, Handy-App und Netzteil'),
+        find.text('Kamera, Display, Audio-Ausgang, Bluetooth und Netzteil'),
         findsOneWidget,
       );
     });

@@ -37,6 +37,8 @@ import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/foundation.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/widgets/bluetooth_page.dart';
 import 'package:flutter/material.dart';
 
 /// Options screen with tile-driven subpages.
@@ -53,6 +55,7 @@ class SettingsContent extends StatefulWidget {
     this.followZoomController,
     this.trafficController,
     this.laneGuidanceController,
+    this.bluetoothController,
     this.trackRecording,
     this.displayBrightnessStore,
     this.onShowCamera,
@@ -88,6 +91,9 @@ class SettingsContent extends StatefulWidget {
   /// on the tab "Karte" is left out.
   final TrafficController? trafficController;
   final LaneGuidanceController? laneGuidanceController;
+
+  /// Bluetooth (#284); without it the row on "Geräte" stays a preview.
+  final BluetoothController? bluetoothController;
 
   /// Recording the drive (#35); without it its block is left out.
   final TrackRecording? trackRecording;
@@ -224,6 +230,7 @@ class _SettingsContentState extends State<SettingsContent> {
       followZoomController: widget.followZoomController,
       trafficController: widget.trafficController,
       laneGuidanceController: widget.laneGuidanceController,
+      bluetoothController: widget.bluetoothController,
       trackRecording: widget.trackRecording,
       displayBrightnessController: _displayController,
       onShowCamera: widget.onShowCamera,
@@ -399,6 +406,15 @@ const SettingsOptionItem _licensesPageItem = SettingsOptionItem(
 );
 
 /// Header of the camera page below "Geräte".
+/// Header of the Bluetooth page below "Geräte" (#284).
+const SettingsOptionItem _bluetoothPageItem = SettingsOptionItem(
+  section: SettingsSection.devices,
+  icon: Icons.bluetooth,
+  titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+  subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+  semanticLabelKey: AppTextKey.settingsDevicesBluetoothTitle,
+);
+
 const SettingsOptionItem _cameraPageItem = SettingsOptionItem(
   section: SettingsSection.devices,
   icon: Icons.videocam,
@@ -609,6 +625,7 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.followZoomController,
     required this.trafficController,
     required this.laneGuidanceController,
+    required this.bluetoothController,
     required this.trackRecording,
     required this.displayBrightnessController,
     required this.onShowCamera,
@@ -638,6 +655,7 @@ class _SettingsSectionPage extends StatelessWidget {
   final MapFollowZoomController? followZoomController;
   final TrafficController? trafficController;
   final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
   final TrackRecording? trackRecording;
   final DisplayBrightnessController? displayBrightnessController;
   final VoidCallback? onShowCamera;
@@ -675,6 +693,7 @@ class _SettingsSectionPage extends StatelessWidget {
                 : switch (devicePage) {
                     SettingsDevicePage.camera => _cameraPageItem,
                     SettingsDevicePage.display => _displayPageItem,
+                    SettingsDevicePage.bluetooth => _bluetoothPageItem,
                     null => item,
                   },
             onBack: onExperts
@@ -709,6 +728,10 @@ class _SettingsSectionPage extends StatelessWidget {
     if (devicePage == SettingsDevicePage.display && display != null) {
       return DisplayBrightnessPage(controller: display);
     }
+    final bluetooth = bluetoothController;
+    if (devicePage == SettingsDevicePage.bluetooth && bluetooth != null) {
+      return BluetoothPage(controller: bluetooth);
+    }
     if (devicePage == SettingsDevicePage.camera && store != null) {
       return CameraSettingsPage(
         store: store,
@@ -722,6 +745,9 @@ class _SettingsSectionPage extends StatelessWidget {
           : () => onOpenDevicePage(SettingsDevicePage.camera),
       displayController: display,
       onOpenDisplay: () => onOpenDevicePage(SettingsDevicePage.display),
+      onOpenBluetooth: bluetooth == null
+          ? null
+          : () => onOpenDevicePage(SettingsDevicePage.bluetooth),
     );
   }
 
@@ -1010,8 +1036,8 @@ class _SettingsTab extends StatelessWidget {
   }
 }
 
-/// One area of the "Geräte" page: camera (#79), audio output (#48), phone
-/// app (#72), power supply (#36). Only the camera has a [page] so far; the
+/// One area of the "Geräte" page: camera (#79), audio output (#48),
+/// Bluetooth (#284, instead of the phone app of #72), power supply (#36). Only the camera has a [page] so far; the
 /// others stay a mockup until they get one.
 class _DeviceMockup {
   const _DeviceMockup({
@@ -1046,9 +1072,10 @@ const List<_DeviceMockup> _deviceMockups = <_DeviceMockup>[
     subtitleKey: AppTextKey.settingsDevicesAudioSubtitle,
   ),
   _DeviceMockup(
-    icon: Icons.phone_android,
-    titleKey: AppTextKey.settingsDevicesPhoneTitle,
-    subtitleKey: AppTextKey.settingsDevicesPhoneSubtitle,
+    icon: Icons.bluetooth,
+    titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+    subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+    page: SettingsDevicePage.bluetooth,
   ),
   _DeviceMockup(
     icon: Icons.power,
@@ -1065,6 +1092,7 @@ class _DevicesPage extends StatefulWidget {
     required this.onOpenCamera,
     required this.displayController,
     required this.onOpenDisplay,
+    required this.onOpenBluetooth,
   });
 
   /// `null` without a backend that keeps the camera settings: the camera row
@@ -1075,6 +1103,9 @@ class _DevicesPage extends StatefulWidget {
   /// backend, where the display row is a preview.
   final DisplayBrightnessController? displayController;
   final VoidCallback onOpenDisplay;
+
+  /// `null` without a backend: the Bluetooth row is then a preview.
+  final VoidCallback? onOpenBluetooth;
 
   @override
   State<_DevicesPage> createState() => _DevicesPageState();
@@ -1114,6 +1145,10 @@ class _DevicesPageState extends State<_DevicesPage> {
               onTap: display?.setting?.configured == true
                   ? widget.onOpenDisplay
                   : null,
+            ),
+            SettingsDevicePage.bluetooth => _DeviceRow(
+              mockup: mockup,
+              onTap: widget.onOpenBluetooth,
             ),
             null => _DeviceRow(mockup: mockup, onTap: null),
           };

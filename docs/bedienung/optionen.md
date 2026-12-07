@@ -15,7 +15,7 @@ blau-violett, Darstellung & Sprache magenta.)
 |---|---|
 | **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Spuranzeige, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
-| **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
+| **Geräte** | **Kamera**, **Display** (Helligkeit) und **Bluetooth** (Handy koppeln) einstellen; Audio-Ausgang und Netzteil als Vorschau |
 | **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Lizenzen, Version |
 
 ## Karteneinstellungen
@@ -130,21 +130,22 @@ Wer die Seite verlässt und wieder öffnet, landet wieder auf **Sprache**.
 ![Geräte: Zeilen Kamera (mit Pfeil), Display mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang, Handy-App und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
 
 Die Seite zeigt fünf Geräte-Bereiche. Jede Zeile hat ein Symbol, einen Namen
-und eine Kurzbeschreibung. **Kamera** und **Display** haben eine Seite; sie
-haben einen Pfeil und lassen sich antippen. Die anderen drei sind eine
-**Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**:
+und eine Kurzbeschreibung. **Kamera**, **Display** und **Bluetooth** haben
+eine Seite; sie haben einen Pfeil und lassen sich antippen. Die anderen zwei
+sind eine **Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**. (Das Bild
+zeigt noch die frühere Zeile „Handy-App“.)
 
 | Zeile | Inhalt |
 |---|---|
 | **Kamera** | Gerät, Videonorm, Eingang und Bildbreite (siehe unten) |
 | **Display** | Helligkeit des Displays (siehe unten) |
 | **Audio-Ausgang** | HDMI, Kopfhörerbuchse ([Klinke](begriffe.md)) oder USB-Soundkarte; bis 0.22.0 am Gerät, danach auf der Seite [Experten](#experten) (#207) |
-| **Handy-App** | später: Bluetooth-Kopplung mit Code am Handy (#72) |
+| **Bluetooth** | Handy koppeln und Musik vom Handy hören (siehe unten, #284) |
 | **Netzteil** | später: Zündung, Spannung und Service-Modus (#36) |
 
 Den Ton-Ausgang stellt man auf der Seite **Experten** um
 (oder am Gerät, siehe [Ton über die Klinke](ton-klinke.md)). Ohne erreichbares Backend sind die
-Zeilen Kamera und Display auch nur eine Vorschau.
+Zeilen Kamera, Display und Bluetooth auch nur eine Vorschau.
 
 ### Kamera
 
@@ -179,6 +180,29 @@ Der Pfeil oben links führt zurück zu **Geräte**. Die Seite hat zwei Spalten:
   Änderung zu sehen.
 - Ist das Backend nicht erreichbar, steht „Die Verbindung zum Backend wurde
   unterbrochen …“ mit **Erneut versuchen**.
+
+### Bluetooth
+
+**Geräte → Bluetooth** (#284) koppelt ein Handy, dessen Musik dann über
+CarNine läuft (#225):
+
+- **Bluetooth** oben schaltet es ein oder aus; ab Werk **aus**. Die Wahl
+  bleibt über Neustarts erhalten. Ohne Bluetooth-Adapter ist der Schalter grau
+  mit „Kein Bluetooth-Adapter gefunden.“
+- **Handy koppeln** öffnet ein Fenster von **2 Minuten** (Countdown im
+  Dialog). Am Handy in den Bluetooth-Einstellungen das Gerät wählen, dessen
+  Name mit „carnine“ beginnt.
+- Dann steht ein **sechsstelliger Code** groß im Dialog, z. B. „530 525“.
+  Zeigt das Handy denselben, **Code stimmt** antippen und am Handy ebenfalls
+  bestätigen; danach steht „Gekoppelt: <Name>“. **Abbrechen** lehnt den Code
+  ab.
+- Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
+  mit dem Grund und **Noch einmal**.
+- Darunter die **gekoppelten Handys** (höchstens 5); das verbundene trägt
+  „Verbunden“. **Entfernen** fragt nach; das Handy muss danach neu gekoppelt
+  werden. Bei 5 Handys ist **Handy koppeln** grau, bis eines entfernt ist.
+- Solange ein Handy verbunden ist, steht in der Kopfleiste oben rechts ein
+  kleines Bluetooth-Symbol.
 
 ### Display
 

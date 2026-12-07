@@ -20,6 +20,8 @@ import 'package:carnine_frontend/features/dashboard/presentation/widgets/side_me
 import 'package:carnine_frontend/features/dashboard/presentation/widgets/thermal_warning_overlay.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/data/map_follow_zoom_store.dart';
+import 'package:carnine_frontend/features/bluetooth/data/bluetooth_backend.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
 import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
@@ -51,6 +53,7 @@ class DashboardScreen extends StatefulWidget {
     this.mapFollowZoomStore,
     this.trafficSettingStore,
     this.laneGuidanceStore,
+    this.bluetoothBackend,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.licenseSource,
@@ -88,6 +91,9 @@ class DashboardScreen extends StatefulWidget {
   /// Where the switch for traffic from the internet is kept.
   final TrafficSettingStore? trafficSettingStore;
   final LaneGuidanceStore? laneGuidanceStore;
+
+  /// Bluetooth (#284); `null` in tests, where there is none.
+  final BluetoothBackend? bluetoothBackend;
 
   /// Where the display brightness is read and set.
   final DisplayBrightnessStore? displayBrightnessStore;
@@ -175,6 +181,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final LaneGuidanceController _laneGuidanceController =
       LaneGuidanceController(store: widget.laneGuidanceStore);
 
+  // Bluetooth (#284): the options pair phones, the top bar shows one that is
+  // connected.
+  late final BluetoothController _bluetoothController = BluetoothController(
+    backend: widget.bluetoothBackend,
+  );
+
   // The camera while the reverse gear is in, the page from before after it
   // (#191). Neither switch is saved as the last page.
   late final ReverseGearController _reverseGear = ReverseGearController(
@@ -198,6 +210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     unawaited(_followZoomController.load());
     unawaited(_trafficController.load());
     unawaited(_laneGuidanceController.load());
+    _bluetoothController.start();
     // Every touch anywhere counts - also on the keyboard and in dialogs,
     // which are outside of this screen's widget tree.
     GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
@@ -218,6 +231,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _followZoomController.dispose();
     _trafficController.dispose();
     _laneGuidanceController.dispose();
+    _bluetoothController.dispose();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
     _mapsController.removeListener(_idleReturn.sync);
     if (_ownsController) {
@@ -324,7 +338,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             children: [
               ListenableBuilder(
-                listenable: _powerSupplyController,
+                listenable: Listenable.merge([
+                  _powerSupplyController,
+                  _bluetoothController,
+                ]),
                 builder: (context, _) {
                   final status = _powerSupplyController.status;
                   return Column(
@@ -332,6 +349,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       CarnineTopBar(
                         powerSupply: status,
                         showClock: _controller.showsTopBarClock,
+                        connectedPhone:
+                            _bluetoothController.status.connectedDevice,
                       ),
                       PowerSupplyNotice(status: status),
                       ListenableBuilder(
@@ -360,6 +379,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   followZoomController: _followZoomController,
                   trafficController: _trafficController,
                   laneGuidanceController: _laneGuidanceController,
+                  bluetoothController: _bluetoothController,
                   displayBrightnessStore: widget.displayBrightnessStore,
                   installValuesStore: widget.installValuesStore,
                   licenseSource: widget.licenseSource,
