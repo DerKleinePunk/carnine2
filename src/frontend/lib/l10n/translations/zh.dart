@@ -194,6 +194,7 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: '后端中的 Rust 库',
   AppTextKey.licenseInterface: 'CarNine 界面',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen（Flutter 嵌入器）',
+  AppTextKey.licenseMapLibre: 'MapLibre（地图）',
   AppTextKey.licenseValhalla: 'Valhalla（路线规划）',
   AppTextKey.licenseVoice: '语音（播报）',
   AppTextKey.licenseFlutter: 'Flutter 和 Dart 软件包',

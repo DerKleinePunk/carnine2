@@ -225,6 +225,7 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Bibliotecas Rust do backend',
   AppTextKey.licenseInterface: 'Interface do CarNine',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutter)',
+  AppTextKey.licenseMapLibre: 'MapLibre (mapa)',
   AppTextKey.licenseValhalla: 'Valhalla (cálculo de rotas)',
   AppTextKey.licenseVoice: 'Voz (avisos)',
   AppTextKey.licenseFlutter: 'Pacotes Flutter e Dart',

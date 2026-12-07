@@ -225,6 +225,7 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust-Bibliotheken im Backend',
   AppTextKey.licenseInterface: 'CarNine Oberfläche',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-Embedder)',
+  AppTextKey.licenseMapLibre: 'MapLibre (Karte)',
   AppTextKey.licenseValhalla: 'Valhalla (Routing)',
   AppTextKey.licenseVoice: 'Stimme (Ansagen)',
   AppTextKey.licenseFlutter: 'Flutter und Dart-Pakete',

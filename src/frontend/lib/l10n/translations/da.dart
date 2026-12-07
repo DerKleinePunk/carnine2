@@ -223,6 +223,7 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust-biblioteker i backend',
   AppTextKey.licenseInterface: 'CarNine-brugerflade',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseMapLibre: 'MapLibre (kort)',
   AppTextKey.licenseValhalla: 'Valhalla (ruteberegning)',
   AppTextKey.licenseVoice: 'Stemme (meddelelser)',
   AppTextKey.licenseFlutter: 'Flutter- og Dart-pakker',

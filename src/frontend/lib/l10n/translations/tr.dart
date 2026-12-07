@@ -223,6 +223,7 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Arka uçtaki Rust kütüphaneleri',
   AppTextKey.licenseInterface: 'CarNine arayüzü',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter gömücüsü)',
+  AppTextKey.licenseMapLibre: 'MapLibre (harita)',
   AppTextKey.licenseValhalla: 'Valhalla (rota hesaplama)',
   AppTextKey.licenseVoice: 'Ses (anonslar)',
   AppTextKey.licenseFlutter: 'Flutter ve Dart paketleri',

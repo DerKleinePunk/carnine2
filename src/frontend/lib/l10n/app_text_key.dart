@@ -194,6 +194,7 @@ enum AppTextKey {
   licenseRustCrates,
   licenseInterface,
   licenseIviHomescreen,
+  licenseMapLibre,
   licenseValhalla,
   licenseVoice,
   licenseFlutter,

@@ -379,8 +379,8 @@ zurück zur Liste („Zurück zu Lizenzen“), von dort zurück zu **System**.
 
 - **Oben** die Texte des Systems, so wie das Backend sie in `/usr/share/doc`
   findet: Quellcode-Angebot (GPL/LGPL), CarNine Backend, Rust-Bibliotheken im
-  Backend, CarNine Oberfläche, ivi-homescreen, Valhalla und Stimme. Was auf
-  einem Gerät nicht installiert ist, fehlt in der Liste.
+  Backend, CarNine Oberfläche, ivi-homescreen, MapLibre (Karte), Valhalla und
+  Stimme. Was auf einem Gerät nicht installiert ist, fehlt in der Liste.
 - **Zuletzt** „Flutter und Dart-Pakete“: die Lizenzen der Oberfläche selbst,
   nach Paket sortiert. Die gibt es immer.
 - Die Überschriften stehen in der Sprache der Oberfläche, die Lizenztexte

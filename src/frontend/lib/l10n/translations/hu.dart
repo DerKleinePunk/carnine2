@@ -228,6 +228,7 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust-könyvtárak a háttérrendszerben',
   AppTextKey.licenseInterface: 'CarNine felület',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-beágyazó)',
+  AppTextKey.licenseMapLibre: 'MapLibre (térkép)',
   AppTextKey.licenseValhalla: 'Valhalla (útvonaltervezés)',
   AppTextKey.licenseVoice: 'Hang (bemondások)',
   AppTextKey.licenseFlutter: 'Flutter- és Dart-csomagok',

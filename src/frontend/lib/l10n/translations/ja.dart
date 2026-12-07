@@ -197,6 +197,7 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'バックエンドの Rust ライブラリ',
   AppTextKey.licenseInterface: 'CarNine インターフェース',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen（Flutter エンベッダー）',
+  AppTextKey.licenseMapLibre: 'MapLibre（地図）',
   AppTextKey.licenseValhalla: 'Valhalla（ルート計算）',
   AppTextKey.licenseVoice: '音声（案内）',
   AppTextKey.licenseFlutter: 'Flutter と Dart のパッケージ',

@@ -220,6 +220,7 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust libraries in the backend',
   AppTextKey.licenseInterface: 'CarNine interface',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter embedder)',
+  AppTextKey.licenseMapLibre: 'MapLibre (map)',
   AppTextKey.licenseValhalla: 'Valhalla (routing)',
   AppTextKey.licenseVoice: 'Voice (announcements)',
   AppTextKey.licenseFlutter: 'Flutter and Dart packages',

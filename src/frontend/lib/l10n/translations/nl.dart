@@ -222,6 +222,7 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust-bibliotheken in de backend',
   AppTextKey.licenseInterface: 'CarNine-interface',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseMapLibre: 'MapLibre (kaart)',
   AppTextKey.licenseValhalla: 'Valhalla (routeplanning)',
   AppTextKey.licenseVoice: 'Stem (meldingen)',
   AppTextKey.licenseFlutter: 'Flutter- en Dart-pakketten',

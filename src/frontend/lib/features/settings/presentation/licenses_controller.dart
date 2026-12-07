@@ -39,6 +39,7 @@ const Map<String, AppTextKey> knownLicenseTitles = {
   'Rust-Bibliotheken im Backend': AppTextKey.licenseRustCrates,
   'CarNine Oberfläche': AppTextKey.licenseInterface,
   'ivi-homescreen (Flutter-Embedder)': AppTextKey.licenseIviHomescreen,
+  'MapLibre (Karte)': AppTextKey.licenseMapLibre,
   'Valhalla (Routing)': AppTextKey.licenseValhalla,
   'Stimme (Ansagen)': AppTextKey.licenseVoice,
 };

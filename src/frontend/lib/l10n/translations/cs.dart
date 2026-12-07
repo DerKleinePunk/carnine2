@@ -219,6 +219,7 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Knihovny Rust v backendu',
   AppTextKey.licenseInterface: 'Rozhraní CarNine',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutteru)',
+  AppTextKey.licenseMapLibre: 'MapLibre (mapa)',
   AppTextKey.licenseValhalla: 'Valhalla (plánování tras)',
   AppTextKey.licenseVoice: 'Hlas (hlášení)',
   AppTextKey.licenseFlutter: 'Balíčky Flutter a Dart',

@@ -221,6 +221,7 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.licenseRustCrates: 'Rust-bibliotek i backend',
   AppTextKey.licenseInterface: 'CarNine-gränssnitt',
   AppTextKey.licenseIviHomescreen: 'ivi-homescreen (Flutter-embedder)',
+  AppTextKey.licenseMapLibre: 'MapLibre (karta)',
   AppTextKey.licenseValhalla: 'Valhalla (ruttberäkning)',
   AppTextKey.licenseVoice: 'Röst (meddelanden)',
   AppTextKey.licenseFlutter: 'Flutter- och Dart-paket',
