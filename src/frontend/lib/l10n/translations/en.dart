@@ -391,4 +391,11 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'On',
   AppTextKey.controlsStateOff: 'Off',
   AppTextKey.controlsUnavailable: 'Not reachable',
+  AppTextKey.settingsLaneGuidanceTitle: 'Lane guidance',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Shows which lane is the right one before exits and junctions.',
+  AppTextKey.settingsLaneGuidanceSize: 'Display',
+  AppTextKey.settingsLaneGuidanceSmall: 'Small in the turn card',
+  AppTextKey.settingsLaneGuidanceLarge: 'Large above the map',
+  AppTextKey.settingsLaneGuidanceFrom: 'Lanes from',
 };

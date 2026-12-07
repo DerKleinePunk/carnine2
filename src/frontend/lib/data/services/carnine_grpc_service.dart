@@ -2,6 +2,7 @@ import 'package:carnine_frontend/core/platform/grpc_endpoint.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/camera/domain/video_device.dart';
 import 'package:carnine_frontend/features/dashboard/data/ui_state_store.dart';
+import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/map_follow_zoom_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
@@ -29,6 +30,7 @@ class CarnineGrpcService
         DisplayBrightnessStore,
         MapFollowZoomStore,
         TrafficSettingStore,
+        LaneGuidanceStore,
         InstallValuesStore,
         LicenseSource {
   CarnineGrpcService({Logger? logger, ClientChannelFactory? channelFactory})
@@ -285,6 +287,64 @@ class CarnineGrpcService
       final response = await SystemServiceClient(
         channel,
       ).saveUiState(UiState(trafficEnabled: enabled));
+      if (!response.success) {
+        throw StateError(response.message);
+      }
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  @override
+  Future<LaneGuidanceSetting> loadLaneGuidance() async {
+    final channel = _channelFactory();
+    try {
+      final state = await SystemServiceClient(channel).getUiState(Empty());
+      return LaneGuidanceSetting(
+        size: switch (state.laneGuidanceStyle) {
+          LaneGuidanceStyle.LANE_GUIDANCE_STYLE_BANNER =>
+            LaneGuidanceSize.small,
+          LaneGuidanceStyle.LANE_GUIDANCE_STYLE_LARGE => LaneGuidanceSize.large,
+          _ => null,
+        },
+        meters: state.laneGuidanceMeters,
+      );
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Sends only the size, so everything else saved stays.
+  @override
+  Future<void> saveLaneGuidanceSize(LaneGuidanceSize size) async {
+    final channel = _channelFactory();
+    try {
+      final response = await SystemServiceClient(channel).saveUiState(
+        UiState(
+          laneGuidanceStyle: switch (size) {
+            LaneGuidanceSize.small =>
+              LaneGuidanceStyle.LANE_GUIDANCE_STYLE_BANNER,
+            LaneGuidanceSize.large =>
+              LaneGuidanceStyle.LANE_GUIDANCE_STYLE_LARGE,
+          },
+        ),
+      );
+      if (!response.success) {
+        throw StateError(response.message);
+      }
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Sends only the distance, so everything else saved stays.
+  @override
+  Future<void> saveLaneGuidanceMeters(int meters) async {
+    final channel = _channelFactory();
+    try {
+      final response = await SystemServiceClient(
+        channel,
+      ).saveUiState(UiState(laneGuidanceMeters: meters));
       if (!response.success) {
         throw StateError(response.message);
       }

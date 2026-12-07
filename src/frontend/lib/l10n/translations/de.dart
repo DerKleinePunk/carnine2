@@ -399,4 +399,11 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'An',
   AppTextKey.controlsStateOff: 'Aus',
   AppTextKey.controlsUnavailable: 'Nicht erreichbar',
+  AppTextKey.settingsLaneGuidanceTitle: 'Spuranzeige',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Zeigt vor Abfahrten und Kreuzungen, welche Fahrspur die richtige ist.',
+  AppTextKey.settingsLaneGuidanceSize: 'Darstellung',
+  AppTextKey.settingsLaneGuidanceSmall: 'Klein in der Abbiegekarte',
+  AppTextKey.settingsLaneGuidanceLarge: 'Groß über der Karte',
+  AppTextKey.settingsLaneGuidanceFrom: 'Spuren ab',
 };

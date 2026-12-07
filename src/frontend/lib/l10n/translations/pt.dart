@@ -399,4 +399,11 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Ligado',
   AppTextKey.controlsStateOff: 'Desligado',
   AppTextKey.controlsUnavailable: 'Inacessível',
+  AppTextKey.settingsLaneGuidanceTitle: 'Indicação de faixas',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Mostra a faixa certa antes de saídas e cruzamentos.',
+  AppTextKey.settingsLaneGuidanceSize: 'Apresentação',
+  AppTextKey.settingsLaneGuidanceSmall: 'Pequena no cartão de manobra',
+  AppTextKey.settingsLaneGuidanceLarge: 'Grande sobre o mapa',
+  AppTextKey.settingsLaneGuidanceFrom: 'Faixas a partir de',
 };

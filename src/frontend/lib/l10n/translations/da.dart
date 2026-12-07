@@ -397,4 +397,11 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Til',
   AppTextKey.controlsStateOff: 'Fra',
   AppTextKey.controlsUnavailable: 'Ikke tilgængelig',
+  AppTextKey.settingsLaneGuidanceTitle: 'Vognbanevisning',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Viser før afkørsler og kryds, hvilken vognbane der er den rigtige.',
+  AppTextKey.settingsLaneGuidanceSize: 'Visning',
+  AppTextKey.settingsLaneGuidanceSmall: 'Lille i svingkortet',
+  AppTextKey.settingsLaneGuidanceLarge: 'Stor over kortet',
+  AppTextKey.settingsLaneGuidanceFrom: 'Vognbaner fra',
 };

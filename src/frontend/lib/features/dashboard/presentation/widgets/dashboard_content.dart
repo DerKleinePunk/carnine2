@@ -13,6 +13,7 @@ import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart
 import 'package:carnine_frontend/features/media/presentation/media_content.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
@@ -40,6 +41,7 @@ class DashboardContent extends StatelessWidget {
     this.announcementSettingsStore,
     this.followZoomController,
     this.trafficController,
+    this.laneGuidanceController,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.licenseSource,
@@ -71,6 +73,7 @@ class DashboardContent extends StatelessWidget {
 
   /// The switch for traffic from the internet, for the options (#179).
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
 
@@ -100,6 +103,7 @@ class DashboardContent extends StatelessWidget {
         announcementSettingsStore: announcementSettingsStore,
         followZoomController: followZoomController,
         trafficController: trafficController,
+        laneGuidanceController: laneGuidanceController,
         trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,
@@ -118,6 +122,7 @@ class DashboardContent extends StatelessWidget {
       return MapsContent(
         controller: mapsController,
         followZoom: followZoomController,
+        laneGuidance: laneGuidanceController,
       );
     }
 

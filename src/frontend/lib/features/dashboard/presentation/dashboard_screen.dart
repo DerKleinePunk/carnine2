@@ -20,7 +20,9 @@ import 'package:carnine_frontend/features/dashboard/presentation/widgets/side_me
 import 'package:carnine_frontend/features/dashboard/presentation/widgets/thermal_warning_overlay.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/data/map_follow_zoom_store.dart';
+import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
@@ -48,6 +50,7 @@ class DashboardScreen extends StatefulWidget {
     this.announcementSettingsStore,
     this.mapFollowZoomStore,
     this.trafficSettingStore,
+    this.laneGuidanceStore,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.licenseSource,
@@ -84,6 +87,7 @@ class DashboardScreen extends StatefulWidget {
 
   /// Where the switch for traffic from the internet is kept.
   final TrafficSettingStore? trafficSettingStore;
+  final LaneGuidanceStore? laneGuidanceStore;
 
   /// Where the display brightness is read and set.
   final DisplayBrightnessStore? displayBrightnessStore;
@@ -166,6 +170,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     apply: _mapsController.setTrafficEnabled,
   );
 
+  // How and from where on the lanes before a maneuver show (#305): the map
+  // page and the options' tab "Karte" use it.
+  late final LaneGuidanceController _laneGuidanceController =
+      LaneGuidanceController(store: widget.laneGuidanceStore);
+
   // The camera while the reverse gear is in, the page from before after it
   // (#191). Neither switch is saved as the last page.
   late final ReverseGearController _reverseGear = ReverseGearController(
@@ -188,6 +197,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _mapsController.addListener(_idleReturn.sync);
     unawaited(_followZoomController.load());
     unawaited(_trafficController.load());
+    unawaited(_laneGuidanceController.load());
     // Every touch anywhere counts - also on the keyboard and in dialogs,
     // which are outside of this screen's widget tree.
     GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
@@ -207,6 +217,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _reverseGear.dispose();
     _followZoomController.dispose();
     _trafficController.dispose();
+    _laneGuidanceController.dispose();
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
     _mapsController.removeListener(_idleReturn.sync);
     if (_ownsController) {
@@ -348,6 +359,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   announcementSettingsStore: widget.announcementSettingsStore,
                   followZoomController: _followZoomController,
                   trafficController: _trafficController,
+                  laneGuidanceController: _laneGuidanceController,
                   displayBrightnessStore: widget.displayBrightnessStore,
                   installValuesStore: widget.installValuesStore,
                   licenseSource: widget.licenseSource,

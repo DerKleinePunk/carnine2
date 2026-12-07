@@ -394,4 +394,11 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Açık',
   AppTextKey.controlsStateOff: 'Kapalı',
   AppTextKey.controlsUnavailable: 'Ulaşılamıyor',
+  AppTextKey.settingsLaneGuidanceTitle: 'Şerit gösterimi',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Çıkışlardan ve kavşaklardan önce doğru şeridi gösterir.',
+  AppTextKey.settingsLaneGuidanceSize: 'Görünüm',
+  AppTextKey.settingsLaneGuidanceSmall: 'Dönüş kartında küçük',
+  AppTextKey.settingsLaneGuidanceLarge: 'Haritanın üstünde büyük',
+  AppTextKey.settingsLaneGuidanceFrom: 'Gösterim mesafesi',
 };

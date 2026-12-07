@@ -49,6 +49,7 @@ Future<void> main() async {
       announcementSettingsStore: backend,
       mapFollowZoomStore: backend,
       trafficSettingStore: backend,
+      laneGuidanceStore: backend,
       displayBrightnessStore: backend,
       installValuesStore: backend,
       licenseSource: backend,

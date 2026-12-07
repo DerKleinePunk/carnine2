@@ -402,4 +402,11 @@ const Map<AppTextKey, String> esTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Encendido',
   AppTextKey.controlsStateOff: 'Apagado',
   AppTextKey.controlsUnavailable: 'No disponible',
+  AppTextKey.settingsLaneGuidanceTitle: 'Indicación de carriles',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Muestra qué carril es el correcto antes de salidas y cruces.',
+  AppTextKey.settingsLaneGuidanceSize: 'Presentación',
+  AppTextKey.settingsLaneGuidanceSmall: 'Pequeña en la tarjeta de giro',
+  AppTextKey.settingsLaneGuidanceLarge: 'Grande sobre el mapa',
+  AppTextKey.settingsLaneGuidanceFrom: 'Carriles desde',
 };

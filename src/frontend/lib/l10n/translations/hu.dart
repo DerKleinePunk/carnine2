@@ -402,4 +402,11 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Be',
   AppTextKey.controlsStateOff: 'Ki',
   AppTextKey.controlsUnavailable: 'Nem elérhető',
+  AppTextKey.settingsLaneGuidanceTitle: 'Sávjelzés',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Kijáratok és kereszteződések előtt megmutatja, melyik a helyes sáv.',
+  AppTextKey.settingsLaneGuidanceSize: 'Megjelenítés',
+  AppTextKey.settingsLaneGuidanceSmall: 'Kicsi a kanyarodási kártyán',
+  AppTextKey.settingsLaneGuidanceLarge: 'Nagy a térkép fölött',
+  AppTextKey.settingsLaneGuidanceFrom: 'Megjelenítés távolsága',
 };

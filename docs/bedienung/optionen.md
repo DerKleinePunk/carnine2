@@ -9,7 +9,7 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 
 | Kachel | Inhalt |
 |---|---|
-| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Fahrt aufzeichnen, Zoom beim Folgen) |
+| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Spuranzeige, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
 | **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
 | **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Lizenzen, Version |
@@ -52,7 +52,7 @@ selbst sind in jeder Sprache bedienbar.
 
 ![Karteneinstellungen, Reiter Karte: Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
 
-**Karte** hat drei Blöcke untereinander; passen sie nicht auf den Schirm,
+**Karte** hat vier Blöcke untereinander; passen sie nicht auf den Schirm,
 lässt sich die Seite schieben. (Das Bild zeigt noch den Stand mit dem Zoom
 allein.)
 
@@ -64,6 +64,21 @@ geht nichts hinaus. Was auf der Karte erscheint, steht unter
 [Karten, Verkehr auf der Route](karte.md#verkehr-auf-der-route). Die Wahl
 bleibt über Neustarts erhalten. Schlägt das Speichern fehl, springt der
 Schalter zurück und kurz steht „Befehl fehlgeschlagen“.
+
+**Spuranzeige** (#305): wie und ab wann vor einer Ausfahrt oder Abzweigung die
+Fahrspuren auf der Karte stehen (siehe
+[Karten, Während der Fahrt](karte.md#während-der-fahrt)). Zwei Reihen Knöpfe:
+
+- **Darstellung:** **Klein in der Abbiegekarte** (ab Werk) oder **Groß über
+  der Karte**. Groß stehen die Spuren mittig unter dem Suchfeld, deutlich
+  größer; die Abbiegekarte bleibt dann ohne Spuren. Steht dort gerade ein
+  Hinweis (z. B. „Route wird berechnet …“), rutschen die Spuren darunter.
+- **Spuren ab:** **500 m**, **1 km** oder **2 km** (ab Werk) vor dem
+  Manöver. Auf der Autobahn sind 500 m bei 120 km/h etwa 15 Sekunden.
+
+Jede Wahl gilt sofort auf der Karte, auch mitten in einer Route, und das
+Backend merkt sie sich über Neustarts hinweg. Schlägt das Speichern fehl,
+springt die Wahl zurück und kurz steht „Befehl fehlgeschlagen“.
 
 **Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
 eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade

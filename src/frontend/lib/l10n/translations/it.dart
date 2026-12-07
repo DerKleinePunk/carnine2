@@ -404,4 +404,11 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Acceso',
   AppTextKey.controlsStateOff: 'Spento',
   AppTextKey.controlsUnavailable: 'Non raggiungibile',
+  AppTextKey.settingsLaneGuidanceTitle: 'Indicazione delle corsie',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Mostra la corsia giusta prima di uscite e incroci.',
+  AppTextKey.settingsLaneGuidanceSize: 'Visualizzazione',
+  AppTextKey.settingsLaneGuidanceSmall: 'Piccola nella scheda di svolta',
+  AppTextKey.settingsLaneGuidanceLarge: 'Grande sopra la mappa',
+  AppTextKey.settingsLaneGuidanceFrom: 'Corsie da',
 };

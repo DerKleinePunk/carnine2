@@ -385,4 +385,11 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Zapnuto',
   AppTextKey.controlsStateOff: 'Vypnuto',
   AppTextKey.controlsUnavailable: 'Nedostupné',
+  AppTextKey.settingsLaneGuidanceTitle: 'Zobrazení jízdních pruhů',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Před výjezdy a křižovatkami ukazuje správný jízdní pruh.',
+  AppTextKey.settingsLaneGuidanceSize: 'Zobrazení',
+  AppTextKey.settingsLaneGuidanceSmall: 'Malé v kartě odbočení',
+  AppTextKey.settingsLaneGuidanceLarge: 'Velké nad mapou',
+  AppTextKey.settingsLaneGuidanceFrom: 'Pruhy od',
 };

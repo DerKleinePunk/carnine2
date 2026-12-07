@@ -343,4 +343,10 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: '开',
   AppTextKey.controlsStateOff: '关',
   AppTextKey.controlsUnavailable: '无法连接',
+  AppTextKey.settingsLaneGuidanceTitle: '车道指示',
+  AppTextKey.settingsLaneGuidanceDescription: '在出口和路口前显示应走的车道。',
+  AppTextKey.settingsLaneGuidanceSize: '显示方式',
+  AppTextKey.settingsLaneGuidanceSmall: '在转向卡片中小图显示',
+  AppTextKey.settingsLaneGuidanceLarge: '在地图上方大图显示',
+  AppTextKey.settingsLaneGuidanceFrom: '车道显示距离',
 };

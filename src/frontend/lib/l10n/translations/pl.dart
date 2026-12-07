@@ -398,4 +398,11 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Włączone',
   AppTextKey.controlsStateOff: 'Wyłączone',
   AppTextKey.controlsUnavailable: 'Niedostępne',
+  AppTextKey.settingsLaneGuidanceTitle: 'Wskazanie pasów ruchu',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Pokazuje przed zjazdami i skrzyżowaniami, który pas ruchu jest właściwy.',
+  AppTextKey.settingsLaneGuidanceSize: 'Wygląd',
+  AppTextKey.settingsLaneGuidanceSmall: 'Małe na karcie manewru',
+  AppTextKey.settingsLaneGuidanceLarge: 'Duże nad mapą',
+  AppTextKey.settingsLaneGuidanceFrom: 'Pasy od',
 };

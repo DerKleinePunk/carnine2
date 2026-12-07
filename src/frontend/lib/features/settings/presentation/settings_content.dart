@@ -8,6 +8,7 @@ import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart
 import 'package:carnine_frontend/features/dashboard/presentation/power_supply_controller.dart';
 import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
@@ -51,6 +52,7 @@ class SettingsContent extends StatefulWidget {
     this.announcementSettingsStore,
     this.followZoomController,
     this.trafficController,
+    this.laneGuidanceController,
     this.trackRecording,
     this.displayBrightnessStore,
     this.onShowCamera,
@@ -85,6 +87,7 @@ class SettingsContent extends StatefulWidget {
   /// The switch for traffic from the internet (#179); without one its block
   /// on the tab "Karte" is left out.
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
 
   /// Recording the drive (#35); without it its block is left out.
   final TrackRecording? trackRecording;
@@ -220,6 +223,7 @@ class _SettingsContentState extends State<SettingsContent> {
       announcementSettingsStore: widget.announcementSettingsStore,
       followZoomController: widget.followZoomController,
       trafficController: widget.trafficController,
+      laneGuidanceController: widget.laneGuidanceController,
       trackRecording: widget.trackRecording,
       displayBrightnessController: _displayController,
       onShowCamera: widget.onShowCamera,
@@ -604,6 +608,7 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.announcementSettingsStore,
     required this.followZoomController,
     required this.trafficController,
+    required this.laneGuidanceController,
     required this.trackRecording,
     required this.displayBrightnessController,
     required this.onShowCamera,
@@ -632,6 +637,7 @@ class _SettingsSectionPage extends StatelessWidget {
   final AnnouncementSettingsStore? announcementSettingsStore;
   final MapFollowZoomController? followZoomController;
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
   final TrackRecording? trackRecording;
   final DisplayBrightnessController? displayBrightnessController;
   final VoidCallback? onShowCamera;
@@ -734,6 +740,7 @@ class _SettingsSectionPage extends StatelessWidget {
 
     final mapTab = MapTab(
       traffic: trafficController,
+      laneGuidance: laneGuidanceController,
       recording: trackRecording,
       followZoom: followZoomController,
     );

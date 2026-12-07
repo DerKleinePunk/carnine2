@@ -408,4 +408,11 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Activé',
   AppTextKey.controlsStateOff: 'Désactivé',
   AppTextKey.controlsUnavailable: 'Injoignable',
+  AppTextKey.settingsLaneGuidanceTitle: 'Affichage des voies',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Indique la bonne voie avant les sorties et les carrefours.',
+  AppTextKey.settingsLaneGuidanceSize: 'Affichage',
+  AppTextKey.settingsLaneGuidanceSmall: 'Petit dans le bandeau',
+  AppTextKey.settingsLaneGuidanceLarge: 'Grand au-dessus de la carte',
+  AppTextKey.settingsLaneGuidanceFrom: 'Voies à partir de',
 };

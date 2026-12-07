@@ -392,4 +392,11 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'På',
   AppTextKey.controlsStateOff: 'Av',
   AppTextKey.controlsUnavailable: 'Inte nåbar',
+  AppTextKey.settingsLaneGuidanceTitle: 'Körfältsvisning',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Visar vilket körfält som är rätt före avfarter och korsningar.',
+  AppTextKey.settingsLaneGuidanceSize: 'Visning',
+  AppTextKey.settingsLaneGuidanceSmall: 'Liten i svängkortet',
+  AppTextKey.settingsLaneGuidanceLarge: 'Stor över kartan',
+  AppTextKey.settingsLaneGuidanceFrom: 'Körfält från',
 };

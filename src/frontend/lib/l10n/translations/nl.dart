@@ -393,4 +393,11 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Aan',
   AppTextKey.controlsStateOff: 'Uit',
   AppTextKey.controlsUnavailable: 'Niet bereikbaar',
+  AppTextKey.settingsLaneGuidanceTitle: 'Rijstrookweergave',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Toont vóór afritten en kruisingen welke rijstrook de juiste is.',
+  AppTextKey.settingsLaneGuidanceSize: 'Weergave',
+  AppTextKey.settingsLaneGuidanceSmall: 'Klein in de afslagkaart',
+  AppTextKey.settingsLaneGuidanceLarge: 'Groot boven de kaart',
+  AppTextKey.settingsLaneGuidanceFrom: 'Rijstroken vanaf',
 };

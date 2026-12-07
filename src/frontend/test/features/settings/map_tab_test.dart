@@ -1,5 +1,7 @@
+import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/models/settings_option_item.dart';
@@ -9,6 +11,7 @@ import 'package:carnine_frontend/features/settings/presentation/widgets/settings
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +34,32 @@ class _TrafficStore implements TrafficSettingStore {
       throw StateError('save failed');
     }
     saved = enabled;
+  }
+}
+
+/// The backend's `UiState.lane_guidance_style` and `lane_guidance_meters`.
+class _LaneStore implements LaneGuidanceStore {
+  LaneGuidanceSetting saved = const LaneGuidanceSetting();
+  bool failSave = false;
+  final List<Object> saves = [];
+
+  @override
+  Future<LaneGuidanceSetting> loadLaneGuidance() async => saved;
+
+  @override
+  Future<void> saveLaneGuidanceSize(LaneGuidanceSize size) async {
+    saves.add(size);
+    if (failSave) {
+      throw StateError('save failed');
+    }
+  }
+
+  @override
+  Future<void> saveLaneGuidanceMeters(int meters) async {
+    saves.add(meters);
+    if (failSave) {
+      throw StateError('save failed');
+    }
   }
 }
 
@@ -71,6 +100,8 @@ class _Rig {
   final trafficStore = _TrafficStore();
   final recording = _Recording();
   late final TrafficController traffic;
+  final laneStore = _LaneStore();
+  late final LaneGuidanceController lanes;
   late final MapFollowZoomController zoom;
   final List<bool> applied = [];
 
@@ -96,6 +127,7 @@ class _Rig {
           announcementSettingsStore: FakeAnnouncementSettingsStore(),
           followZoomController: zoom,
           trafficController: traffic,
+          laneGuidanceController: lanes,
           trackRecording: recording,
           onRestart: () {},
           onExit: () {},
@@ -120,11 +152,14 @@ Future<_Rig> _open(
     apply: rig.applied.add,
   );
   addTearDown(rig.traffic.dispose);
+  rig.lanes = LaneGuidanceController(store: rig.laneStore);
+  addTearDown(rig.lanes.dispose);
   rig.zoom = MapFollowZoomController(store: FakeMapFollowZoomStore());
   addTearDown(rig.zoom.dispose);
   setUp?.call(rig);
   await tester.runAsync(rig.zoom.load);
   await tester.runAsync(rig.traffic.load);
+  await tester.runAsync(rig.lanes.load);
   await tester.pumpWidget(rig.app(locale));
   await tester.pumpAndSettle();
   await tester.tap(find.byType(SettingsChoiceButton).at(1));
@@ -136,7 +171,7 @@ Finder _traffic = find.byKey(const ValueKey('settings-traffic'));
 Finder _recording = find.byKey(const ValueKey('settings-recording'));
 
 void main() {
-  testWidgets('the tab "Karte": traffic, recording, then the zoom', (
+  testWidgets('the tab "Karte": traffic, lanes, recording, then the zoom', (
     tester,
   ) async {
     await _open(tester);
@@ -144,9 +179,11 @@ void main() {
     final traffic = tester.getTopLeft(
       find.text('Verkehrsmeldungen (Internet)'),
     );
+    final lanes = tester.getTopLeft(find.text('Spuranzeige'));
     final recording = tester.getTopLeft(find.text('Fahrt aufzeichnen'));
     final zoom = tester.getTopLeft(find.text('Zoom beim Folgen'));
-    expect(traffic.dy, lessThan(recording.dy));
+    expect(traffic.dy, lessThan(lanes.dy));
+    expect(lanes.dy, lessThan(recording.dy));
     expect(recording.dy, lessThan(zoom.dy));
   });
 
@@ -198,6 +235,76 @@ void main() {
     });
   });
 
+  group('the lane guidance (#305)', () {
+    Finder choice(String key) => find.byKey(ValueKey(key));
+    bool selected(WidgetTester tester, String key) =>
+        tester.widget<SettingsChoiceButton>(choice(key)).isSelected;
+
+    testWidgets('nothing saved: small, from 2 km on', (tester) async {
+      await _open(tester);
+
+      expect(find.text('Klein in der Abbiegekarte'), findsOneWidget);
+      expect(find.text('Groß über der Karte'), findsOneWidget);
+      expect(find.text('500 m'), findsOneWidget);
+      expect(find.text('1 km'), findsOneWidget);
+      expect(selected(tester, 'lane-size-small'), isTrue);
+      expect(selected(tester, 'lane-size-large'), isFalse);
+      expect(selected(tester, 'lane-meters-2000'), isTrue);
+    });
+
+    testWidgets('what was saved is chosen', (tester) async {
+      await _open(
+        tester,
+        setUp: (rig) => rig.laneStore.saved = const LaneGuidanceSetting(
+          size: LaneGuidanceSize.large,
+          meters: 500,
+        ),
+      );
+
+      expect(selected(tester, 'lane-size-large'), isTrue);
+      expect(selected(tester, 'lane-meters-500'), isTrue);
+      expect(selected(tester, 'lane-meters-2000'), isFalse);
+    });
+
+    testWidgets('a tap chooses and saves', (tester) async {
+      final rig = await _open(tester);
+
+      await tester.tap(choice('lane-size-large'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(choice('lane-meters-1000'));
+      await tester.tap(choice('lane-meters-1000'));
+      await tester.pumpAndSettle();
+
+      expect(rig.laneStore.saves, [LaneGuidanceSize.large, 1000]);
+      expect(rig.lanes.size, LaneGuidanceSize.large);
+      expect(selected(tester, 'lane-meters-1000'), isTrue);
+    });
+
+    testWidgets('a save that fails goes back and says so', (tester) async {
+      final rig = await _open(tester);
+      rig.laneStore.failSave = true;
+
+      await tester.tap(choice('lane-size-large'));
+      await tester.pumpAndSettle();
+
+      expect(selected(tester, 'lane-size-small'), isTrue);
+      expect(find.text('Befehl fehlgeschlagen'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('read out with the setting in front', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester);
+
+      expect(find.bySemanticsLabel('Spuren ab 500 m'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Darstellung Groß über der Karte'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+  });
+
   group('recording the drive (#35)', () {
     testWidgets('off: nothing is written', (tester) async {
       await _open(tester);
@@ -210,6 +317,7 @@ void main() {
     ) async {
       final rig = await _open(tester);
 
+      await tester.ensureVisible(_recording);
       await tester.tap(_recording);
       await tester.pumpAndSettle();
       expect(rig.recording.switches, [true]);
@@ -222,6 +330,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Schreibt in 2026-12-06_1043.nmea'), findsOneWidget);
 
+      await tester.ensureVisible(_recording);
       await tester.tap(_recording);
       await tester.pumpAndSettle();
       expect(rig.recording.switches, [true, false]);
@@ -246,6 +355,7 @@ void main() {
       expect(find.text('Es wird nichts geschrieben.'), findsNothing);
 
       // Off, the replay does not matter.
+      await tester.ensureVisible(_recording);
       await tester.tap(_recording);
       await tester.pumpAndSettle();
       expect(rig.recording.enabled, isFalse);
@@ -264,6 +374,7 @@ void main() {
         find.text('Kein Aufzeichnungsordner eingerichtet.'),
         findsOneWidget,
       );
+      await tester.ensureVisible(_recording);
       await tester.tap(_recording);
       await tester.pumpAndSettle();
       expect(rig.recording.switches, isEmpty);
@@ -274,6 +385,7 @@ void main() {
     ) async {
       await _open(tester, setUp: (rig) => rig.recording.fail = true);
 
+      await tester.ensureVisible(_recording);
       await tester.tap(_recording);
       await tester.pumpAndSettle();
 
@@ -295,6 +407,17 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(rig.recording.enabled, isTrue);
+
+        // The lane choices are not cut with "…" (#305).
+        for (final key in ['lane-size-small', 'lane-size-large']) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: key);
+        }
       });
     }
   });

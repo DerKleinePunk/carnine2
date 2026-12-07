@@ -351,4 +351,10 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'オン',
   AppTextKey.controlsStateOff: 'オフ',
   AppTextKey.controlsUnavailable: '接続できません',
+  AppTextKey.settingsLaneGuidanceTitle: 'レーン案内',
+  AppTextKey.settingsLaneGuidanceDescription: '出口や交差点の手前で、正しい車線を表示します。',
+  AppTextKey.settingsLaneGuidanceSize: '表示方法',
+  AppTextKey.settingsLaneGuidanceSmall: '案内カードに小さく表示',
+  AppTextKey.settingsLaneGuidanceLarge: '地図の上に大きく表示',
+  AppTextKey.settingsLaneGuidanceFrom: 'レーン表示の開始距離',
 };
