@@ -119,7 +119,10 @@ class DashboardContent extends StatelessWidget {
     }
 
     if (selectedItem.destination == DashboardDestination.media) {
-      return MediaContent(controller: mediaController);
+      return MediaContent(
+        controller: mediaController,
+        phone: bluetoothController?.phone,
+      );
     }
 
     if (selectedItem.destination == DashboardDestination.maps) {
@@ -147,6 +150,7 @@ class DashboardContent extends StatelessWidget {
     return HomeContent(
       mapsController: mapsController,
       mediaController: mediaController,
+      phone: bluetoothController?.phone,
       powerSupplyController: powerSupplyController,
       thermalWarningController: thermalWarningController,
       cpuTemperatureController: cpuTemperatureController,

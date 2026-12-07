@@ -434,4 +434,6 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Már {max} telefon van párosítva. Kérjük, előbb távolítson el egyet.',
   AppTextKey.bluetoothDone: 'Kész',
   AppTextKey.bluetoothConnectedSemantic: 'Telefon csatlakoztatva: {name}',
+  AppTextKey.mediaPhone: 'Telefon',
+  AppTextKey.mediaPhoneSource: 'Telefon ({name})',
 };

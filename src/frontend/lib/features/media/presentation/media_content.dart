@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/media/presentation/audio_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/library_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
@@ -19,9 +20,13 @@ import 'package:flutter/material.dart';
 /// content lives in `widgets/player/` and `widgets/collections/`, driven by
 /// [MediaController] and its player/library/playlist sub-controllers.
 class MediaContent extends StatefulWidget {
-  const MediaContent({this.controller, super.key});
+  const MediaContent({this.controller, this.phone, super.key});
 
   final MediaController? controller;
+
+  /// The connected phone; while the backend plays it, the player shows it
+  /// (#284).
+  final PhonePlayer? phone;
 
   @override
   State<MediaContent> createState() => _MediaContentState();
@@ -70,6 +75,9 @@ class _MediaContentState extends State<MediaContent> {
             if (!isOffline)
               _PlayerMessageBannerSlot(player: _controller.player),
             if (!isOffline)
+              if (widget.phone case final phone?)
+                _PhoneMessageBannerSlot(phone: phone),
+            if (!isOffline)
               _MediaToolsMissingBannerSlot(library: _controller.library),
             if (!isOffline) _UsbImportBannerSlot(library: _controller.library),
             Expanded(
@@ -82,6 +90,7 @@ class _MediaContentState extends State<MediaContent> {
                     null => PlayerPage(
                       key: const ValueKey('media-player'),
                       controller: _controller,
+                      phone: widget.phone,
                     ),
                     MediaLibraryAction.create => PlaylistCreatePage(
                       key: const ValueKey('media-create'),
@@ -178,6 +187,32 @@ class _PlayerMessageBannerSlot extends StatelessWidget {
           key: const ValueKey('player-message-banner'),
           messageKey: key,
           onDismiss: player.dismissTransientMessage,
+          isError: true,
+        );
+      },
+    );
+  }
+}
+
+/// A button for the phone that failed (#284), like [_PlayerMessageBannerSlot].
+class _PhoneMessageBannerSlot extends StatelessWidget {
+  const _PhoneMessageBannerSlot({required this.phone});
+
+  final PhonePlayer phone;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: phone,
+      builder: (context, child) {
+        final key = phone.errorKey;
+        if (key == null) {
+          return const SizedBox.shrink();
+        }
+        return AudioEventBanner(
+          key: const ValueKey('phone-message-banner'),
+          messageKey: key,
+          onDismiss: phone.dismissError,
           isError: true,
         );
       },

@@ -431,4 +431,6 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Es sind schon {max} Handys gekoppelt. Bitte entfernen Sie zuerst eines.',
   AppTextKey.bluetoothDone: 'Fertig',
   AppTextKey.bluetoothConnectedSemantic: 'Handy verbunden: {name}',
+  AppTextKey.mediaPhone: 'Handy',
+  AppTextKey.mediaPhoneSource: 'Handy ({name})',
 };

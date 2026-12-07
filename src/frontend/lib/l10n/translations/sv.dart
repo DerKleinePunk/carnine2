@@ -424,4 +424,6 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: '{max} mobiler är redan parkopplade. Ta bort en först.',
   AppTextKey.bluetoothDone: 'Klar',
   AppTextKey.bluetoothConnectedSemantic: 'Mobil ansluten: {name}',
+  AppTextKey.mediaPhone: 'Mobil',
+  AppTextKey.mediaPhoneSource: 'Mobil ({name})',
 };

@@ -232,6 +232,12 @@ class AppLocalizations {
   String bluetoothConnectedTo(String name) =>
       text(AppTextKey.bluetoothConnectedSemantic).replaceFirst('{name}', name);
 
+  /// "Handy (S23+)", the source on the media page; "Handy" without a name
+  /// (#284).
+  String mediaPhoneSource(String name) => name.isEmpty
+      ? text(AppTextKey.mediaPhone)
+      : text(AppTextKey.mediaPhoneSource).replaceFirst('{name}', name);
+
   /// "+12 min Stau" under the arrival (#179).
   String trafficDelay(String duration) =>
       text(AppTextKey.mapsTrafficDelay).replaceFirst('{duration}', duration);

@@ -383,4 +383,6 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'すでに {max} 台のスマホがペアリングされています。先に1台削除してください。',
   AppTextKey.bluetoothDone: '完了',
   AppTextKey.bluetoothConnectedSemantic: 'スマホ接続中：{name}',
+  AppTextKey.mediaPhone: 'スマホ',
+  AppTextKey.mediaPhoneSource: 'スマホ（{name}）',
 };

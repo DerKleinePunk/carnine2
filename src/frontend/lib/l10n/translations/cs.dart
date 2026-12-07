@@ -417,4 +417,6 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Spárováno je již {max} telefonů. Nejprve prosím jeden odeberte.',
   AppTextKey.bluetoothDone: 'Hotovo',
   AppTextKey.bluetoothConnectedSemantic: 'Telefon připojen: {name}',
+  AppTextKey.mediaPhone: 'Telefon',
+  AppTextKey.mediaPhoneSource: 'Telefon ({name})',
 };

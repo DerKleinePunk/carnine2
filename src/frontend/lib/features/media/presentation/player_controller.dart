@@ -51,6 +51,8 @@ class PlayerController extends ChangeNotifier {
   int _lastNotifiedPositionSeconds = -1;
   MediaRepeatMode _repeatMode = MediaRepeatMode.off;
   bool _shuffleEnabled = false;
+  MediaSource _source = MediaSource.library;
+  String _phoneName = '';
 
   // Mirrors the backend's shuffle bag walk (`media_player.rs`
   // `resolve_next_shuffled_index`/`shuffle_position`): a plain position into
@@ -99,6 +101,12 @@ class PlayerController extends ChangeNotifier {
   AppTextKey? get transientMessageKey => _transientMessageKey;
   MediaRepeatMode get repeatMode => _repeatMode;
   bool get shuffleEnabled => _shuffleEnabled;
+
+  /// The backend plays a phone's sound (#284); the own music is paused.
+  bool get isPhoneSource => _source == MediaSource.phone;
+
+  /// The phone playing, as the backend names it.
+  String get phoneName => _phoneName;
 
   /// Shuffle is on but repeating the track has precedence: the same track
   /// plays again and again, shuffle changes nothing (#143). The settings stay
@@ -492,6 +500,8 @@ class PlayerController extends ChangeNotifier {
     _anchorStartedAt = clock.now();
     _repeatMode = state.repeatMode;
     _shuffleEnabled = state.shuffleEnabled;
+    _source = state.source;
+    _phoneName = state.phoneName;
     _backendPlaylistId = state.playlistId;
     if (state.playlistId == null) {
       _useSingleTrackQueue(state.mediaPath);

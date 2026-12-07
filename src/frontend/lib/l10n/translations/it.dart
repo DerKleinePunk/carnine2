@@ -436,4 +436,6 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Sono già associati {max} telefoni. Ne rimuova prima uno.',
   AppTextKey.bluetoothDone: 'Fatto',
   AppTextKey.bluetoothConnectedSemantic: 'Telefono connesso: {name}',
+  AppTextKey.mediaPhone: 'Telefono',
+  AppTextKey.mediaPhoneSource: 'Telefono ({name})',
 };

@@ -8,12 +8,20 @@ import 'package:flutter/material.dart';
 /// [coverArt] is `null` in both cases, indistinguishably, since the fallback
 /// looks identical either way.
 class AlbumArt extends StatelessWidget {
-  const AlbumArt({required this.size, this.coverArt, super.key});
+  const AlbumArt({
+    required this.size,
+    this.coverArt,
+    this.placeholderIcon = Icons.graphic_eq_rounded,
+    super.key,
+  });
 
   static const Duration _animationDuration = Duration(milliseconds: 200);
 
   final double size;
   final Uint8List? coverArt;
+
+  /// Shown without [coverArt]; the phone as source shows Bluetooth (#284).
+  final IconData placeholderIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -51,11 +59,7 @@ class AlbumArt extends StatelessWidget {
         ],
       ),
       child: art == null
-          ? Icon(
-              Icons.graphic_eq_rounded,
-              size: size * 0.375,
-              color: AppColors.primary,
-            )
+          ? Icon(placeholderIcon, size: size * 0.375, color: AppColors.primary)
           : Image.memory(
               art,
               width: size,

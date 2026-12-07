@@ -426,4 +426,6 @@ const Map<AppTextKey, String> trTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Zaten {max} telefon eşleştirilmiş. Lütfen önce birini kaldırın.',
   AppTextKey.bluetoothDone: 'Tamam',
   AppTextKey.bluetoothConnectedSemantic: 'Telefon bağlı: {name}',
+  AppTextKey.mediaPhone: 'Telefon',
+  AppTextKey.mediaPhoneSource: 'Telefon ({name})',
 };

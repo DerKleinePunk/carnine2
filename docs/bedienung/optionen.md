@@ -184,7 +184,7 @@ Der Pfeil oben links führt zurück zu **Geräte**. Die Seite hat zwei Spalten:
 ### Bluetooth
 
 **Geräte → Bluetooth** (#284) koppelt ein Handy, dessen Musik dann über
-CarNine läuft (#225):
+CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
 
 - **Bluetooth** oben schaltet es ein oder aus; ab Werk **aus**. Die Wahl
   bleibt über Neustarts erhalten. Ohne Bluetooth-Adapter ist der Schalter grau

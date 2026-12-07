@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/dashboard/presentation/widgets/home/home_tile.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/player_controller.dart';
@@ -16,23 +17,35 @@ import 'package:flutter/material.dart';
 /// the Medien page. Without a track it says so and skipping is grey; play
 /// asks the backend. A message of the player (#252: nothing to play) stands
 /// under the title for as long as the player shows it.
+///
+/// While the backend plays the connected phone (#284), the tile shows the
+/// phone's track with a Bluetooth symbol, and its buttons go to the phone.
 class MusicTile extends StatelessWidget {
-  const MusicTile({required this.controller, required this.onTap, super.key});
+  const MusicTile({
+    required this.controller,
+    required this.onTap,
+    this.phone,
+    super.key,
+  });
 
   final MediaController controller;
   final VoidCallback onTap;
+  final PhonePlayer? phone;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final player = controller.player;
+    final phone = this.phone;
 
     return ListenableBuilder(
-      listenable: player,
+      listenable: phone == null ? player : Listenable.merge([player, phone]),
       builder: (context, _) => HomeTile(
         title: l10n.text(AppTextKey.homeMusicTitle),
         onTap: onTap,
-        child: _Player(player: player),
+        child: phone != null && phone.isSourceOf(player)
+            ? _PhonePlayer(player: player, phone: phone)
+            : _Player(player: player),
       ),
     );
   }
@@ -141,6 +154,111 @@ class _Player extends StatelessWidget {
               size: 48,
               iconSize: 26,
               isEnabled: player.canGoNext,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The phone as the source: its track and buttons, a Bluetooth symbol
+/// instead of the cover.
+class _PhonePlayer extends StatelessWidget {
+  const _PhonePlayer({required this.player, required this.phone});
+
+  final PlayerController player;
+  final PhonePlayer phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final track = phone.track;
+    final error = phone.errorKey;
+    final name = player.phoneName.isNotEmpty
+        ? player.phoneName
+        : phone.connectedDevice;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              const AlbumArt(
+                key: ValueKey('music-tile-phone'),
+                size: 72,
+                placeholderIcon: Icons.bluetooth_audio,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      track.title.isEmpty
+                          ? l10n.text(AppTextKey.mediaUnknownTitle)
+                          : track.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.headlineLarge.copyWith(
+                        color: AppColors.onSurface,
+                        fontSize: 18,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      error != null
+                          ? l10n.text(error)
+                          : track.artist.isEmpty
+                          ? l10n.mediaPhoneSource(name)
+                          : track.artist,
+                      key: error != null
+                          ? const ValueKey('music-tile-message')
+                          : null,
+                      maxLines: error != null ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: error != null
+                            ? AppColors.error
+                            : AppColors.primary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _Progress(value: phone.progress),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            ControlButton(
+              icon: Icons.skip_previous,
+              semanticLabel: l10n.text(AppTextKey.mediaPreviousSemantic),
+              onTap: () => unawaited(phone.previous()),
+              size: 48,
+              iconSize: 26,
+              isEnabled: !phone.busy,
+            ),
+            PlayPauseButton(
+              isPlaying: phone.isPlaying,
+              isEnabled: !phone.busy,
+              onTap: () => unawaited(phone.togglePlayPause()),
+              scale: 0.7,
+            ),
+            ControlButton(
+              icon: Icons.skip_next,
+              semanticLabel: l10n.text(AppTextKey.mediaNextSemantic),
+              onTap: () => unawaited(phone.next()),
+              size: 48,
+              iconSize: 26,
+              isEnabled: !phone.busy,
             ),
           ],
         ),

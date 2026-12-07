@@ -373,4 +373,6 @@ enum AppTextKey {
   bluetoothPairingLimit,
   bluetoothDone,
   bluetoothConnectedSemantic,
+  mediaPhone,
+  mediaPhoneSource,
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:carnine_frontend/features/bluetooth/data/bluetooth_backend.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
@@ -38,12 +39,16 @@ enum PairingPhase {
 /// Owned by the dashboard, because the options and the top bar use it.
 class BluetoothController extends ChangeNotifier {
   BluetoothController({this._backend, Logger? logger})
-    : _logger = logger ?? Logger('BluetoothController');
+    : _logger = logger ?? Logger('BluetoothController'),
+      phone = PhonePlayer(backend: _backend);
 
   static const _errorDuration = Duration(seconds: 4);
 
   final BluetoothBackend? _backend;
   final Logger _logger;
+
+  /// The connected phone as a player, for the media page and the start page.
+  final PhonePlayer phone;
 
   StreamSubscription<BluetoothEvent>? _subscription;
   BluetoothStatus _status = BluetoothStatus.unknown;
@@ -95,6 +100,7 @@ class BluetoothController extends ChangeNotifier {
   void _onEvent(BluetoothEvent event) {
     final wasConnected = _status.connectedDevice;
     _status = event.status;
+    phone.updateConnection(_status.connectedDevice);
     switch (event.type) {
       case BluetoothEventType.pairingWindowOpened:
         // A tap while it is open keeps it: the countdown starts again.
@@ -136,9 +142,10 @@ class BluetoothController extends ChangeNotifier {
           BluetoothEventType.adapterUnavailable ||
           BluetoothEventType.adapterAvailable ||
           BluetoothEventType.enabledChanged ||
-          BluetoothEventType.phoneTrackChanged ||
           BluetoothEventType.other:
         break;
+      case BluetoothEventType.phoneTrackChanged:
+        phone.updateTrack(event.track);
     }
     if (wasConnected != _status.connectedDevice) {
       _logger.info(
@@ -183,6 +190,7 @@ class BluetoothController extends ChangeNotifier {
     _notify();
     try {
       _status = await backend.setEnabled(enabled);
+      phone.updateConnection(_status.connectedDevice);
       _logger.info('Bluetooth ${enabled ? 'on' : 'off'}');
       if (enabled) {
         unawaited(loadDevices());
@@ -342,6 +350,7 @@ class BluetoothController extends ChangeNotifier {
     _disposed = true;
     _countdown?.cancel();
     _errorTimer?.cancel();
+    phone.dispose();
     unawaited(_subscription?.cancel());
     unawaited(_backend?.dispose());
     super.dispose();

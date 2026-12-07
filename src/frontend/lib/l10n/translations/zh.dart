@@ -375,4 +375,6 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: '已配对 {max} 部手机。请先移除一部。',
   AppTextKey.bluetoothDone: '完成',
   AppTextKey.bluetoothConnectedSemantic: '手机已连接：{name}',
+  AppTextKey.mediaPhone: '手机',
+  AppTextKey.mediaPhoneSource: '手机（{name}）',
 };

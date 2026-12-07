@@ -429,4 +429,6 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Der er allerede parret {max} telefoner. Fjern først en.',
   AppTextKey.bluetoothDone: 'Færdig',
   AppTextKey.bluetoothConnectedSemantic: 'Telefon forbundet: {name}',
+  AppTextKey.mediaPhone: 'Telefon',
+  AppTextKey.mediaPhoneSource: 'Telefon ({name})',
 };

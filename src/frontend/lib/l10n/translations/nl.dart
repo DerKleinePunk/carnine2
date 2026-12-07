@@ -425,4 +425,6 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingLimit: 'Er zijn al {max} telefoons gekoppeld. Verwijder er eerst een.',
   AppTextKey.bluetoothDone: 'Klaar',
   AppTextKey.bluetoothConnectedSemantic: 'Telefoon verbonden: {name}',
+  AppTextKey.mediaPhone: 'Telefoon',
+  AppTextKey.mediaPhoneSource: 'Telefoon ({name})',
 };
