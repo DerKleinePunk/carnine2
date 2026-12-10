@@ -37,6 +37,13 @@ const _maplibre = LicenseText(
   text: 'MapLibre Native',
 );
 
+/// A heading the backend brings later, not known to the interface yet.
+const _newOne = LicenseText(
+  package: 'carnine-backend',
+  title: 'Etwas Neues (Test)',
+  text: 'Neu',
+);
+
 Future<void> _open(
   WidgetTester tester,
   LicenseSource? source, {
@@ -151,13 +158,15 @@ void main() {
     ) async {
       await _open(
         tester,
-        _Source([_rust, _maplibre]),
+        _Source([_rust, _maplibre, _newOne]),
         locale: const Locale('en'),
       );
 
       expect(find.text('Rust libraries in the backend'), findsOneWidget);
       expect(find.text('Flutter and Dart packages'), findsOneWidget);
-      expect(find.text('MapLibre (Karte)'), findsOneWidget);
+      expect(find.text('MapLibre (map)'), findsOneWidget, reason: '#318');
+      expect(find.text('MapLibre (Karte)'), findsNothing);
+      expect(find.text('Etwas Neues (Test)'), findsOneWidget);
     });
 
     testWidgets('without the backend: a notice, Flutter, and a retry', (

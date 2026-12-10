@@ -26,7 +26,21 @@ Widget _harness(
   RoutingManeuver maneuver,
   double meters, {
   Locale locale = const Locale('de'),
+  double laneMeters = defaultLaneGuidanceMeters,
+  bool showLanes = true,
 }) {
+  return _app(
+    locale: locale,
+    child: TurnByTurnCard(
+      maneuver: maneuver,
+      meters: meters,
+      laneMeters: laneMeters,
+      showLanes: showLanes,
+    ),
+  );
+}
+
+Widget _app({required Widget child, Locale locale = const Locale('de')}) {
   return MaterialApp(
     locale: locale,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -37,10 +51,7 @@ Widget _harness(
       GlobalCupertinoLocalizations.delegate,
     ],
     home: Scaffold(
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: TurnByTurnCard(maneuver: maneuver, meters: meters),
-      ),
+      body: Align(alignment: Alignment.topLeft, child: child),
     ),
   );
 }
@@ -58,6 +69,11 @@ void main() {
 
     test('further away none yet', () {
       expect(lanesToShow(_maneuver(_festhalle), 2001), isNull);
+    });
+
+    test('a shorter distance from the options (#305)', () {
+      expect(lanesToShow(_maneuver(_festhalle), 500, within: 500), _festhalle);
+      expect(lanesToShow(_maneuver(_festhalle), 501, within: 500), isNull);
     });
 
     test('without lanes none', () {
@@ -141,5 +157,76 @@ void main() {
         expect(text, isNot(contains('{')));
       });
     }
+  });
+
+  group('the options for the lanes (#305)', () {
+    testWidgets('from 500 m on: 800 m before the card has none yet', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(_maneuver(_festhalle), 800, laneMeters: 500),
+      );
+      await tester.pumpAndSettle();
+      expect(_lanes, findsNothing);
+
+      await tester.pumpWidget(
+        _harness(_maneuver(_festhalle), 400, laneMeters: 500),
+      );
+      await tester.pumpAndSettle();
+      expect(_lanes, findsOneWidget);
+    });
+
+    testWidgets('large over the map: the card stays without lanes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(_maneuver(_festhalle), 400, showLanes: false),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_lanes, findsNothing);
+      expect(find.text('A 648'), findsOneWidget);
+    });
+  });
+
+  group('the large lanes over the map (#305)', () {
+    final large = find.byKey(const ValueKey('large-lanes'));
+
+    testWidgets('64 px a lane, read out as in the card', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          child: Center(child: LargeLaneGuidance(lanes: _festhalle)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(large, findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('lane-1'))).width,
+        LargeLaneGuidance.laneWidth,
+      );
+      expect(find.bySemanticsLabel('Richtige Spuren: 1 von 3'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('eight lanes stay as wide as the search field', (tester) async {
+      final lanes = [
+        for (var i = 0; i < 8; i++)
+          RoutingLane.fromMasks(directions: 2, active: i == 0 ? 2 : 0),
+      ];
+      await tester.pumpWidget(
+        _app(
+          child: Center(child: LargeLaneGuidance(lanes: lanes)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+      expect(
+        tester.getSize(find.byType(LargeLaneGuidance)).width,
+        lessThanOrEqualTo(LargeLaneGuidance.maxWidth),
+      );
+    });
   });
 }

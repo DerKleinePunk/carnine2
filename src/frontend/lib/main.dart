@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:carnine_frontend/features/bluetooth/data/grpc_bluetooth_backend.dart';
 import 'package:carnine_frontend/app/carnine_app.dart';
 import 'package:carnine_frontend/features/controls/data/controls_repository.dart';
 import 'package:carnine_frontend/app/ui_readiness.dart';
@@ -49,10 +50,12 @@ Future<void> main() async {
       announcementSettingsStore: backend,
       mapFollowZoomStore: backend,
       trafficSettingStore: backend,
+      laneGuidanceStore: backend,
       displayBrightnessStore: backend,
       installValuesStore: backend,
       licenseSource: backend,
       controlsRepository: GrpcControlsRepository(),
+      bluetoothBackend: GrpcBluetoothBackend(),
     ),
   );
 

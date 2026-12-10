@@ -109,13 +109,13 @@ void main() {
 
       expect(
         subtitle,
-        'Kamera, Display, Audio-Ausgang, Handy-App und Netzteil',
+        'Kamera, Display, Audio-Ausgang, Bluetooth und Netzteil',
       );
       for (final title in [
         AppTextKey.settingsDevicesCameraTitle,
         AppTextKey.settingsDevicesDisplayTitle,
         AppTextKey.settingsDevicesAudioTitle,
-        AppTextKey.settingsDevicesPhoneTitle,
+        AppTextKey.settingsDevicesBluetoothTitle,
         AppTextKey.settingsDevicesPowerTitle,
       ]) {
         expect(subtitle, contains(l10n.text(title)));

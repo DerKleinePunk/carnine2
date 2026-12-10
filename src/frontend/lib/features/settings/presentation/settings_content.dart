@@ -8,6 +8,7 @@ import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart
 import 'package:carnine_frontend/features/dashboard/presentation/power_supply_controller.dart';
 import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
@@ -36,6 +37,8 @@ import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/foundation.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/widgets/bluetooth_page.dart';
 import 'package:flutter/material.dart';
 
 /// Options screen with tile-driven subpages.
@@ -51,6 +54,8 @@ class SettingsContent extends StatefulWidget {
     this.announcementSettingsStore,
     this.followZoomController,
     this.trafficController,
+    this.laneGuidanceController,
+    this.bluetoothController,
     this.trackRecording,
     this.displayBrightnessStore,
     this.onShowCamera,
@@ -85,6 +90,10 @@ class SettingsContent extends StatefulWidget {
   /// The switch for traffic from the internet (#179); without one its block
   /// on the tab "Karte" is left out.
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+
+  /// Bluetooth (#284); without it the row on "Geräte" stays a preview.
+  final BluetoothController? bluetoothController;
 
   /// Recording the drive (#35); without it its block is left out.
   final TrackRecording? trackRecording;
@@ -220,6 +229,8 @@ class _SettingsContentState extends State<SettingsContent> {
       announcementSettingsStore: widget.announcementSettingsStore,
       followZoomController: widget.followZoomController,
       trafficController: widget.trafficController,
+      laneGuidanceController: widget.laneGuidanceController,
+      bluetoothController: widget.bluetoothController,
       trackRecording: widget.trackRecording,
       displayBrightnessController: _displayController,
       onShowCamera: widget.onShowCamera,
@@ -395,6 +406,15 @@ const SettingsOptionItem _licensesPageItem = SettingsOptionItem(
 );
 
 /// Header of the camera page below "Geräte".
+/// Header of the Bluetooth page below "Geräte" (#284).
+const SettingsOptionItem _bluetoothPageItem = SettingsOptionItem(
+  section: SettingsSection.devices,
+  icon: Icons.bluetooth,
+  titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+  subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+  semanticLabelKey: AppTextKey.settingsDevicesBluetoothTitle,
+);
+
 const SettingsOptionItem _cameraPageItem = SettingsOptionItem(
   section: SettingsSection.devices,
   icon: Icons.videocam,
@@ -502,7 +522,7 @@ class _SettingsOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Semantics(
       button: true,
@@ -513,10 +533,10 @@ class _SettingsOptionTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          splashColor: _softGlowColor(item.section),
+          splashColor: AppColors.primary20,
           highlightColor: AppColors.surfaceContainerHigh,
           child: DecoratedBox(
-            decoration: _tileDecoration(item.section),
+            decoration: _tileDecoration,
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: _SettingsOptionTileContent(
@@ -604,6 +624,8 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.announcementSettingsStore,
     required this.followZoomController,
     required this.trafficController,
+    required this.laneGuidanceController,
+    required this.bluetoothController,
     required this.trackRecording,
     required this.displayBrightnessController,
     required this.onShowCamera,
@@ -632,6 +654,8 @@ class _SettingsSectionPage extends StatelessWidget {
   final AnnouncementSettingsStore? announcementSettingsStore;
   final MapFollowZoomController? followZoomController;
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
   final TrackRecording? trackRecording;
   final DisplayBrightnessController? displayBrightnessController;
   final VoidCallback? onShowCamera;
@@ -669,6 +693,7 @@ class _SettingsSectionPage extends StatelessWidget {
                 : switch (devicePage) {
                     SettingsDevicePage.camera => _cameraPageItem,
                     SettingsDevicePage.display => _displayPageItem,
+                    SettingsDevicePage.bluetooth => _bluetoothPageItem,
                     null => item,
                   },
             onBack: onExperts
@@ -703,6 +728,10 @@ class _SettingsSectionPage extends StatelessWidget {
     if (devicePage == SettingsDevicePage.display && display != null) {
       return DisplayBrightnessPage(controller: display);
     }
+    final bluetooth = bluetoothController;
+    if (devicePage == SettingsDevicePage.bluetooth && bluetooth != null) {
+      return BluetoothPage(controller: bluetooth);
+    }
     if (devicePage == SettingsDevicePage.camera && store != null) {
       return CameraSettingsPage(
         store: store,
@@ -716,6 +745,9 @@ class _SettingsSectionPage extends StatelessWidget {
           : () => onOpenDevicePage(SettingsDevicePage.camera),
       displayController: display,
       onOpenDisplay: () => onOpenDevicePage(SettingsDevicePage.display),
+      onOpenBluetooth: bluetooth == null
+          ? null
+          : () => onOpenDevicePage(SettingsDevicePage.bluetooth),
     );
   }
 
@@ -734,6 +766,7 @@ class _SettingsSectionPage extends StatelessWidget {
 
     final mapTab = MapTab(
       traffic: trafficController,
+      laneGuidance: laneGuidanceController,
       recording: trackRecording,
       followZoom: followZoomController,
     );
@@ -795,7 +828,7 @@ class _SettingsPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Row(
       children: [
@@ -1003,8 +1036,8 @@ class _SettingsTab extends StatelessWidget {
   }
 }
 
-/// One area of the "Geräte" page: camera (#79), audio output (#48), phone
-/// app (#72), power supply (#36). Only the camera has a [page] so far; the
+/// One area of the "Geräte" page: camera (#79), audio output (#48),
+/// Bluetooth (#284, instead of the phone app of #72), power supply (#36). Only the camera has a [page] so far; the
 /// others stay a mockup until they get one.
 class _DeviceMockup {
   const _DeviceMockup({
@@ -1039,9 +1072,10 @@ const List<_DeviceMockup> _deviceMockups = <_DeviceMockup>[
     subtitleKey: AppTextKey.settingsDevicesAudioSubtitle,
   ),
   _DeviceMockup(
-    icon: Icons.phone_android,
-    titleKey: AppTextKey.settingsDevicesPhoneTitle,
-    subtitleKey: AppTextKey.settingsDevicesPhoneSubtitle,
+    icon: Icons.bluetooth,
+    titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+    subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+    page: SettingsDevicePage.bluetooth,
   ),
   _DeviceMockup(
     icon: Icons.power,
@@ -1058,6 +1092,7 @@ class _DevicesPage extends StatefulWidget {
     required this.onOpenCamera,
     required this.displayController,
     required this.onOpenDisplay,
+    required this.onOpenBluetooth,
   });
 
   /// `null` without a backend that keeps the camera settings: the camera row
@@ -1068,6 +1103,9 @@ class _DevicesPage extends StatefulWidget {
   /// backend, where the display row is a preview.
   final DisplayBrightnessController? displayController;
   final VoidCallback onOpenDisplay;
+
+  /// `null` without a backend: the Bluetooth row is then a preview.
+  final VoidCallback? onOpenBluetooth;
 
   @override
   State<_DevicesPage> createState() => _DevicesPageState();
@@ -1107,6 +1145,10 @@ class _DevicesPageState extends State<_DevicesPage> {
               onTap: display?.setting?.configured == true
                   ? widget.onOpenDisplay
                   : null,
+            ),
+            SettingsDevicePage.bluetooth => _DeviceRow(
+              mockup: mockup,
+              onTap: widget.onOpenBluetooth,
             ),
             null => _DeviceRow(mockup: mockup, onTap: null),
           };
@@ -1480,51 +1522,27 @@ class _PlannedPage extends StatelessWidget {
   }
 }
 
-BoxDecoration _tileDecoration(SettingsSection section) {
+/// Every area in the blue of the rest of the interface (#310).
+final BoxDecoration _tileDecoration = _buildTileDecoration();
+
+BoxDecoration _buildTileDecoration() {
   return BoxDecoration(
     color: AppColors.surfaceContainer,
     borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: _accentColor(section)),
+    border: Border.all(color: AppColors.primary),
     boxShadow: [
       BoxShadow(
-        color: _softGlowColor(section),
+        color: AppColors.primary20,
         blurRadius: 34,
         spreadRadius: -10,
       ),
       BoxShadow(
-        color: _strongGlowColor(section),
+        color: AppColors.primary40,
         blurRadius: 16,
         spreadRadius: -12,
       ),
     ],
   );
-}
-
-Color _accentColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary,
-    SettingsSection.devices => AppColors.primary,
-    SettingsSection.diagnostics => AppColors.primary,
-    SettingsSection.maps => AppColors.tertiary,
-  };
-}
-
-Color _softGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary20,
-    SettingsSection.devices => AppColors.primary20,
-    SettingsSection.diagnostics => AppColors.primary20,
-    SettingsSection.maps => AppColors.tertiary20,
-  };
-}
-
-Color _strongGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary40,
-    SettingsSection.devices => AppColors.primary40,
-    SettingsSection.diagnostics => AppColors.primary40,
-    SettingsSection.maps => AppColors.tertiary40,
-  };
 }
 
 abstract final class _SettingsMotion {

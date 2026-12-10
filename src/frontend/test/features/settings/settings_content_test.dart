@@ -10,6 +10,7 @@ import 'package:carnine_frontend/features/settings/presentation/settings_content
 import 'package:carnine_frontend/features/settings/presentation/settings_controller.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
+import 'package:carnine_frontend/styles/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,36 @@ Widget _harness({
   );
 }
 
+/// Every colour a tile is drawn with: icons, texts, frames, glows, splash.
+Set<Color> _colorsIn(WidgetTester tester, Finder tile) {
+  final colors = <Color>{};
+  void add(Color? c) {
+    if (c != null) colors.add(c);
+  }
+
+  for (final w in tester.widgetList(
+    find.descendant(of: tile, matching: find.byWidgetPredicate((_) => true)),
+  )) {
+    switch (w) {
+      case Icon(:final color):
+        add(color);
+      case Text(:final style):
+        add(style?.color);
+      case InkWell(:final splashColor):
+        add(splashColor);
+      case DecoratedBox(
+        decoration: BoxDecoration(:final border, :final boxShadow),
+      ):
+        if (border is Border) add(border.top.color);
+        for (final s in boxShadow ?? const <BoxShadow>[]) {
+          add(s.color);
+        }
+      default:
+    }
+  }
+  return colors;
+}
+
 void main() {
   // The System page and the password dialogs: system_page_test.dart.
 
@@ -107,6 +138,39 @@ void main() {
       expect(find.text('Sprache'), findsNothing);
     });
 
+    testWidgets('every tile and every header in the blue (#310)', (
+      tester,
+    ) async {
+      await openOverview(tester);
+
+      final foreign = {
+        AppColors.secondary,
+        AppColors.secondary20,
+        AppColors.secondary40,
+        AppColors.tertiary,
+        AppColors.tertiary20,
+        AppColors.tertiary40,
+      };
+      for (final title in [
+        'Karteneinstellungen',
+        'Darstellung & Sprache',
+        'Geräte',
+        'System',
+      ]) {
+        final tile = find
+            .ancestor(of: find.text(title), matching: find.byType(InkWell))
+            .first;
+        final colors = _colorsIn(tester, tile);
+        expect(colors, contains(AppColors.primary), reason: title);
+        expect(colors.intersection(foreign), isEmpty, reason: title);
+      }
+
+      await tester.tap(find.text('Darstellung & Sprache'));
+      await tester.pumpAndSettle();
+      final header = find.byWidgetPredicate((w) => w is Icon && w.size == 32);
+      expect(tester.widget<Icon>(header.first).color, AppColors.primary);
+    });
+
     testWidgets('Darstellung & Sprache opens on the language tab', (
       tester,
     ) async {
@@ -142,7 +206,7 @@ void main() {
       expect(find.text('Darstellung vorbereitet'), findsNothing);
     });
 
-    testWidgets('Geräte lists camera, audio, phone app and power supply', (
+    testWidgets('Geräte lists camera, audio, Bluetooth and power supply', (
       tester,
     ) async {
       await openOverview(tester);
@@ -153,7 +217,7 @@ void main() {
       for (final title in [
         'Kamera',
         'Audio-Ausgang',
-        'Handy-App',
+        'Bluetooth',
         'Netzteil',
       ]) {
         expect(find.text(title), findsOneWidget);

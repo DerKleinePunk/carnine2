@@ -95,6 +95,27 @@ Eingeklappt wird der Player etwas größer und sieht so aus:
 
 ![Player mit eingeklappter Warteschlange, rechts am Rand nur der Pfeil](bilder/medien-warteschlange.png)
 
+### Musik vom Handy
+
+Ist ein Handy gekoppelt und verbunden ([Optionen → Bluetooth](optionen.md#bluetooth)),
+spielt CarNine seine Musik, sobald das Handy Ton schickt (#284). Die eigene
+Musik pausiert dabei und läuft danach nicht von selbst weiter. Der Player zeigt
+dann das Handy:
+
+- statt des Covers ein **Bluetooth-Symbol**
+- Titel und Interpret vom Handy, darunter „Handy (<Name>)“ und das Album, wenn
+  das Handy es meldet
+- den Fortschritt, wenn das Handy die Länge meldet (nur Anzeige)
+- nur **Vorheriger Titel**, **Wiedergabe/Pause** und **Nächster Titel**; sie
+  steuern das Handy. Zufall, Wiederholen und ±30 s gibt es dafür nicht. Die
+  **Lautstärke** bleibt wie gewohnt.
+- in der Warteschlange nur die Zeile „Handy (<Name>)“; die Liste des Handys
+  wird nicht gelesen. **BIBLIOTHEK** und **SAMMLUNGEN** bleiben: ein eigener
+  Titel pausiert das Handy.
+
+Wird das Handy getrennt (am Handy oder weil es außer Reichweite ist), zeigt der
+Player sofort wieder die eigene Musik.
+
 ## Bibliothek
 
 Erreichbar über die Kachel **BIBLIOTHEK** unter der Warteschlange; der Pfeil

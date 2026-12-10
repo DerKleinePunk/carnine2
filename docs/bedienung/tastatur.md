@@ -48,8 +48,15 @@ loslassen:
 
 - **⇧** gilt nur für das nächste Zeichen, eine Feststelltaste gibt es nicht. Tippt
   man ein leeres Feld an, ist ⇧ schon an.
-- **⌫** löscht beim Drücken ein Zeichen, nach einer halben Sekunde Halten
-  laufend weiter; markierter Text wird als Ganzes gelöscht.
+- **⌫** löscht beim Drücken ein Zeichen. Hält man die Taste, löscht sie nach
+  einer halben Sekunde laufend weiter und wird dabei schneller (#309):
+  - ab 0,5 s etwa 12 Zeichen pro Sekunde,
+  - ab 1,5 s doppelt so schnell,
+  - ab 2,5 s **ganze Wörter**, gut sechs pro Sekunde.
+
+  Loslassen hält sofort an. In Passwortfeldern bleibt es auch zuletzt bei
+  einzelnen Zeichen, weil man die Wörter dort nicht sieht. Markierter Text
+  wird als Ganzes gelöscht.
 - **Fertig** schließt die Tastatur und bestätigt die Eingabe – beim
   Playlist-Namen legt das die Playlist an, beim Passwort bestätigt es.
 - Chinesisch und Japanisch haben noch keine eigene Eingabemethode (#13).

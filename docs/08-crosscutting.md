@@ -135,6 +135,15 @@ Today updates are Debian packages installed by `deploy_pi.sh` or a new SD-card i
 - **Implementation**: Flutter UI implementation follows approved Stitch templates.
 - **Change Process**: Significant UI changes are first updated in Stitch, then implemented in Flutter.
 
+### Deviation: One Accent in the Options
+- The Stitch templates (`docs/stitch_car_pc/`) use `secondary` (magenta) as
+  a second accent. In the options only `AppColors.primary` is used: every
+  area tile, every area header and the System tile "Beenden" (#310,
+  2026-12-07). Two further accents looked foreign next to the cyan of the
+  rest of the interface.
+- `AppColors.error` is kept for errors (thermal warning, error messages),
+  not for actions; "Beenden" is guarded by its password instead.
+
 ## 8.11 Map Style
 
 The maps page draws the MBTiles vector tiles with

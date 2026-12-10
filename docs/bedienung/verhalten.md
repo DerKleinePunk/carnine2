@@ -169,8 +169,8 @@ Sichtbar, aber ohne Funktion:
 - Springen in der Zeitleiste des Players (dafür −30 s / +30 s)
 - **Nach Updates suchen** (#20)
 - Der Reiter **Darstellung** in den Optionen
-- **Audio-Ausgang**, **Handy-App** und **Netzteil** auf der Seite Geräte (nur
-  eine Vorschau, nicht antippbar)
+- **Audio-Ausgang** und **Netzteil** auf der Seite Geräte (nur eine Vorschau,
+  nicht antippbar)
 
 ## Dauertest einrichten
 

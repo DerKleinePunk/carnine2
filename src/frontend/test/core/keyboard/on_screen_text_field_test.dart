@@ -17,6 +17,7 @@ Widget _harness({
   required OnScreenKeyboardController keyboard,
   required TextEditingController field,
   ValueChanged<String>? onChanged,
+  bool obscureText = false,
 }) {
   return MaterialApp(
     locale: const Locale('de'),
@@ -40,6 +41,7 @@ Widget _harness({
             controller: field,
             semanticLabel: 'field',
             onChanged: onChanged,
+            obscureText: obscureText,
           ),
           // Fixed, modest height: large enough to tap reliably, small
           // enough to stay clear of the keyboard panel's own region at the
@@ -71,13 +73,18 @@ void main() {
     field.dispose();
   });
 
-  Future<void> openKeyboard(WidgetTester tester) async {
+  Future<void> openKeyboard(
+    WidgetTester tester, {
+    bool obscureText = false,
+  }) async {
     tester.view.physicalSize = const Size(1024, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(_harness(keyboard: keyboard, field: field));
+    await tester.pumpWidget(
+      _harness(keyboard: keyboard, field: field, obscureText: obscureText),
+    );
     await tester.pump();
     await tester.tap(find.byType(OnScreenTextField));
     await tester.pumpAndSettle();
@@ -443,5 +450,106 @@ void main() {
     await tester.pump();
 
     expect(field.text, 'a');
+  });
+
+  group('held backspace gets faster, at last word by word (#309)', () {
+    const words =
+        'eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf ';
+    final xs = 'x' * 40;
+
+    Future<TestGesture> hold(WidgetTester tester, String text) async {
+      field.text = text;
+      field.selection = TextSelection.collapsed(offset: text.length);
+      await tester.pump();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byIcon(Icons.backspace_outlined)),
+      );
+      await tester.pump();
+      return gesture;
+    }
+
+    /// Lets the hold run on for [span], in small steps.
+    Future<void> run(WidgetTester tester, Duration span) async {
+      var at = Duration.zero;
+      const step = Duration(milliseconds: 10);
+      while (at < span) {
+        await tester.pump(step);
+        at += step;
+      }
+    }
+
+    testWidgets('0.5 s: only the first; 1.5 s: 13; 2.5 s: 38 characters', (
+      tester,
+    ) async {
+      await openKeyboard(tester);
+      final start = words + xs;
+      final gesture = await hold(tester, start);
+
+      await run(tester, const Duration(milliseconds: 500));
+      expect(start.length - field.text.length, 1);
+
+      await run(tester, const Duration(seconds: 1));
+      expect(start.length - field.text.length, 13, reason: '80 ms apart');
+
+      await run(tester, const Duration(seconds: 1));
+      expect(start.length - field.text.length, 38, reason: 'then 40 ms');
+      expect(field.text, '${words}xx');
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('from 2.5 s on whole words, one every 150 ms', (tester) async {
+      await openKeyboard(tester);
+      final gesture = await hold(tester, words + xs);
+
+      await run(tester, const Duration(seconds: 4));
+      // "xx", then zwölf, elf, zehn, neun, acht, sieben, sechs, fünf, vier.
+      expect(field.text, 'eins zwei drei ');
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('in a password character by character all the way', (
+      tester,
+    ) async {
+      await openKeyboard(tester, obscureText: true);
+      final start = 'pass word ' * 10;
+      final gesture = await hold(tester, start);
+
+      await run(tester, const Duration(seconds: 4));
+      expect(start.length - field.text.length, 38 + 10);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('letting go in the fast stage deletes nothing more', (
+      tester,
+    ) async {
+      await openKeyboard(tester);
+      final gesture = await hold(tester, words + xs);
+      await run(tester, const Duration(milliseconds: 1800));
+      await gesture.up();
+      final atRelease = field.text;
+
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(field.text, atRelease);
+      expect(field.text, startsWith(words));
+    });
+
+    testWidgets('an empty field ends the hold', (tester) async {
+      await openKeyboard(tester);
+      final gesture = await hold(tester, 'ab');
+
+      await run(tester, const Duration(seconds: 1));
+      expect(field.text, isEmpty);
+      expect(keyboard.canBackspace, isFalse);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
   });
 }

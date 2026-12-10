@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/media/domain/models/player_snapshot.dart';
 import 'package:carnine_frontend/features/media/presentation/player_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/widgets/player/control_button.dart';
@@ -132,5 +133,57 @@ class PlaybackControls extends StatelessWidget {
       MediaRepeatMode.queue => AppTextKey.mediaRepeatQueueSemantic,
       MediaRepeatMode.track => AppTextKey.mediaRepeatTrackSemantic,
     };
+  }
+}
+
+/// The phone's buttons (#284): previous, play or pause, next. It knows no
+/// shuffle, repeat or seeking over Bluetooth, so those are left out.
+class PhonePlaybackControls extends StatelessWidget {
+  const PhonePlaybackControls({
+    required this.phone,
+    required this.scale,
+    super.key,
+  });
+
+  final PhonePlayer phone;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final gap = SizedBox(width: PlaybackControls.outerGap * scale);
+    final iconSize = 22 * scale;
+    final buttonSize = PlaybackControls.sideButtonSize * scale;
+
+    return Row(
+      key: const ValueKey('phone-controls'),
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ControlButton(
+          icon: Icons.skip_previous,
+          semanticLabel: l10n.text(AppTextKey.mediaPreviousSemantic),
+          onTap: phone.previous,
+          size: buttonSize,
+          iconSize: iconSize,
+          isEnabled: !phone.busy,
+        ),
+        gap,
+        PlayPauseButton(
+          isPlaying: phone.isPlaying,
+          isEnabled: !phone.busy,
+          onTap: phone.togglePlayPause,
+          scale: scale,
+        ),
+        gap,
+        ControlButton(
+          icon: Icons.skip_next,
+          semanticLabel: l10n.text(AppTextKey.mediaNextSemantic),
+          onTap: phone.next,
+          size: buttonSize,
+          iconSize: iconSize,
+          isEnabled: !phone.busy,
+        ),
+      ],
+    );
   }
 }

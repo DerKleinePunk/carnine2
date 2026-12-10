@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_library_track.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_queue.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
@@ -16,6 +17,7 @@ class QueueSidebar extends StatelessWidget {
   const QueueSidebar({
     required this.controller,
     required this.player,
+    this.phone,
     super.key,
   });
 
@@ -23,6 +25,9 @@ class QueueSidebar extends StatelessWidget {
 
   final MediaController controller;
   final PlayerController player;
+
+  /// Set while the phone is the source (#284): the list shows just it.
+  final PhonePlayer? phone;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,11 @@ class QueueSidebar extends StatelessWidget {
             curve: Curves.easeOutCubic,
             alignment: Alignment.centerLeft,
             widthFactor: isExpanded ? 1 : 0,
-            child: _QueuePanel(controller: controller, player: player),
+            child: _QueuePanel(
+              controller: controller,
+              player: player,
+              phone: phone,
+            ),
           ),
         ),
       ],
@@ -101,12 +110,17 @@ class _QueueToggleButton extends StatelessWidget {
 }
 
 class _QueuePanel extends StatelessWidget {
-  const _QueuePanel({required this.controller, required this.player});
+  const _QueuePanel({
+    required this.controller,
+    required this.player,
+    required this.phone,
+  });
 
   static const double width = 300;
 
   final MediaController controller;
   final PlayerController player;
+  final PhonePlayer? phone;
 
   @override
   Widget build(BuildContext context) {
@@ -118,10 +132,13 @@ class _QueuePanel extends StatelessWidget {
           children: [
             const _QueueHeader(),
             Expanded(
-              child: _QueueList(
-                player: player,
-                isExpanded: controller.isQueueExpanded,
-              ),
+              child: switch (phone) {
+                final phone? => _PhoneSource(player: player, phone: phone),
+                null => _QueueList(
+                  player: player,
+                  isExpanded: controller.isQueueExpanded,
+                ),
+              },
             ),
             _QueueQuickActions(controller: controller),
           ],
@@ -271,6 +288,37 @@ class _QueueListState extends State<_QueueList> {
           );
         },
       ),
+    );
+  }
+}
+
+/// The phone as the only, playing entry (#284); its own list is not read.
+class _PhoneSource extends StatelessWidget {
+  const _PhoneSource({required this.player, required this.phone});
+
+  final PlayerController player;
+  final PhonePlayer phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final name = player.phoneName.isNotEmpty
+        ? player.phoneName
+        : phone.connectedDevice;
+    final source = l10n.mediaPhoneSource(name);
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        MediaRowTile(
+          key: const ValueKey('queue-phone-source'),
+          title: source.toUpperCase(),
+          subtitle: phone.track.title,
+          semanticLabel: source,
+          leadingIcon: Icons.bluetooth_audio,
+          isActive: true,
+        ),
+      ],
     );
   }
 }

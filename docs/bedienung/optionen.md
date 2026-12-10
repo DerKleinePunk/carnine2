@@ -7,11 +7,15 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 
 ![Optionen: vier Kacheln Karteneinstellungen, Darstellung & Sprache, Geräte, System](bilder/optionen.png)
 
+Alle vier Kacheln und die Köpfe ihrer Seiten stehen im Blau (Cyan) der übrigen
+Oberfläche (#310). (Das Bild zeigt noch die früheren Farben: Karteneinstellungen
+blau-violett, Darstellung & Sprache magenta.)
+
 | Kachel | Inhalt |
 |---|---|
-| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Fahrt aufzeichnen, Zoom beim Folgen) |
+| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Spuranzeige, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
-| **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
+| **Geräte** | **Kamera**, **Display** (Helligkeit) und **Bluetooth** (Handy koppeln) einstellen; Audio-Ausgang und Netzteil als Vorschau |
 | **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Lizenzen, Version |
 
 ## Karteneinstellungen
@@ -52,7 +56,7 @@ selbst sind in jeder Sprache bedienbar.
 
 ![Karteneinstellungen, Reiter Karte: Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
 
-**Karte** hat drei Blöcke untereinander; passen sie nicht auf den Schirm,
+**Karte** hat vier Blöcke untereinander; passen sie nicht auf den Schirm,
 lässt sich die Seite schieben. (Das Bild zeigt noch den Stand mit dem Zoom
 allein.)
 
@@ -64,6 +68,21 @@ geht nichts hinaus. Was auf der Karte erscheint, steht unter
 [Karten, Verkehr auf der Route](karte.md#verkehr-auf-der-route). Die Wahl
 bleibt über Neustarts erhalten. Schlägt das Speichern fehl, springt der
 Schalter zurück und kurz steht „Befehl fehlgeschlagen“.
+
+**Spuranzeige** (#305): wie und ab wann vor einer Ausfahrt oder Abzweigung die
+Fahrspuren auf der Karte stehen (siehe
+[Karten, Während der Fahrt](karte.md#während-der-fahrt)). Zwei Reihen Knöpfe:
+
+- **Darstellung:** **Klein in der Abbiegekarte** (ab Werk) oder **Groß über
+  der Karte**. Groß stehen die Spuren mittig unter dem Suchfeld, deutlich
+  größer; die Abbiegekarte bleibt dann ohne Spuren. Steht dort gerade ein
+  Hinweis (z. B. „Route wird berechnet …“), rutschen die Spuren darunter.
+- **Spuren ab:** **500 m**, **1 km** oder **2 km** (ab Werk) vor dem
+  Manöver. Auf der Autobahn sind 500 m bei 120 km/h etwa 15 Sekunden.
+
+Jede Wahl gilt sofort auf der Karte, auch mitten in einer Route, und das
+Backend merkt sie sich über Neustarts hinweg. Schlägt das Speichern fehl,
+springt die Wahl zurück und kurz steht „Befehl fehlgeschlagen“.
 
 **Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
 eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade
@@ -111,21 +130,22 @@ Wer die Seite verlässt und wieder öffnet, landet wieder auf **Sprache**.
 ![Geräte: Zeilen Kamera (mit Pfeil), Display mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang, Handy-App und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
 
 Die Seite zeigt fünf Geräte-Bereiche. Jede Zeile hat ein Symbol, einen Namen
-und eine Kurzbeschreibung. **Kamera** und **Display** haben eine Seite; sie
-haben einen Pfeil und lassen sich antippen. Die anderen drei sind eine
-**Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**:
+und eine Kurzbeschreibung. **Kamera**, **Display** und **Bluetooth** haben
+eine Seite; sie haben einen Pfeil und lassen sich antippen. Die anderen zwei
+sind eine **Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**. (Das Bild
+zeigt noch die frühere Zeile „Handy-App“.)
 
 | Zeile | Inhalt |
 |---|---|
 | **Kamera** | Gerät, Videonorm, Eingang und Bildbreite (siehe unten) |
 | **Display** | Helligkeit des Displays (siehe unten) |
 | **Audio-Ausgang** | HDMI, Kopfhörerbuchse ([Klinke](begriffe.md)) oder USB-Soundkarte; bis 0.22.0 am Gerät, danach auf der Seite [Experten](#experten) (#207) |
-| **Handy-App** | später: Bluetooth-Kopplung mit Code am Handy (#72) |
+| **Bluetooth** | Handy koppeln und Musik vom Handy hören (siehe unten, #284) |
 | **Netzteil** | später: Zündung, Spannung und Service-Modus (#36) |
 
 Den Ton-Ausgang stellt man auf der Seite **Experten** um
 (oder am Gerät, siehe [Ton über die Klinke](ton-klinke.md)). Ohne erreichbares Backend sind die
-Zeilen Kamera und Display auch nur eine Vorschau.
+Zeilen Kamera, Display und Bluetooth auch nur eine Vorschau.
 
 ### Kamera
 
@@ -160,6 +180,29 @@ Der Pfeil oben links führt zurück zu **Geräte**. Die Seite hat zwei Spalten:
   Änderung zu sehen.
 - Ist das Backend nicht erreichbar, steht „Die Verbindung zum Backend wurde
   unterbrochen …“ mit **Erneut versuchen**.
+
+### Bluetooth
+
+**Geräte → Bluetooth** (#284) koppelt ein Handy, dessen Musik dann über
+CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
+
+- **Bluetooth** oben schaltet es ein oder aus; ab Werk **aus**. Die Wahl
+  bleibt über Neustarts erhalten. Ohne Bluetooth-Adapter ist der Schalter grau
+  mit „Kein Bluetooth-Adapter gefunden.“
+- **Handy koppeln** öffnet ein Fenster von **2 Minuten** (Countdown im
+  Dialog). Am Handy in den Bluetooth-Einstellungen das Gerät wählen, dessen
+  Name mit „carnine“ beginnt.
+- Dann steht ein **sechsstelliger Code** groß im Dialog, z. B. „530 525“.
+  Zeigt das Handy denselben, **Code stimmt** antippen und am Handy ebenfalls
+  bestätigen; danach steht „Gekoppelt: <Name>“. **Abbrechen** lehnt den Code
+  ab.
+- Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
+  mit dem Grund und **Noch einmal**.
+- Darunter die **gekoppelten Handys** (höchstens 5); das verbundene trägt
+  „Verbunden“. **Entfernen** fragt nach; das Handy muss danach neu gekoppelt
+  werden. Bei 5 Handys ist **Handy koppeln** grau, bis eines entfernt ist.
+- Solange ein Handy verbunden ist, steht in der Kopfleiste oben rechts ein
+  kleines Bluetooth-Symbol.
 
 ### Display
 
@@ -209,7 +252,8 @@ Bild zeigt noch den Stand vor der Kachel **Lizenzen**.)
   es nicht. Auf dem Pi übernimmt systemd den Neustart; Backend und Musik laufen
   weiter. Im Log steht davor „Restart requested by user“, so ist ein gewollter
   Neustart von einem Absturz zu unterscheiden (#173).
-- **Beenden** (rot): der **Wartungsmodus**. Fragt nach dem
+- **Beenden**: der **Wartungsmodus**. Die Kachel steht im selben Blau wie die
+  anderen; vor einem versehentlichen Beenden schützt das Passwort (#310). Fragt nach dem
   [Beenden-Passwort](#beenden-passwort) und beendet dann die Oberfläche.
   Vorher schaltet sie das Netzteil in den Service-Modus, damit es den Pi
   nicht abschaltet, während man an der Konsole arbeitet (#233); siehe
@@ -379,9 +423,8 @@ zurück zur Liste („Zurück zu Lizenzen“), von dort zurück zu **System**.
 
 - **Oben** die Texte des Systems, so wie das Backend sie in `/usr/share/doc`
   findet: Quellcode-Angebot (GPL/LGPL), CarNine Backend, Rust-Bibliotheken im
-  Backend, CarNine Oberfläche, ivi-homescreen, MapLibre (Karte), Valhalla
-  und Stimme. Was auf einem Gerät nicht installiert ist, fehlt in der Liste.
-  Die Überschrift „MapLibre (Karte)“ steht vorerst in jeder Sprache deutsch.
+  Backend, CarNine Oberfläche, ivi-homescreen, MapLibre (Karte), Valhalla und
+  Stimme. Was auf einem Gerät nicht installiert ist, fehlt in der Liste.
 - **Zuletzt** „Flutter und Dart-Pakete“: die Lizenzen der Oberfläche selbst,
   nach Paket sortiert. Die gibt es immer.
 - Die Überschriften stehen in der Sprache der Oberfläche, die Lizenztexte

@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
 import 'package:carnine_frontend/core/navigation/page_guard.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/camera/presentation/camera_content.dart';
@@ -13,6 +14,7 @@ import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart
 import 'package:carnine_frontend/features/media/presentation/media_content.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
@@ -40,6 +42,8 @@ class DashboardContent extends StatelessWidget {
     this.announcementSettingsStore,
     this.followZoomController,
     this.trafficController,
+    this.laneGuidanceController,
+    this.bluetoothController,
     this.displayBrightnessStore,
     this.installValuesStore,
     this.licenseSource,
@@ -71,6 +75,8 @@ class DashboardContent extends StatelessWidget {
 
   /// The switch for traffic from the internet, for the options (#179).
   final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
 
@@ -100,6 +106,8 @@ class DashboardContent extends StatelessWidget {
         announcementSettingsStore: announcementSettingsStore,
         followZoomController: followZoomController,
         trafficController: trafficController,
+        laneGuidanceController: laneGuidanceController,
+        bluetoothController: bluetoothController,
         trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,
@@ -111,13 +119,17 @@ class DashboardContent extends StatelessWidget {
     }
 
     if (selectedItem.destination == DashboardDestination.media) {
-      return MediaContent(controller: mediaController);
+      return MediaContent(
+        controller: mediaController,
+        phone: bluetoothController?.phone,
+      );
     }
 
     if (selectedItem.destination == DashboardDestination.maps) {
       return MapsContent(
         controller: mapsController,
         followZoom: followZoomController,
+        laneGuidance: laneGuidanceController,
       );
     }
 
@@ -138,6 +150,7 @@ class DashboardContent extends StatelessWidget {
     return HomeContent(
       mapsController: mapsController,
       mediaController: mediaController,
+      phone: bluetoothController?.phone,
       powerSupplyController: powerSupplyController,
       thermalWarningController: thermalWarningController,
       cpuTemperatureController: cpuTemperatureController,

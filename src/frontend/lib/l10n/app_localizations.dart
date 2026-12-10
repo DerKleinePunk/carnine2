@@ -214,6 +214,30 @@ class AppLocalizations {
           .replaceFirst('{count}', count.toString())
           .replaceFirst('{total}', total.toString());
 
+  /// Bluetooth (#284): the phone to remove, the time the pairing window
+  /// stays open, the phone paired, how many may be, the phone connected.
+  String bluetoothRemoveTitle(String name) =>
+      text(AppTextKey.bluetoothRemoveTitle).replaceFirst('{name}', name);
+
+  String bluetoothTimeLeft(String time) =>
+      text(AppTextKey.bluetoothPairingTimeLeft).replaceFirst('{time}', time);
+
+  String bluetoothPaired(String name) =>
+      text(AppTextKey.bluetoothPairingPaired).replaceFirst('{name}', name);
+
+  String bluetoothLimit(int max) => text(
+    AppTextKey.bluetoothPairingLimit,
+  ).replaceFirst('{max}', max.toString());
+
+  String bluetoothConnectedTo(String name) =>
+      text(AppTextKey.bluetoothConnectedSemantic).replaceFirst('{name}', name);
+
+  /// "Handy (S23+)", the source on the media page; "Handy" without a name
+  /// (#284).
+  String mediaPhoneSource(String name) => name.isEmpty
+      ? text(AppTextKey.mediaPhone)
+      : text(AppTextKey.mediaPhoneSource).replaceFirst('{name}', name);
+
   /// "+12 min Stau" under the arrival (#179).
   String trafficDelay(String duration) =>
       text(AppTextKey.mapsTrafficDelay).replaceFirst('{duration}', duration);

@@ -32,6 +32,13 @@ const _maplibre = LicenseText(
   text: 'MapLibre\nZeile 2',
 );
 
+/// A heading the backend brings later, not known to the interface yet.
+const _newOne = LicenseText(
+  package: 'carnine-backend',
+  title: 'Etwas Neues (Test)',
+  text: 'Neu',
+);
+
 Future<String> _flutter() async => 'flutter\nlicences';
 
 void main() {
@@ -60,19 +67,25 @@ void main() {
         knownLicenseTitles['Rust-Bibliotheken im Backend'],
         AppTextKey.licenseRustCrates,
       );
+      expect(
+        knownLicenseTitles['MapLibre (Karte)'],
+        AppTextKey.licenseMapLibre,
+        reason: '#318',
+      );
     });
 
     test('headings: known ones by key, new ones as sent', () async {
       final controller = LicensesController(
-        source: _Source([_offer, _maplibre]),
+        source: _Source([_offer, _maplibre, _newOne]),
         flutterLicenses: _flutter,
       );
       addTearDown(controller.dispose);
       await controller.load();
 
       expect(controller.entries[0].titleKey, AppTextKey.licenseSourceOffer);
-      expect(controller.entries[1].titleKey, isNull);
-      expect(controller.entries[1].title, 'MapLibre (Karte)');
+      expect(controller.entries[1].titleKey, AppTextKey.licenseMapLibre);
+      expect(controller.entries[2].titleKey, isNull);
+      expect(controller.entries[2].title, 'Etwas Neues (Test)');
     });
 
     test('without the backend: Flutter only, marked, and a retry', () async {

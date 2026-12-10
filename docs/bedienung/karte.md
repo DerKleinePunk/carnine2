@@ -119,6 +119,10 @@ erreichbar“ (Backend weg, rot).
     überall, in der Stadt seltener) und wo eine davon zur Route passt. Sonst
     bleibt die Abbiegekarte wie sonst. Bei sehr vielen Spuren werden die Pfeile
     kleiner.
+  - Unter **Optionen → Karteneinstellungen → Karte → Spuranzeige** lassen
+    sich die Spuren stattdessen **groß über der Karte** zeigen, mittig unter
+    dem Suchfeld, und der Abstand auf 500 m oder 1 km verkürzen (#305), siehe
+    [Optionen](optionen.md#karteneinstellungen).
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
   „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten
