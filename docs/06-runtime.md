@@ -205,8 +205,11 @@ language chosen last (#30):
    as they are. `ui-state` shows them
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
-   meters the distance stays. The options page for them is not built yet
-   (frontend, #159).
+   meters the distance stays. The driver sets both in Options →
+   Karteneinstellungen → Karte, block "Spuranzeige" (#305, on
+   `feature/frontend` since 393caff, 2026-12-07): small or large, from 500 m,
+   1 km or 2 km. Each choice applies to the map at once, also during a route;
+   a failed save goes back.
 
 ### Scenario 4: Vehicle Data Display (planned)
 
