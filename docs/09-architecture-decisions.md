@@ -937,9 +937,11 @@ Add `NavigationService` to `carnine.proto`:
   lanes before it, left to right, as Valhalla's raw bit masks
   (`directions`, `valid`, `active`; lanes without arrows left out). Which
   lane to light up is the map library's rule (`RoutingLane.fromMasks`,
-  `LaneGuidance`), not the backend's. The frontend shows the lanes in the
-  turn card from 2 km before the maneuver, and only if at least one lane is
-  valid (`turn_by_turn_card.dart`, 0.24.0). No second
+  `LaneGuidance`), not the backend's. The frontend shows the lanes only if
+  at least one lane is valid, by default in the turn card from 2 km before
+  the maneuver (`turn_by_turn_card.dart`, 0.24.0). Since #305 the driver can
+  show them large over the map instead and from 500 m or 1 km; the choice is
+  kept in `UiState` (#304, docs/06 scenario 3d point 8). No second
   request is needed; the answer only grows a little (Frankfurt-Wiesbaden:
   7 %).
 - `StreamPositions` - fixes at the source's rate (1 Hz), heading unsmoothed.
