@@ -367,6 +367,7 @@ enum AppTextKey {
   bluetoothPairingPaired,
   bluetoothPairingFailed,
   bluetoothFailureTimeout,
+  bluetoothFailureTimeoutHint,
   bluetoothFailureRejected,
   bluetoothFailureCancelled,
   bluetoothPairingRetry,

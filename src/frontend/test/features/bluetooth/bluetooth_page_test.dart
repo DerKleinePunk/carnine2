@@ -129,6 +129,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('„Pixel 8“ entfernen?'), findsOneWidget);
+      // CarNine cannot forget the pairing on the phone; it has to be done
+      // there too, or the phone cannot pair again (#324).
+      expect(
+        find.text(
+          'Entkoppeln Sie CarNine danach auch am Handy (Bluetooth-Einstellungen '
+          '→ „carnine“ → Entkoppeln). Sonst lässt sich das Handy nicht neu '
+          'koppeln.',
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Abbrechen'));
       await tester.pumpAndSettle();
@@ -251,6 +261,14 @@ void main() {
 
       expect(find.text('Koppeln fehlgeschlagen.'), findsOneWidget);
       expect(find.text('Die Zeit ist abgelaufen.'), findsOneWidget);
+      expect(
+        find.text(
+          'War das Handy schon einmal gekoppelt? Dann entkoppeln Sie CarNine '
+          'zuerst am Handy.',
+        ),
+        findsOneWidget,
+        reason: 'no code came: often an old pairing on the phone (#324)',
+      );
 
       await tester.tap(find.byKey(const ValueKey('pairing-retry')));
       await tester.pump();
@@ -312,6 +330,32 @@ void main() {
     });
   });
 
+  group('the hint to unpair on the phone (#324)', () {
+    for (final failure in [
+      PairingFailure.rejected,
+      PairingFailure.cancelled,
+      PairingFailure.unknown,
+    ]) {
+      testWidgets('not when it failed otherwise: ${failure.name}', (
+        tester,
+      ) async {
+        await openPage(tester);
+        await tester.tap(find.byKey(const ValueKey('bluetooth-pair')));
+        await tester.pump();
+        backend.emit(BluetoothEventType.confirmPasskey, passkey: '530525');
+        await tester.pump();
+        backend.emit(BluetoothEventType.pairingFailed, failure: failure);
+        await tester.pump();
+
+        expect(find.byKey(const ValueKey('pairing-failed')), findsOneWidget);
+        expect(find.byKey(const ValueKey('pairing-hint-unpair')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('pairing-done')));
+        await tester.pumpAndSettle();
+      });
+    }
+  });
+
   group('every language fits at 1024x600 (#284)', () {
     for (final locale in AppLocalizations.supportedLocales) {
       testWidgets('${locale.languageCode}: page, code and failure', (
@@ -328,12 +372,17 @@ void main() {
         backend.emit(BluetoothEventType.confirmPasskey, passkey: '530525');
         await tester.pump();
         expect(tester.takeException(), isNull);
+        // The longest failure: with the hint to unpair on the phone (#324).
         backend.emit(
           BluetoothEventType.pairingFailed,
-          failure: PairingFailure.cancelled,
+          failure: PairingFailure.timeout,
         );
         await tester.pump();
         expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('pairing-hint-unpair')),
+          findsOneWidget,
+        );
 
         final text = AppLocalizations(locale);
         for (final key in AppTextKey.values.where(
@@ -344,6 +393,26 @@ void main() {
           expect(text.hasOwnText(key), isTrue, reason: key.name);
         }
         await tester.tap(find.byKey(const ValueKey('pairing-done')));
+        await tester.pumpAndSettle();
+
+        // The question before removing, with the longer text (#324).
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(
+              const ValueKey('bluetooth-device-AA:BB:CC:DD:EE:02'),
+            ),
+            matching: find.byType(TextButton),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text(text.text(AppTextKey.bluetoothRemoveBody)),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('bluetooth-remove-confirm')),
+        );
         await tester.pumpAndSettle();
       });
     }

@@ -101,8 +101,8 @@ void main() {
       await open(tester, number: 20);
 
       expect(position(tester).pixels, secondRow(tester, 20));
-      expect(_inQueue('TITEL 19'), findsOneWidget, reason: 'one before it');
-      expect(_inQueue('TITEL 20'), findsOneWidget);
+      expect(_inQueue('Titel 19'), findsOneWidget, reason: 'one before it');
+      expect(_inQueue('Titel 20'), findsOneWidget);
     });
 
     testWidgets('the first track stands at the top', (tester) async {
@@ -115,7 +115,7 @@ void main() {
       await open(tester, number: 50);
 
       expect(position(tester).pixels, position(tester).maxScrollExtent);
-      expect(_inQueue('TITEL 50'), findsOneWidget);
+      expect(_inQueue('Titel 50'), findsOneWidget);
     });
 
     testWidgets('a short list that fits does not scroll', (tester) async {
@@ -137,7 +137,7 @@ void main() {
       expect(position(tester).pixels, secondRow(tester, 40));
 
       await tester.pump();
-      expect(_inQueue('TITEL 40'), findsOneWidget);
+      expect(_inQueue('Titel 40'), findsOneWidget);
     });
 
     testWidgets('close by it glides there in 200 ms', (tester) async {
@@ -165,7 +165,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(position(tester).pixels, secondRow(tester, 3));
-      expect(_inQueue('TITEL 3'), findsOneWidget);
+      expect(_inQueue('Titel 3'), findsOneWidget);
     });
 
     testWidgets('a new playlist goes to its running track', (tester) async {
@@ -179,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(position(tester).pixels, secondRow(tester, 5));
-      expect(_inQueue('TITEL 105'), findsOneWidget);
+      expect(_inQueue('Titel 105'), findsOneWidget);
     });
   });
 

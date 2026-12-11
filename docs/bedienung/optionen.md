@@ -197,10 +197,15 @@ CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
   bestätigen; danach steht „Gekoppelt: <Name>“. **Abbrechen** lehnt den Code
   ab.
 - Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
-  mit dem Grund und **Noch einmal**.
+  mit dem Grund und **Noch einmal**. Lief die Zeit ab, ohne dass ein Code kam,
+  steht darunter: „War das Handy schon einmal gekoppelt? Dann entkoppeln Sie
+  CarNine zuerst am Handy.“ (#324)
 - Darunter die **gekoppelten Handys** (höchstens 5); das verbundene trägt
-  „Verbunden“. **Entfernen** fragt nach; das Handy muss danach neu gekoppelt
-  werden. Bei 5 Handys ist **Handy koppeln** grau, bis eines entfernt ist.
+  „Verbunden“. **Entfernen** fragt nach. Es löscht die Kopplung nur in
+  CarNine: Am Handy muss CarNine danach ebenfalls entkoppelt werden
+  (Bluetooth-Einstellungen → „carnine“ → Entkoppeln). Sonst versucht das Handy
+  es weiter mit dem alten Schlüssel, und ein neues Koppeln bekommt keinen Code
+  (#324). Bei 5 Handys ist **Handy koppeln** grau, bis eines entfernt ist.
 - Solange ein Handy verbunden ist, steht in der Kopfleiste oben rechts ein
   kleines Bluetooth-Symbol.
 

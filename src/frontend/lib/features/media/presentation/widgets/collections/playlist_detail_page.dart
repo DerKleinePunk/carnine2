@@ -73,7 +73,7 @@ class PlaylistDetailPage extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      playlist.name.toUpperCase(),
+                      playlist.name,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.headlineLarge.copyWith(
                         color: AppColors.onSurface,

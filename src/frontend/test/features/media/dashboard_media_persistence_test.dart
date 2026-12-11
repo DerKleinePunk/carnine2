@@ -104,7 +104,7 @@ void main() {
     // The SAME controller instance is still alive and still holds the queue -
     // this is the actual regression this test guards.
     expect(mediaController.player.queue.tracks, hasLength(2));
-    expect(find.text('SYNTHETIC RAIN'), findsWidgets);
+    expect(find.text('Synthetic Rain'), findsWidgets);
 
     // Stop the playback ticker so no periodic timer is left running past
     // teardown.

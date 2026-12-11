@@ -359,7 +359,8 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: '已连接',
   AppTextKey.bluetoothRemove: '移除',
   AppTextKey.bluetoothRemoveTitle: '移除“{name}”？',
-  AppTextKey.bluetoothRemoveBody: '移除后需要重新配对该手机。',
+  AppTextKey.bluetoothRemoveBody:
+      '之后请在手机上也取消与 CarNine 的配对（蓝牙设置 →“carnine”→ 取消配对）。否则无法重新配对该手机。',
   AppTextKey.bluetoothPairingOpening: '正在准备配对…',
   AppTextKey.bluetoothPairingWaiting: '请在手机上打开蓝牙设置，选择名称以“carnine”开头的设备。',
   AppTextKey.bluetoothPairingTimeLeft: '剩余 {time}',
@@ -369,6 +370,8 @@ const Map<AppTextKey, String> zhTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: '已配对：{name}',
   AppTextKey.bluetoothPairingFailed: '配对失败。',
   AppTextKey.bluetoothFailureTimeout: '时间已到。',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      '该手机之前配对过吗？请先在手机上取消与 CarNine 的配对。',
   AppTextKey.bluetoothFailureRejected: '代码被拒绝。',
   AppTextKey.bluetoothFailureCancelled: '手机取消了配对。',
   AppTextKey.bluetoothPairingRetry: '重试',

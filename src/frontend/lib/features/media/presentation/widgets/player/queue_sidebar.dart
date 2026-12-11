@@ -277,7 +277,7 @@ class _QueueListState extends State<_QueueList> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: MediaRowTile(
-              title: track.title.toUpperCase(),
+              title: track.title,
               subtitle: track.artist,
               semanticLabel: track.title,
               leadingIcon: isActive ? Icons.equalizer : Icons.music_note,
@@ -312,7 +312,7 @@ class _PhoneSource extends StatelessWidget {
       children: [
         MediaRowTile(
           key: const ValueKey('queue-phone-source'),
-          title: source.toUpperCase(),
+          title: source,
           subtitle: phone.track.title,
           semanticLabel: source,
           leadingIcon: Icons.bluetooth_audio,

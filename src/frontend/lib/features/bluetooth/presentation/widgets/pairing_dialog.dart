@@ -201,6 +201,16 @@ class PairingDialog extends StatelessWidget {
               const SizedBox(height: 4),
               Text(l10n.text(reason), style: quiet),
             ],
+            // The window ran out without a code: often a phone that still
+            // keeps an old pairing and tries its old key (#324).
+            if (controller.failure == PairingFailure.timeout) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.text(AppTextKey.bluetoothFailureTimeoutHint),
+                key: const ValueKey('pairing-hint-unpair'),
+                style: body,
+              ),
+            ],
           ],
         ),
       ),
