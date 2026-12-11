@@ -5,7 +5,11 @@ Description=Carnine Backend
 # (#61).
 # Bluetooth (#225) is wanted, not required: without it the backend runs on
 # and reports the adapter as unavailable.
-After=network.target udisks2.service sound.target alsa-restore.service bluetooth.service
+# dbus.service: on the way down the backend asks systemd (systemctl
+# list-jobs, over the D-Bus as user carnine) whether the Pi powers off, and
+# only then tells the power supply with `$`. Without this order the D-Bus
+# could already be gone and `$` never went out (#36, 11.12.2026).
+After=network.target udisks2.service sound.target alsa-restore.service bluetooth.service dbus.service
 Wants=network.target bluetooth.service
 Conflicts=shutdown.target reboot.target halt.target poweroff.target
 Before=shutdown.target reboot.target halt.target poweroff.target
