@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/player_controller.dart';
+import 'package:carnine_frontend/features/media/presentation/widgets/player/track_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,8 +74,41 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('NEON DREAMS'), findsWidgets);
+    expect(find.text('Neon Dreams'), findsWidgets);
     expect(find.byIcon(Icons.play_arrow), findsWidgets);
+  });
+
+  testWidgets('title, artist and the line below as delivered, not in capitals '
+      '(#326)', (tester) async {
+    setUpMediaView(tester);
+    await tester.pumpWidget(mediaHarness(controller));
+    await tester.pump();
+
+    repository.playerEventsController.add(
+      PlayerEventUpdate(
+        kind: PlayerEventKind.snapshot,
+        state: const PlayerSnapshot(
+          status: PlaybackStatus.paused,
+          mediaPath: '/music/a.mp3',
+          position: Duration(seconds: 5),
+        ),
+        message: '',
+      ),
+    );
+    await tester.pump();
+
+    final player = find.byType(TrackInfo);
+    for (final text in ['Neon Dreams', 'Cyberpunk Orchestra', 'Einzeltitel']) {
+      expect(
+        find.descendant(of: player, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    // The queue row too.
+    expect(find.text('Neon Dreams'), findsNWidgets(2));
+    expect(find.text('NEON DREAMS'), findsNothing);
+    expect(find.text('CYBERPUNK ORCHESTRA'), findsNothing);
   });
 
   testWidgets('a failed player command shows a message that goes away (#32)', (
@@ -354,7 +388,7 @@ void main() {
       // actions" sidebar button also reads "SAMMLUNGEN", so that text alone
       // isn't a useful signal here).
       expect(find.text('PLAYLIST STARTEN'), findsNothing);
-      expect(find.text('DRIVE'), findsNothing);
+      expect(find.text('Drive'), findsNothing);
     },
   );
 

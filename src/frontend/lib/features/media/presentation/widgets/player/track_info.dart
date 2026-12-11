@@ -6,8 +6,11 @@ import 'package:flutter/material.dart';
 ///
 /// The third line used to show album/year, which the backend contract does
 /// not provide - it now shows the track's position in the current queue
-/// ("TRACK 2 OF 12" / "SINGLE TRACK"), resolved by the caller so this widget
+/// ("Track 2 of 12" / "Single track"), resolved by the caller so this widget
 /// stays a plain data-in renderer.
+///
+/// All three are shown as they come: a title or artist in capitals only where
+/// the file or the phone has them so (#326).
 class TrackInfo extends StatelessWidget {
   const TrackInfo({
     required this.title,
@@ -38,7 +41,7 @@ class TrackInfo extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            title.toUpperCase(),
+            title,
             textAlign: TextAlign.center,
             maxLines: 1,
             softWrap: false,
@@ -50,7 +53,7 @@ class TrackInfo extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          artist.toUpperCase(),
+          artist,
           style: AppTextStyles.labelLarge.copyWith(
             color: AppColors.primary,
             fontWeight: FontWeight.w600,
@@ -59,7 +62,7 @@ class TrackInfo extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          contextLine.toUpperCase(),
+          contextLine,
           style: AppTextStyles.bodyLarge.copyWith(
             color: highlightContext
                 ? AppColors.primary

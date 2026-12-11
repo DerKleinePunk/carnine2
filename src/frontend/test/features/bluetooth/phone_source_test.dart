@@ -9,6 +9,7 @@ import 'package:carnine_frontend/features/media/domain/models/player_snapshot.da
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/widgets/player/control_button.dart';
 import 'package:carnine_frontend/features/media/presentation/widgets/player/play_pause_button.dart';
+import 'package:carnine_frontend/features/media/presentation/widgets/player/track_info.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/lib/carnine.pb.dart' as pb;
 import 'package:fake_async/fake_async.dart';
@@ -99,6 +100,10 @@ class _Rig {
     mediaController.dispose();
   }
 }
+
+/// [text] in the player's title, artist and third line, not in the queue.
+Finder _inPlayer(String text) =>
+    find.descendant(of: find.byType(TrackInfo), matching: find.text(text));
 
 void main() {
   group('the source in the player state (#284)', () {
@@ -233,15 +238,15 @@ void main() {
       await rig.phonePlays(tester);
 
       expect(find.byKey(const ValueKey('phone-album-art')), findsOneWidget);
-      expect(find.text('SOMMERHIT'), findsOneWidget);
-      expect(find.text('DIE BAND'), findsOneWidget);
-      expect(find.text('HANDY (S23+ VON JONAS) · SONNENSEITE'), findsOneWidget);
+      expect(_inPlayer('Sommerhit'), findsOneWidget);
+      expect(find.text('Die Band'), findsOneWidget);
+      expect(find.text('Handy (S23+ von Jonas) · Sonnenseite'), findsOneWidget);
       expect(find.byKey(const ValueKey('phone-controls')), findsOneWidget);
       expect(find.byIcon(Icons.shuffle), findsNothing);
       expect(find.byIcon(Icons.repeat), findsNothing);
       expect(find.byIcon(Icons.replay_30), findsNothing);
       expect(find.byKey(const ValueKey('queue-phone-source')), findsOneWidget);
-      expect(find.text('NACHTFAHRT'), findsNothing);
+      expect(find.text('Nachtfahrt'), findsNothing);
 
       await tester.tap(
         find.descendant(
@@ -282,7 +287,7 @@ void main() {
       );
       await tester.pump();
       await rig.phonePlays(tester);
-      expect(find.text('SOMMERHIT'), findsOneWidget);
+      expect(_inPlayer('Sommerhit'), findsOneWidget);
 
       // Only Bluetooth says so; the backend's snapshot has not come yet.
       rig.bluetoothBackend.emit(
@@ -295,7 +300,7 @@ void main() {
       expect(find.byKey(const ValueKey('phone-album-art')), findsNothing);
       expect(find.byKey(const ValueKey('phone-controls')), findsNothing);
       expect(find.byKey(const ValueKey('queue-phone-source')), findsNothing);
-      expect(find.text('NACHTFAHRT'), findsWidgets);
+      expect(find.text('Nachtfahrt'), findsWidgets);
       expect(find.byIcon(Icons.shuffle), findsOneWidget);
 
       await rig.dispose(tester);
@@ -319,7 +324,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const ValueKey('phone-controls')), findsNothing);
-      expect(find.text('NACHTFAHRT'), findsWidgets);
+      expect(find.text('Nachtfahrt'), findsWidgets);
 
       await rig.dispose(tester);
     });
@@ -344,7 +349,7 @@ void main() {
       await tester.pump();
 
       expect(find.byKey(const ValueKey('phone-controls')), findsNothing);
-      expect(find.text('NACHTFAHRT'), findsWidgets);
+      expect(find.text('Nachtfahrt'), findsWidgets);
 
       await rig.dispose(tester);
     });
