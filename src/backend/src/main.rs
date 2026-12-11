@@ -2515,11 +2515,18 @@ async fn run() -> Result<()> {
             if power_supply_hub.current().configured {
                 let hub = power_supply_hub.clone();
                 let told = tokio::task::spawn_blocking(move || match power_supply::system_stop() {
-                    Some(power_supply::SystemStop::PowerOff) => hub.announce_power_off(),
-                    Some(power_supply::SystemStop::Reboot) => {
+                    Ok(Some(power_supply::SystemStop::PowerOff)) => hub.announce_power_off(),
+                    Ok(Some(power_supply::SystemStop::Reboot)) => {
                         info!("system reboots: the power supply is not told")
                     }
-                    None => {}
+                    Ok(None) => {}
+                    // Unknown whether the Pi goes off, reboots or only the
+                    // backend restarts: `$` on a restart would cut the power,
+                    // so nothing goes out, but it shows (#36).
+                    Err(error) => warn!(
+                        %error,
+                        "could not ask systemd whether the Pi powers off: the power supply is not told ($)"
+                    ),
                 })
                 .await;
                 if let Err(error) = told {

@@ -936,15 +936,38 @@ pub fn system_stop_from_jobs(jobs: &str) -> Option<SystemStop> {
     })
 }
 
-/// Whether the system is shutting down and how, asked from systemd. Anything
-/// unclear counts as no.
-pub fn system_stop() -> Option<SystemStop> {
+/// Reads systemd's answer to `systemctl list-jobs`. A failed query is an
+/// error, not "no shutdown": as user `carnine` systemctl needs the D-Bus,
+/// and on 11.12.2026 it was already gone when the backend asked, so `$`
+/// silently never went out (#36).
+pub fn system_stop_from_answer(
+    success: bool,
+    stdout: &str,
+    stderr: &str,
+) -> Result<Option<SystemStop>, String> {
+    if !success {
+        let reason = stderr.trim();
+        return Err(if reason.is_empty() {
+            "systemctl list-jobs failed".to_string()
+        } else {
+            format!("systemctl list-jobs failed: {reason}")
+        });
+    }
+    Ok(system_stop_from_jobs(stdout))
+}
+
+/// Whether the system is shutting down and how, asked from systemd. Err when
+/// systemd could not be asked; the caller then tells the supply nothing.
+pub fn system_stop() -> Result<Option<SystemStop>, String> {
     let output = std::process::Command::new("systemctl")
         .args(["list-jobs", "--no-legend", "--plain"])
-        .stderr(std::process::Stdio::null())
         .output()
-        .ok()?;
-    system_stop_from_jobs(&String::from_utf8_lossy(&output.stdout))
+        .map_err(|error| format!("running systemctl list-jobs: {error}"))?;
+    system_stop_from_answer(
+        output.status.success(),
+        &String::from_utf8_lossy(&output.stdout),
+        &String::from_utf8_lossy(&output.stderr),
+    )
 }
 
 /// Whether the frontend's unit is already active, i.e. it reported ready
@@ -2243,6 +2266,28 @@ mod tests {
         assert_eq!(
             system_stop_from_jobs("5 poweroff.target stop waiting"),
             None
+        );
+    }
+
+    #[test]
+    fn a_failed_job_query_is_an_error_not_no_shutdown() {
+        assert_eq!(
+            system_stop_from_answer(true, "1203 poweroff.target start waiting\n", ""),
+            Ok(Some(SystemStop::PowerOff))
+        );
+        assert_eq!(system_stop_from_answer(true, "", ""), Ok(None));
+        // The D-Bus already gone (11.12.2026): systemctl fails, and before
+        // the fix that read as "no shutdown", so `$` never went out (#36).
+        assert_eq!(
+            system_stop_from_answer(false, "", "Failed to list jobs: Connection reset by peer\n"),
+            Err(
+                "systemctl list-jobs failed: Failed to list jobs: Connection reset by peer"
+                    .to_string()
+            )
+        );
+        assert_eq!(
+            system_stop_from_answer(false, "", "  "),
+            Err("systemctl list-jobs failed".to_string())
         );
     }
 
