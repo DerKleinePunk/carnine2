@@ -415,7 +415,8 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Ligado',
   AppTextKey.bluetoothRemove: 'Remover',
   AppTextKey.bluetoothRemoveTitle: 'Remover «{name}»?',
-  AppTextKey.bluetoothRemoveBody: 'Depois, o telemóvel terá de ser emparelhado novamente.',
+  AppTextKey.bluetoothRemoveBody:
+      'Depois, desemparelhe também o CarNine no telemóvel (definições de Bluetooth → «carnine» → Desemparelhar). Caso contrário, o telemóvel não poderá ser emparelhado novamente.',
   AppTextKey.bluetoothPairingOpening: 'A preparar o emparelhamento …',
   AppTextKey.bluetoothPairingWaiting: 'Abra as definições de Bluetooth do telemóvel e escolha o dispositivo cujo nome começa por «carnine».',
   AppTextKey.bluetoothPairingTimeLeft: 'faltam {time}',
@@ -425,6 +426,8 @@ const Map<AppTextKey, String> ptTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Emparelhado: {name}',
   AppTextKey.bluetoothPairingFailed: 'O emparelhamento falhou.',
   AppTextKey.bluetoothFailureTimeout: 'O tempo esgotou-se.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'O telemóvel já tinha sido emparelhado? Então desemparelhe primeiro o CarNine no telemóvel.',
   AppTextKey.bluetoothFailureRejected: 'O código foi rejeitado.',
   AppTextKey.bluetoothFailureCancelled: 'O telemóvel cancelou o emparelhamento.',
   AppTextKey.bluetoothPairingRetry: 'Tentar novamente',

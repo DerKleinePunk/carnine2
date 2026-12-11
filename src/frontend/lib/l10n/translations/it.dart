@@ -420,7 +420,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Connesso',
   AppTextKey.bluetoothRemove: 'Rimuovi',
   AppTextKey.bluetoothRemoveTitle: 'Rimuovere «{name}»?',
-  AppTextKey.bluetoothRemoveBody: 'Dopo, il telefono dovrà essere associato di nuovo.',
+  AppTextKey.bluetoothRemoveBody:
+      'Dopo, dissoci CarNine anche sul telefono (impostazioni Bluetooth → «carnine» → Dissocia). Altrimenti il telefono non potrà essere associato di nuovo.',
   AppTextKey.bluetoothPairingOpening: 'Preparazione dell’associazione …',
   AppTextKey.bluetoothPairingWaiting: 'Apra le impostazioni Bluetooth del telefono e scelga il dispositivo il cui nome inizia con «carnine».',
   AppTextKey.bluetoothPairingTimeLeft: 'ancora {time}',
@@ -430,6 +431,8 @@ const Map<AppTextKey, String> itTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Associato: {name}',
   AppTextKey.bluetoothPairingFailed: 'Associazione non riuscita.',
   AppTextKey.bluetoothFailureTimeout: 'Il tempo è scaduto.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Il telefono era già associato? Allora dissoci prima CarNine sul telefono.',
   AppTextKey.bluetoothFailureRejected: 'Il codice è stato rifiutato.',
   AppTextKey.bluetoothFailureCancelled: 'Il telefono ha annullato l’associazione.',
   AppTextKey.bluetoothPairingRetry: 'Riprova',

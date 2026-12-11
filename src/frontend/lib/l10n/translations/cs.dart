@@ -401,7 +401,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Připojeno',
   AppTextKey.bluetoothRemove: 'Odebrat',
   AppTextKey.bluetoothRemoveTitle: 'Odebrat „{name}“?',
-  AppTextKey.bluetoothRemoveBody: 'Telefon bude potom nutné spárovat znovu.',
+  AppTextKey.bluetoothRemoveBody:
+      'Poté zrušte spárování s CarNine také v telefonu (nastavení Bluetooth → „carnine“ → Zrušit spárování). Jinak telefon nebude možné znovu spárovat.',
   AppTextKey.bluetoothPairingOpening: 'Příprava párování …',
   AppTextKey.bluetoothPairingWaiting: 'Otevřete v telefonu nastavení Bluetooth a vyberte zařízení, jehož název začíná na „carnine“.',
   AppTextKey.bluetoothPairingTimeLeft: 'ještě {time}',
@@ -411,6 +412,8 @@ const Map<AppTextKey, String> csTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Spárováno: {name}',
   AppTextKey.bluetoothPairingFailed: 'Párování se nezdařilo.',
   AppTextKey.bluetoothFailureTimeout: 'Čas vypršel.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Byl telefon už dříve spárován? Pak nejprve zrušte spárování s CarNine v telefonu.',
   AppTextKey.bluetoothFailureRejected: 'Kód byl odmítnut.',
   AppTextKey.bluetoothFailureCancelled: 'Telefon párování zrušil.',
   AppTextKey.bluetoothPairingRetry: 'Znovu',

@@ -407,7 +407,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Connected',
   AppTextKey.bluetoothRemove: 'Remove',
   AppTextKey.bluetoothRemoveTitle: 'Remove “{name}”?',
-  AppTextKey.bluetoothRemoveBody: 'The phone will have to be paired again afterwards.',
+  AppTextKey.bluetoothRemoveBody:
+      'Afterwards, also unpair CarNine on the phone (Bluetooth settings → “carnine” → Unpair). Otherwise the phone cannot be paired again.',
   AppTextKey.bluetoothPairingOpening: 'Preparing to pair …',
   AppTextKey.bluetoothPairingWaiting: 'Open the Bluetooth settings on your phone and choose the device whose name starts with “carnine”.',
   AppTextKey.bluetoothPairingTimeLeft: '{time} left',
@@ -417,6 +418,8 @@ const Map<AppTextKey, String> enTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Paired: {name}',
   AppTextKey.bluetoothPairingFailed: 'Pairing failed.',
   AppTextKey.bluetoothFailureTimeout: 'The time ran out.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Was the phone paired before? Then unpair CarNine on the phone first.',
   AppTextKey.bluetoothFailureRejected: 'The code was rejected.',
   AppTextKey.bluetoothFailureCancelled: 'The phone cancelled the pairing.',
   AppTextKey.bluetoothPairingRetry: 'Try again',

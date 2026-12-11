@@ -413,7 +413,8 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Forbundet',
   AppTextKey.bluetoothRemove: 'Fjern',
   AppTextKey.bluetoothRemoveTitle: 'Fjern “{name}”?',
-  AppTextKey.bluetoothRemoveBody: 'Telefonen skal derefter parres igen.',
+  AppTextKey.bluetoothRemoveBody:
+      'Fjern derefter også parringen med CarNine på telefonen (Bluetooth-indstillinger → ”carnine” → Ophæv parring). Ellers kan telefonen ikke parres igen.',
   AppTextKey.bluetoothPairingOpening: 'Forbereder parring …',
   AppTextKey.bluetoothPairingWaiting: 'Åbn Bluetooth-indstillingerne på telefonen, og vælg den enhed, hvis navn begynder med “carnine”.',
   AppTextKey.bluetoothPairingTimeLeft: '{time} tilbage',
@@ -423,6 +424,8 @@ const Map<AppTextKey, String> daTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Parret: {name}',
   AppTextKey.bluetoothPairingFailed: 'Parringen mislykkedes.',
   AppTextKey.bluetoothFailureTimeout: 'Tiden er udløbet.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Har telefonen været parret før? Så fjern først parringen med CarNine på telefonen.',
   AppTextKey.bluetoothFailureRejected: 'Koden blev afvist.',
   AppTextKey.bluetoothFailureCancelled: 'Telefonen afbrød parringen.',
   AppTextKey.bluetoothPairingRetry: 'Prøv igen',

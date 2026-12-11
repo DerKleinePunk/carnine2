@@ -418,7 +418,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Csatlakoztatva',
   AppTextKey.bluetoothRemove: 'Eltávolítás',
   AppTextKey.bluetoothRemoveTitle: 'Eltávolítja: „{name}”?',
-  AppTextKey.bluetoothRemoveBody: 'A telefont ezután újra párosítani kell.',
+  AppTextKey.bluetoothRemoveBody:
+      'Ezután a telefonon is szüntesse meg a párosítást a CarNine-nal (Bluetooth-beállítások → „carnine” → Párosítás megszüntetése). Különben a telefont nem lehet újra párosítani.',
   AppTextKey.bluetoothPairingOpening: 'Párosítás előkészítése …',
   AppTextKey.bluetoothPairingWaiting: 'Nyissa meg a telefon Bluetooth-beállításait, és válassza azt az eszközt, amelynek neve „carnine” kezdetű.',
   AppTextKey.bluetoothPairingTimeLeft: 'még {time}',
@@ -428,6 +429,8 @@ const Map<AppTextKey, String> huTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Párosítva: {name}',
   AppTextKey.bluetoothPairingFailed: 'A párosítás nem sikerült.',
   AppTextKey.bluetoothFailureTimeout: 'Lejárt az idő.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Volt már párosítva a telefon? Akkor először a telefonon szüntesse meg a párosítást a CarNine-nal.',
   AppTextKey.bluetoothFailureRejected: 'A kódot elutasították.',
   AppTextKey.bluetoothFailureCancelled: 'A telefon megszakította a párosítást.',
   AppTextKey.bluetoothPairingRetry: 'Újra',

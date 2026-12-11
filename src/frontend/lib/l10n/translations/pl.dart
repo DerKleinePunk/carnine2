@@ -414,7 +414,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Połączono',
   AppTextKey.bluetoothRemove: 'Usuń',
   AppTextKey.bluetoothRemoveTitle: 'Usunąć „{name}”?',
-  AppTextKey.bluetoothRemoveBody: 'Telefon trzeba będzie potem sparować ponownie.',
+  AppTextKey.bluetoothRemoveBody:
+      'Proszę potem usunąć parowanie z CarNine również w telefonie (ustawienia Bluetooth → „carnine” → Usuń parowanie). W przeciwnym razie telefonu nie da się ponownie sparować.',
   AppTextKey.bluetoothPairingOpening: 'Przygotowanie parowania …',
   AppTextKey.bluetoothPairingWaiting: 'Proszę otworzyć ustawienia Bluetooth w telefonie i wybrać urządzenie, którego nazwa zaczyna się od „carnine”.',
   AppTextKey.bluetoothPairingTimeLeft: 'jeszcze {time}',
@@ -424,6 +425,8 @@ const Map<AppTextKey, String> plTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Sparowano: {name}',
   AppTextKey.bluetoothPairingFailed: 'Parowanie nie powiodło się.',
   AppTextKey.bluetoothFailureTimeout: 'Czas minął.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Czy telefon był już wcześniej sparowany? Proszę najpierw usunąć parowanie z CarNine w telefonie.',
   AppTextKey.bluetoothFailureRejected: 'Kod został odrzucony.',
   AppTextKey.bluetoothFailureCancelled: 'Telefon przerwał parowanie.',
   AppTextKey.bluetoothPairingRetry: 'Spróbuj ponownie',

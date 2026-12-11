@@ -415,7 +415,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Verbunden',
   AppTextKey.bluetoothRemove: 'Entfernen',
   AppTextKey.bluetoothRemoveTitle: '„{name}“ entfernen?',
-  AppTextKey.bluetoothRemoveBody: 'Das Handy muss danach neu gekoppelt werden.',
+  AppTextKey.bluetoothRemoveBody:
+      'Entkoppeln Sie CarNine danach auch am Handy (Bluetooth-Einstellungen → „carnine“ → Entkoppeln). Sonst lässt sich das Handy nicht neu koppeln.',
   AppTextKey.bluetoothPairingOpening: 'Koppeln wird vorbereitet …',
   AppTextKey.bluetoothPairingWaiting: 'Öffnen Sie am Handy die Bluetooth-Einstellungen und wählen Sie das Gerät, dessen Name mit „carnine“ beginnt.',
   AppTextKey.bluetoothPairingTimeLeft: 'noch {time}',
@@ -425,6 +426,8 @@ const Map<AppTextKey, String> deTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Gekoppelt: {name}',
   AppTextKey.bluetoothPairingFailed: 'Koppeln fehlgeschlagen.',
   AppTextKey.bluetoothFailureTimeout: 'Die Zeit ist abgelaufen.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'War das Handy schon einmal gekoppelt? Dann entkoppeln Sie CarNine zuerst am Handy.',
   AppTextKey.bluetoothFailureRejected: 'Der Code wurde abgelehnt.',
   AppTextKey.bluetoothFailureCancelled: 'Das Handy hat das Koppeln abgebrochen.',
   AppTextKey.bluetoothPairingRetry: 'Noch einmal',

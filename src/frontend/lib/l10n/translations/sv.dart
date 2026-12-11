@@ -408,7 +408,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Ansluten',
   AppTextKey.bluetoothRemove: 'Ta bort',
   AppTextKey.bluetoothRemoveTitle: 'Ta bort ”{name}”?',
-  AppTextKey.bluetoothRemoveBody: 'Mobilen måste sedan parkopplas på nytt.',
+  AppTextKey.bluetoothRemoveBody:
+      'Ta sedan bort parkopplingen med CarNine även i mobilen (Bluetooth-inställningar → ”carnine” → Ta bort parkoppling). Annars går det inte att parkoppla mobilen igen.',
   AppTextKey.bluetoothPairingOpening: 'Förbereder parkoppling …',
   AppTextKey.bluetoothPairingWaiting: 'Öppna Bluetooth-inställningarna på mobilen och välj enheten vars namn börjar med ”carnine”.',
   AppTextKey.bluetoothPairingTimeLeft: '{time} kvar',
@@ -418,6 +419,8 @@ const Map<AppTextKey, String> svTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Parkopplad: {name}',
   AppTextKey.bluetoothPairingFailed: 'Parkopplingen misslyckades.',
   AppTextKey.bluetoothFailureTimeout: 'Tiden tog slut.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Har mobilen varit parkopplad tidigare? Ta då först bort parkopplingen med CarNine i mobilen.',
   AppTextKey.bluetoothFailureRejected: 'Koden avvisades.',
   AppTextKey.bluetoothFailureCancelled: 'Mobilen avbröt parkopplingen.',
   AppTextKey.bluetoothPairingRetry: 'Försök igen',

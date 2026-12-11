@@ -409,7 +409,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: 'Verbonden',
   AppTextKey.bluetoothRemove: 'Verwijderen',
   AppTextKey.bluetoothRemoveTitle: '„{name}” verwijderen?',
-  AppTextKey.bluetoothRemoveBody: 'De telefoon moet daarna opnieuw worden gekoppeld.',
+  AppTextKey.bluetoothRemoveBody:
+      'Ontkoppel CarNine daarna ook op de telefoon (Bluetooth-instellingen → “carnine” → Ontkoppelen). Anders kan de telefoon niet opnieuw worden gekoppeld.',
   AppTextKey.bluetoothPairingOpening: 'Koppelen wordt voorbereid …',
   AppTextKey.bluetoothPairingWaiting: 'Open op uw telefoon de Bluetooth-instellingen en kies het apparaat waarvan de naam met „carnine” begint.',
   AppTextKey.bluetoothPairingTimeLeft: 'nog {time}',
@@ -419,6 +420,8 @@ const Map<AppTextKey, String> nlTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'Gekoppeld: {name}',
   AppTextKey.bluetoothPairingFailed: 'Koppelen mislukt.',
   AppTextKey.bluetoothFailureTimeout: 'De tijd is verstreken.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Was de telefoon al eerder gekoppeld? Ontkoppel CarNine dan eerst op de telefoon.',
   AppTextKey.bluetoothFailureRejected: 'De code is geweigerd.',
   AppTextKey.bluetoothFailureCancelled: 'De telefoon heeft het koppelen afgebroken.',
   AppTextKey.bluetoothPairingRetry: 'Opnieuw',

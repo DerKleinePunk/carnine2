@@ -367,7 +367,8 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothConnected: '接続中',
   AppTextKey.bluetoothRemove: '削除',
   AppTextKey.bluetoothRemoveTitle: '「{name}」を削除しますか？',
-  AppTextKey.bluetoothRemoveBody: '削除後は、スマホをもう一度ペアリングする必要があります。',
+  AppTextKey.bluetoothRemoveBody:
+      'その後、スマホでも CarNine のペアリングを解除してください（Bluetooth 設定 →「carnine」→ ペアリング解除）。解除しないと、スマホを再度ペアリングできません。',
   AppTextKey.bluetoothPairingOpening: 'ペアリングを準備しています…',
   AppTextKey.bluetoothPairingWaiting: 'スマホのBluetooth設定を開き、名前が「carnine」で始まるデバイスを選んでください。',
   AppTextKey.bluetoothPairingTimeLeft: '残り {time}',
@@ -377,6 +378,8 @@ const Map<AppTextKey, String> jaTranslations = <AppTextKey, String>{
   AppTextKey.bluetoothPairingPaired: 'ペアリング完了：{name}',
   AppTextKey.bluetoothPairingFailed: 'ペアリングに失敗しました。',
   AppTextKey.bluetoothFailureTimeout: '時間切れです。',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'このスマホは以前ペアリングしましたか？その場合は、先にスマホで CarNine のペアリングを解除してください。',
   AppTextKey.bluetoothFailureRejected: 'コードが拒否されました。',
   AppTextKey.bluetoothFailureCancelled: 'スマホがペアリングを中止しました。',
   AppTextKey.bluetoothPairingRetry: '再試行',
