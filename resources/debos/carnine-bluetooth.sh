@@ -7,8 +7,11 @@
 #   check ROOT  stops the build when a part is missing or changed
 #
 # What it sets:
-# - /etc/bluetooth/main.conf [General]: dual mode, Secure Connections only,
-#   no Just Works re-pairing, private address, never pairable or visible on
+# - /etc/bluetooth/main.conf [General]: dual mode, Secure Connections on
+#   (not "only": with "only" the kernel refuses the LE keys a phone sends
+#   over BR/EDR after the classic pairing (CTKD, no SC bit there, which is
+#   allowed), and a new phone hangs at "pairing", #327), no Just Works
+#   re-pairing, private address, never pairable or visible on
 #   its own (the backend opens a pairing window), visible for at most 120 s,
 #   name "carnine", class 0x240420 (audio/video, car audio). bluez 5.82 reads
 #   no drop-in folder, so the keys are set in the file itself.
@@ -52,7 +55,7 @@ DISABLE_WIFI="dtoverlay=disable-wifi"
 
 # [General] keys, "key value" per line.
 GENERAL='ControllerMode dual
-SecureConnections only
+SecureConnections on
 JustWorksRepairing never
 Privacy device
 AlwaysPairable false
