@@ -75,7 +75,7 @@ value() {
 root=$(tree)
 sh "$SCRIPT" apply "$root"
 check "check passes after apply" "$(result check "$root")" passes
-check "SecureConnections only, once" "$(value "$root" SecureConnections)" "only "
+check "SecureConnections on, once" "$(value "$root" SecureConnections)" "on "
 check "Name carnine" "$(value "$root" Name)" "carnine "
 check "class car audio" "$(value "$root" Class)" "0x240420 "
 check "not visible on its own" "$(value "$root" DiscoverableTimeout)" "120 "
@@ -102,10 +102,10 @@ check "apply twice: main.conf the same" "$(cat "$root/etc/bluetooth/main.conf")"
 # A key set already (uncommented, other value) is replaced, not doubled; a
 # key the file lacks is added to [General].
 root=$(tree)
-sed -i 's/^#SecureConnections = on/SecureConnections = on/; /PairableTimeout/d' "$root/etc/bluetooth/main.conf"
+sed -i 's/^#SecureConnections = on/SecureConnections = only/; /PairableTimeout/d' "$root/etc/bluetooth/main.conf"
 printf '%s\n' 'Privacy = off' >> "$root/etc/bluetooth/main.conf"
 sh "$SCRIPT" apply "$root"
-check "set key replaced" "$(value "$root" SecureConnections)" "only "
+check "set key replaced" "$(value "$root" SecureConnections)" "on "
 check "missing key added" "$(value "$root" PairableTimeout)" "120 "
 check "same key in another section untouched" "$(grep -c '^Privacy = off$' "$root/etc/bluetooth/main.conf")" 1
 check "check passes" "$(result check "$root")" passes
@@ -129,7 +129,8 @@ broken() { # description, command to break it
     (cd "$root" && eval "$2")
     check "check stops: $1" "$(result check "$root")" stops
 }
-broken "SecureConnections on" "sed -i 's/^SecureConnections = only/SecureConnections = on/' etc/bluetooth/main.conf"
+broken "SecureConnections only (#327)" "sed -i 's/^SecureConnections = on/SecureConnections = only/' etc/bluetooth/main.conf"
+broken "SecureConnections off" "sed -i 's/^SecureConnections = on/SecureConnections = off/' etc/bluetooth/main.conf"
 broken "AlwaysPairable true" "sed -i 's/^AlwaysPairable = false/AlwaysPairable = true/' etc/bluetooth/main.conf"
 broken "DiscoverableTimeout 0" "sed -i 's/^DiscoverableTimeout = 120/DiscoverableTimeout = 0/' etc/bluetooth/main.conf"
 broken "a key only in another section" "sed -i '/^Class = /d' etc/bluetooth/main.conf && echo 'Class = 0x240420' >> etc/bluetooth/main.conf"
@@ -150,10 +151,10 @@ broken "BAND=5 as default" "mkdir -p etc/carnine && echo BAND=5 > etc/carnine/wl
 
 root=$(tree)
 sh "$SCRIPT" apply "$root"
-sed -i 's/^SecureConnections = only/SecureConnections = on/' "$root/etc/bluetooth/main.conf"
+sed -i 's/^SecureConnections = on/SecureConnections = only/' "$root/etc/bluetooth/main.conf"
 message=$(sh "$SCRIPT" check "$root" 2>&1 || true)
 case "$message" in
-*"main.conf [General] SecureConnections is 'on', not 'only'"*) check "says which key is wrong" ok ok ;;
+*"main.conf [General] SecureConnections is 'only', not 'on'"*) check "says which key is wrong" ok ok ;;
 *) check "says which key is wrong" "$message" "SecureConnections" ;;
 esac
 
