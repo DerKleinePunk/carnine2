@@ -1212,11 +1212,13 @@ measurements: [26 – Spoken Turn Announcements](26-turn-announcements.md).
 Since 0.24.0 (#225) the image installs `bluez-alsa-utils`,
 `libasound2-plugin-bluez` and `firmware-realtek` and sets up bluetoothd and
 bluealsa with `resources/debos/carnine-bluetooth.sh` (checked during the
-build): pairable only in a window the backend opens, Secure Connections
-only, bluealsa as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth
-unblocked in rfkill at boot. The backend wants `bluetooth.service` but runs
-without it. `[bluetooth]` is off by default; the switch in the options is
-saved in the media database (schema 18). Details, the rules and the
+build): pairable only in a window the backend opens, by code comparison,
+Secure Connections on (not `only`, with it a new phone hung at "pairing",
+#327; a test Pi set up before needs a reboot after the change), bluealsa
+as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth unblocked in
+rfkill at boot. The backend wants `bluetooth.service` but runs without it.
+`[bluetooth]` is off by default; the switch in the options is saved in the
+media database (schema 18). Details, the rules and the
 command-line client: [28 – Music from the Phone](28-music-from-phone.md).
 
 #### Operating System

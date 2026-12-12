@@ -47,8 +47,9 @@ the media page.
   window is open. `RequestConfirmation` becomes the event
   `BLUETOOTH_CONFIRM_PASSKEY` with the six digits (zero-padded); the
   backend waits for `ConfirmPairing(true|false)` until the window ends.
-  Just Works, PIN and passkey entry are refused, also by the image
-  (`SecureConnections = only`, `JustWorksRepairing = never`).
+  Just Works, PIN and passkey entry are refused by the agent; the image
+  also refuses Just Works re-pairing (`JustWorksRepairing = never`). The
+  link key stays authenticated (P-256, Secure Connections).
 - One request at a time; a second phone asking meanwhile is refused.
 - A paired phone is set trusted and remembered as the last phone, which is
   connected again at start. Services are authorized only for paired phones
@@ -120,12 +121,36 @@ phone_gain_db = 4.0            # -20 to 20
 ```
 
 The image sets `/etc/bluetooth/main.conf` (`ControllerMode = dual`,
-`SecureConnections = only`, `JustWorksRepairing = never`, `Privacy =
+`SecureConnections = on`, `JustWorksRepairing = never`, `Privacy =
 device`, `AlwaysPairable = false`, `DiscoverableTimeout`/`PairableTimeout
 = 120`, `Name = carnine`, `Class = 0x240420`), runs bluetoothd with
 `--noplugin=sap` and bluealsa as `a2dp-sink` only, unblocks Bluetooth in
 rfkill at boot and lets the backend want (not require) `bluetooth.service`.
 The built-in WLAN stays on; a USB WLAN stick (RTL8822BU) is only installed.
+
+**`SecureConnections = on`, not `only`** (#327, commit 1900e82). With
+`only` a new phone hung at "pairing": the code comparison went through
+(link key "Authenticated Combination key from P-256") and the Pi showed
+"paired", but then the Pi starts the LE pairing over the classic link
+(CTKD, SMP over BR/EDR). The phone answers without the SC bit, which is
+allowed there, and a kernel in SC-only mode refuses it (`Pairing Failed,
+Reason: Authentication requirements (0x03)`); the kernel log shows
+`unexpected SMP command 0x08/0x09/0x0a`, and the Pi drops the phone about
+7 s later. Phones paired before reconnected without trouble. With `on`
+the pairing goes through (btmon, carnine-pc-843d, 2026-12-11); pairing
+still needs the code comparison. The backend cannot tell this case: over
+the D-Bus nothing arrives (the pairing came from the phone, the agent was
+already released, `Paired` stays true), so there is no
+`BLUETOOTH_PAIRING_FAILED` for it.
+
+- `carnine-bluetooth.sh check` stops the build on `only` or `off`.
+- `only` came into the image on 2026-12-04 with #225 and is in no release,
+  so installed devices need no migration step. A test Pi set up before
+  #327: set `SecureConnections = on` in `/etc/bluetooth/main.conf`, then
+  **reboot the Pi** or run `sudo btmgmt sc on`.
+  `systemctl restart bluetooth` is not enough: bluetoothd sets the SC mode
+  only when it is off, so the kernel stays in SC-only mode. Check with
+  `sudo cat /sys/kernel/debug/bluetooth/hci0/sc_only_mode` (`N` = right).
 
 ## gRPC and the command line
 

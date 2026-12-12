@@ -35,7 +35,7 @@ This section describes architectural principles, patterns, and technologies that
 - **Remote Access Control**: Any LAN-exposed control endpoint must require authentication (token or mTLS) and authorization checks
 - **OTA Updates** (planned, not implemented): Signed packages with GPG verification
 - **Network Security**: gRPC over local socket for IPC; firewall defaults deny WAN ingress; SSH access is LAN/VPN-restricted
-- **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections only; services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
+- **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections on (not `only`, #327); services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
 ### Data Protection
 - **Sensitive Data** (planned): Vehicle telemetry encrypted at rest using AES-256. Today no telemetry is stored
