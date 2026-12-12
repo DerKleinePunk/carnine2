@@ -244,18 +244,20 @@ fn feed_loop(
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             pacer.pull(&mut chunk);
-            if ended.load(Ordering::Acquire) && !pacer.is_playing() {
-                // The capture is over and the pacer's rest was played or
-                // faded; finished once the ring is played out too.
-                drop(pacer);
+            let over = ended.load(Ordering::Acquire) && !pacer.is_playing();
+            drop(pacer);
+            // The last chunk holds the pacer's rest and its fade-out: it
+            // goes into the ring too. Dropping it cut the end off hard, up
+            // to a whole ring fill when the feeder woke late (CI 12.12.2026).
+            producer.push_slice(&chunk);
+            if over {
+                // Finished once the ring is played out too.
                 while !producer.is_empty() && !stop.load(Ordering::Acquire) {
                     thread::sleep(FEED_INTERVAL);
                 }
                 finished.store(true, Ordering::Release);
                 break;
             }
-            drop(pacer);
-            producer.push_slice(&chunk);
         }
         if last_stats.elapsed() >= STATS_INTERVAL {
             last_stats = Instant::now();

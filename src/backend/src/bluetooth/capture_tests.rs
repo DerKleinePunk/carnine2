@@ -204,3 +204,56 @@ fn mono_plays_on_both_sides_and_extra_channels_are_left_out() {
     to_stereo_f32(&[16_384, -16_384, 1, 2, 8_192, 0, 3, 4], 4, &mut out);
     assert_eq!(out, [0.5, -0.5, 0.25, 0.0]);
 }
+
+#[test]
+fn the_last_chunk_with_the_fade_out_reaches_the_ring() {
+    // The capture is over with 0.3 s still in the pacer, and the feeder
+    // takes it all in one go, as it does when it wakes late (CI
+    // 12.12.2026): that chunk holds the rest and its fade-out and must not
+    // be dropped.
+    let mut pacer = Pacer::new(settings());
+    let mut samples = Vec::new();
+    for _ in 0..14_400 {
+        samples.extend([0.5f32, -0.25]);
+    }
+    pacer.push(&samples);
+    let pacer = Mutex::new(pacer);
+    let fill_frames = 24_000;
+    let (producer, mut consumer) = HeapRb::<f32>::new(2 * fill_frames * CHANNELS).split();
+    let (stop, ended, finished) = (
+        AtomicBool::new(false),
+        AtomicBool::new(true),
+        AtomicBool::new(false),
+    );
+    let mut played = Vec::new();
+    thread::scope(|scope| {
+        scope.spawn(|| feed_loop(producer, fill_frames, &pacer, &stop, &ended, &finished));
+        let start = Instant::now();
+        while !(finished.load(Ordering::Acquire) && consumer.is_empty()) {
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "the feeder never finished"
+            );
+            while let Some(sample) = consumer.try_pop() {
+                played.push(sample);
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        stop.store(true, Ordering::Release);
+    });
+    let frames = played.as_chunks::<2>().0;
+    let sounding = frames.iter().filter(|frame| frame[0] != 0.0).count();
+    let fading = frames
+        .iter()
+        .filter(|frame| frame[0] != 0.0 && (frame[0] - 0.5).abs() > 1e-6)
+        .count();
+    assert!(
+        sounding > 14_000,
+        "the rest played: {sounding} of 14400 frames"
+    );
+    // 10 ms in and 10 ms out at 48 kHz; without the last chunk the fade-out
+    // was missing and the end cut off hard.
+    assert!(fading > 800, "faded in and out: {fading} frames");
+    let last = frames.iter().rev().find(|frame| frame[0] != 0.0).unwrap();
+    assert!(last[0] < 0.05, "the end fades out: last value {}", last[0]);
+}
