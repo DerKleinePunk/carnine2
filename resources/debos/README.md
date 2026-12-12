@@ -222,9 +222,10 @@ ist das das dritte Image (`…-waveshare-7c`). Erlaubt sind `7h` (Vorgabe) und
 `none`, ein anderer Wert bricht den Bau ab. Die cmdline schreibt
 `carnine-cmdline.sh`. Tests: `sh tests/carnine-cmdline-test.sh`.
 
-**Bluetooth für Musik vom Handy (#225, ab 0.25.0):** Das Image bringt `bluez-alsa-utils`, `libasound2-plugin-bluez`
+**Bluetooth für Musik vom Handy (#225, ab 0.24.0):** Das Image bringt `bluez-alsa-utils`, `libasound2-plugin-bluez`
 und `firmware-realtek` mit. `carnine-bluetooth.sh apply` setzt in `/etc/bluetooth/main.conf` [General]:
-`ControllerMode = dual`, `SecureConnections = only`, `JustWorksRepairing = never`, `Privacy = device`,
+`ControllerMode = dual`, `SecureConnections = on` (nicht `only`, sonst hängt ein neues Handy beim Koppeln, #327;
+`check` bricht bei `only`/`off` ab), `JustWorksRepairing = never`, `Privacy = device`,
 `AlwaysPairable = false`, `DiscoverableTimeout`/`PairableTimeout = 120`, `Name = carnine`, `Class = 0x240420`.
 bluez 5.82 liest keinen Drop-in-Ordner, daher in der Datei selbst. Außerdem: bluetoothd ohne SIM Access
 (`--noplugin=sap`), bluealsa nur `-p a2dp-sink`, `bluealsa-aplay.service` maskiert (die Soundkarte gehört dem Backend),
