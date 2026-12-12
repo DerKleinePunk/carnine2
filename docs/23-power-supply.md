@@ -785,6 +785,23 @@ interface asks for it before "Beenden" and ends it at its next start
       already because it started the power-off itself.
     - The POWEROFF that follows our own `$` does not start a second
       shutdown.
+    - The query needs the D-Bus: the backend runs as user `carnine`, and
+      `systemctl` reaches systemd over the bus. The unit is therefore
+      ordered `After=dbus.service`, so on the way down it stops before
+      the D-Bus does (#36, commit 28ba09a). Without that order the bus
+      was already gone on the device test of 2026-12-11, the query failed
+      silently and `$` never went out; the supply cut the power through
+      its watchdog instead.
+    - If the query fails anyway, nothing goes out either (a `$` on a
+      mere backend restart would cut the power), but the log now says
+      `could not ask systemd whether the Pi powers off: the power supply
+      is not told ($)`.
+    - **Tested on carnine-pc on 2026-12-11** (firmware V2.4.1): first
+      with the order as a drop-in, `systemctl poweroff` at 13:12:28, one
+      second later the log said `power supply told the Pi powers off ($):
+      POWEROFF, power for 15 s`; after switching on again the Pi booted
+      normally (PIBOOT → RUN). The same evening again with the unit from
+      the package (test packages 18948bb).
   - **Service mode** (#232, commit 1c75fd1, #36): `SystemService` has
     `SetPowerSupplyServiceMode`. `true` holds the supply in its service
     mode (`!`, watchdog off), `false` ends it (`?`). The firmware keeps
