@@ -3,10 +3,15 @@
 //! only sees id, name, type and state.
 //!
 //! Chips: the MCP23017 port expander (switches on its 16 pins), "pwm" (a
-//! sysfs PWM channel of the Pi: sliders as duty cycle, e.g. the case fan)
-//! and "demo", which only keeps what is set - for WSL and for trying sliders
-//! without hardware. Another chip type adds a [`Binding`] variant and its
-//! driver.
+//! sysfs PWM channel of the Pi: sliders as duty cycle, e.g. the case fan),
+//! "mqtt" (a topic at the broker of `[mqtt]`, #134) and "demo", which only
+//! keeps what is set - for WSL and for trying sliders without hardware.
+//! Another chip type adds a [`Binding`] variant and its driver.
+//!
+//! An "mqtt" control is available while the broker is connected. It sends
+//! only when set: not at start-up or on a reconnect (unless `restore`), and
+//! not when the backend exits, so a restart never switches off what someone
+//! else switched on. With a `state_topic` the device's report is the state.
 //!
 //! The display backlight is a "pwm" control too, built from
 //! `[display.backlight]` with the id [`BACKLIGHT_ID`]: hidden from the
@@ -15,10 +20,10 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use tokio::sync::broadcast;
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 use crate::carnine as proto;
 use crate::config::ControlConfig;
@@ -78,6 +83,38 @@ pub enum Binding {
         /// Stop the output when the backend exits, like the MCP23017 reset.
         off_on_exit: bool,
     },
+    Mqtt {
+        topic: String,
+        state_topic: Option<String>,
+        /// What a switch sends for on and off; a slider sends its level.
+        payload_on: String,
+        payload_off: String,
+    },
+}
+
+const DEFAULT_MQTT_ON: &str = "ON";
+const DEFAULT_MQTT_OFF: &str = "OFF";
+
+/// What controls with chip "mqtt" send through: the broker connection
+/// (`crate::mqtt`) or a test's stand-in.
+pub trait MqttLink: Send + Sync {
+    /// Hands `payload` for `topic` to the connection without waiting.
+    fn publish(&self, topic: &str, payload: &str) -> io::Result<()>;
+}
+
+/// A topic a control sends to or reads from: no wildcards (`+`, `#`), no
+/// NUL, at most 1024 bytes.
+fn check_topic(id: &str, key: &str, topic: &str) -> Result<String, String> {
+    let topic = topic.trim();
+    if topic.is_empty() {
+        return Err(format!("control {id}: {key} is empty"));
+    }
+    if topic.len() > 1024 || topic.contains(['+', '#', '\0']) {
+        return Err(format!(
+            "control {id}: {key} {topic:?} is not a plain topic (no + or #)"
+        ));
+    }
+    Ok(topic.to_owned())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -203,6 +240,49 @@ impl Control {
                     off_on_exit: !entry.backlight,
                 }
             }
+            "mqtt" => {
+                let topic = check_topic(
+                    id,
+                    "topic",
+                    entry
+                        .topic
+                        .as_deref()
+                        .ok_or_else(|| format!("control {id}: an mqtt control needs a topic"))?,
+                )?;
+                let state_topic = entry
+                    .state_topic
+                    .as_deref()
+                    .map(|topic| check_topic(id, "state_topic", topic))
+                    .transpose()?;
+                if kind == Kind::Slider
+                    && (entry.payload_on.is_some() || entry.payload_off.is_some())
+                {
+                    return Err(format!(
+                        "control {id}: payload_on/payload_off are for switches; a slider sends 0-100"
+                    ));
+                }
+                let payload = |given: &Option<String>, default: &str| {
+                    let payload = given.as_deref().unwrap_or(default).trim().to_owned();
+                    if payload.is_empty() {
+                        Err(format!("control {id}: an empty payload"))
+                    } else {
+                        Ok(payload)
+                    }
+                };
+                let payload_on = payload(&entry.payload_on, DEFAULT_MQTT_ON)?;
+                let payload_off = payload(&entry.payload_off, DEFAULT_MQTT_OFF)?;
+                if payload_on.eq_ignore_ascii_case(&payload_off) {
+                    return Err(format!(
+                        "control {id}: payload_on and payload_off are the same"
+                    ));
+                }
+                Binding::Mqtt {
+                    topic,
+                    state_topic,
+                    payload_on,
+                    payload_off,
+                }
+            }
             other => return Err(format!("control {id}: unknown chip {other:?}")),
         };
         if entry.backlight && (kind != Kind::Slider || !matches!(binding, Binding::Pwm { .. })) {
@@ -217,11 +297,68 @@ impl Control {
             id: id.to_owned(),
             name: entry.name.trim().to_owned(),
             kind,
-            restore: entry.restore.unwrap_or(kind == Kind::Slider),
+            // An mqtt device keeps its own state; sending at start-up would
+            // overrule whoever set it meanwhile.
+            restore: entry
+                .restore
+                .unwrap_or(kind == Kind::Slider && !matches!(binding, Binding::Mqtt { .. })),
             binding,
             hidden: entry.backlight,
             boost: entry.boost_on_overheat.unwrap_or(false),
         })
+    }
+
+    /// What an mqtt control sends for `value`: its on/off payload, or the
+    /// level as a number. `None` for other chips.
+    pub fn mqtt_payload(&self, value: Value) -> Option<String> {
+        let Binding::Mqtt {
+            payload_on,
+            payload_off,
+            ..
+        } = &self.binding
+        else {
+            return None;
+        };
+        Some(match value {
+            Value::On(true) => payload_on.clone(),
+            Value::On(false) => payload_off.clone(),
+            Value::Level(level) => level.to_string(),
+        })
+    }
+
+    /// Reads a report on the state topic: a switch knows its own payloads
+    /// (case ignored), and 1/0, true/false, on/off; a slider a number,
+    /// rounded and kept to 0-100. `None` when it cannot tell.
+    pub fn mqtt_value(&self, payload: &str) -> Option<Value> {
+        let Binding::Mqtt {
+            payload_on,
+            payload_off,
+            ..
+        } = &self.binding
+        else {
+            return None;
+        };
+        let payload = payload.trim();
+        match self.kind {
+            Kind::Switch => {
+                if payload.eq_ignore_ascii_case(payload_on) {
+                    Some(Value::On(true))
+                } else if payload.eq_ignore_ascii_case(payload_off) {
+                    Some(Value::On(false))
+                } else {
+                    match payload.to_ascii_lowercase().as_str() {
+                        "1" | "true" | "on" => Some(Value::On(true)),
+                        "0" | "false" | "off" => Some(Value::On(false)),
+                        _ => None,
+                    }
+                }
+            }
+            Kind::Slider => payload
+                .parse::<f64>()
+                .ok()
+                .filter(|level| level.is_finite())
+                .map(|level| Value::Level(level.round().clamp(0.0, f64::from(LEVEL_MAX)) as u32)),
+        }
     }
 
     /// The value without a saved one: off, but the backlight starts bright.
@@ -563,6 +700,12 @@ struct Inner {
     boosting: bool,
     /// Own values of the boosted controls while `boosting`.
     normal: HashMap<String, Value>,
+    /// The broker connection of the mqtt controls, once attached.
+    mqtt: Option<Arc<dyn MqttLink>>,
+    /// The broker is connected; the mqtt controls are available.
+    mqtt_connected: bool,
+    /// The values with `restore` went out on the first connect.
+    mqtt_restored: bool,
 }
 
 /// Keeps the state of every control and drives the chips. Clients read the
@@ -711,6 +854,9 @@ impl ControlHub {
                 shutting_down: false,
                 boosting: false,
                 normal: HashMap::new(),
+                mqtt: None,
+                mqtt_connected: false,
+                mqtt_restored: false,
             }),
             changes,
         };
@@ -863,6 +1009,7 @@ impl ControlHub {
                     .pwm_outputs
                     .get(&(chip.clone(), *channel))
                     .is_some_and(|output| output.available),
+                Binding::Mqtt { .. } => inner.mqtt_connected,
             };
             if state.available != available {
                 state.available = available;
@@ -1002,6 +1149,21 @@ impl ControlHub {
             }
         }
 
+        if let Binding::Mqtt { topic, .. } = &control.binding {
+            let link = inner
+                .mqtt
+                .as_ref()
+                .filter(|_| inner.mqtt_connected)
+                .ok_or_else(|| {
+                    SetError::Unavailable("not connected to the MQTT broker".to_owned())
+                })?;
+            let payload = control.mqtt_payload(value).expect("an mqtt control");
+            if let Err(error) = link.publish(topic, &payload) {
+                warn!(id, topic, error = %error, "setting a control failed");
+                return Err(SetError::Unavailable(error.to_string()));
+            }
+        }
+
         if matches!(control.binding, Binding::Pwm { .. }) {
             let previous = inner.states[index].value;
             if let Err(error) = Self::drive_pwm(inner, &control, previous, value) {
@@ -1032,6 +1194,107 @@ impl ControlHub {
             .and_then(|database| database.save_control_state(id, switch_on, level))
         {
             warn!(id, error = %error, "saving a control state failed");
+        }
+    }
+
+    /// Gives the mqtt controls their broker connection; until
+    /// [`ControlHub::mqtt_connected`] says so they stay unavailable.
+    pub fn attach_mqtt(&self, link: Arc<dyn MqttLink>) {
+        self.lock().mqtt = Some(link);
+    }
+
+    /// Whether any control has chip "mqtt", so a connection is worth it.
+    pub fn uses_mqtt(&self) -> bool {
+        self.lock()
+            .controls
+            .iter()
+            .any(|control| matches!(control.binding, Binding::Mqtt { .. }))
+    }
+
+    /// The state topics to subscribe to, each once.
+    pub fn mqtt_state_topics(&self) -> Vec<String> {
+        let mut topics: Vec<String> = Vec::new();
+        for control in &self.lock().controls {
+            if let Binding::Mqtt {
+                state_topic: Some(topic),
+                ..
+            } = &control.binding
+            {
+                if !topics.contains(topic) {
+                    topics.push(topic.clone());
+                }
+            }
+        }
+        topics
+    }
+
+    /// The broker connection came or went. The mqtt controls follow it; on
+    /// the first connect those with `restore` send their value.
+    pub fn mqtt_connected(&self, connected: bool) {
+        let mut inner = self.lock();
+        if inner.shutting_down || inner.mqtt_connected == connected {
+            return;
+        }
+        inner.mqtt_connected = connected;
+        if connected && !inner.mqtt_restored {
+            inner.mqtt_restored = true;
+            for index in 0..inner.controls.len() {
+                let control = &inner.controls[index];
+                let Binding::Mqtt { topic, .. } = &control.binding else {
+                    continue;
+                };
+                if !control.restore {
+                    continue;
+                }
+                let value = inner.states[index].value;
+                let payload = control.mqtt_payload(value).expect("an mqtt control");
+                if let Some(link) = &inner.mqtt {
+                    match link.publish(topic, &payload) {
+                        Ok(()) => info!(id = %control.id, ?value, "mqtt control restored"),
+                        Err(error) => {
+                            warn!(id = %control.id, error = %error, "restoring an mqtt control failed")
+                        }
+                    }
+                }
+            }
+        }
+        for state in Self::refresh_availability(&mut inner) {
+            let _ = self.changes.send(state);
+        }
+    }
+
+    /// A message on a state topic: every control reading that topic takes
+    /// the value it can make of it, which is saved like a set value.
+    pub fn mqtt_message(&self, topic: &str, payload: &[u8]) {
+        let mut inner = self.lock();
+        if inner.shutting_down {
+            return;
+        }
+        let payload = String::from_utf8_lossy(payload);
+        for index in 0..inner.controls.len() {
+            let control = &inner.controls[index];
+            let Binding::Mqtt {
+                state_topic: Some(state_topic),
+                ..
+            } = &control.binding
+            else {
+                continue;
+            };
+            if state_topic != topic {
+                continue;
+            }
+            let id = control.id.clone();
+            let Some(value) = control.mqtt_value(&payload) else {
+                debug!(id, topic, payload = %payload, "mqtt state not understood");
+                continue;
+            };
+            if inner.states[index].value == value {
+                continue;
+            }
+            inner.states[index].value = value;
+            Self::save(&inner, &id, value);
+            info!(id, ?value, "control reported over mqtt");
+            let _ = self.changes.send(inner.states[index].clone());
         }
     }
 
@@ -2235,5 +2498,296 @@ mod tests {
             .collect();
         assert_eq!(steps, [0xF0, 0xF1, MCP23017_OLATA, MCP23017_IODIRA]);
         assert!(hub.states()[0].available);
+    }
+
+    /// What the fake broker connection was asked to send; fails on demand.
+    #[derive(Default)]
+    struct SentLog {
+        sent: Vec<(String, String)>,
+        broken: bool,
+    }
+
+    struct FakeLink(Arc<StdMutex<SentLog>>);
+
+    impl MqttLink for FakeLink {
+        fn publish(&self, topic: &str, payload: &str) -> io::Result<()> {
+            let mut log = self.0.lock().unwrap();
+            if log.broken {
+                return Err(io::Error::other("request queue full"));
+            }
+            log.sent.push((topic.to_owned(), payload.to_owned()));
+            Ok(())
+        }
+    }
+
+    fn mqtt(id: &str, kind: &str, topic: &str, state_topic: Option<&str>) -> ControlConfig {
+        ControlConfig {
+            topic: Some(topic.to_owned()),
+            state_topic: state_topic.map(str::to_owned),
+            ..entry(id, kind, "mqtt", None)
+        }
+    }
+
+    fn mqtt_hub(
+        entries: &[ControlConfig],
+        path: Option<PathBuf>,
+    ) -> (ControlHub, Arc<StdMutex<SentLog>>) {
+        let bus = Arc::new(StdMutex::new(BusLog::default()));
+        let hub = ControlHub::new(entries, fake_opener(&bus), no_reset(), path);
+        let log = Arc::new(StdMutex::new(SentLog::default()));
+        hub.attach_mqtt(Arc::new(FakeLink(Arc::clone(&log))));
+        (hub, log)
+    }
+
+    fn sent(log: &Arc<StdMutex<SentLog>>) -> Vec<(String, String)> {
+        std::mem::take(&mut log.lock().unwrap().sent)
+    }
+
+    fn pair(topic: &str, payload: &str) -> (String, String) {
+        (topic.to_owned(), payload.to_owned())
+    }
+
+    #[test]
+    fn broken_mqtt_entries_are_refused_with_a_reason() {
+        let cases = [
+            (entry("a", "switch", "mqtt", None), "needs a topic"),
+            (mqtt("a", "switch", "  ", None), "topic is empty"),
+            (mqtt("a", "switch", "car/+/set", None), "not a plain topic"),
+            (
+                mqtt("a", "switch", "car/set", Some("car/#")),
+                "not a plain topic",
+            ),
+            (
+                ControlConfig {
+                    payload_on: Some("1".into()),
+                    ..mqtt("a", "slider", "car/fan", None)
+                },
+                "are for switches",
+            ),
+            (
+                ControlConfig {
+                    payload_on: Some("on".into()),
+                    payload_off: Some("ON".into()),
+                    ..mqtt("a", "switch", "car/set", None)
+                },
+                "are the same",
+            ),
+            (
+                ControlConfig {
+                    payload_off: Some(" ".into()),
+                    ..mqtt("a", "switch", "car/set", None)
+                },
+                "empty payload",
+            ),
+        ];
+        for (config, expected) in cases {
+            let reason = Control::from_config(&config).unwrap_err();
+            assert!(
+                reason.contains(expected),
+                "{reason:?} should say {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_mqtt_entry_gets_on_off_and_does_not_restore_by_default() {
+        let switch = Control::from_config(&mqtt(
+            "light",
+            "switch",
+            " car/light/set ",
+            Some("car/light"),
+        ))
+        .unwrap();
+        assert_eq!(
+            switch.binding,
+            Binding::Mqtt {
+                topic: "car/light/set".into(),
+                state_topic: Some("car/light".into()),
+                payload_on: "ON".into(),
+                payload_off: "OFF".into(),
+            }
+        );
+        assert!(!switch.restore);
+        let slider = Control::from_config(&mqtt("fan", "slider", "car/fan", None)).unwrap();
+        assert!(
+            !slider.restore,
+            "an mqtt slider does not restore unless told"
+        );
+        let told = Control::from_config(&ControlConfig {
+            restore: Some(true),
+            ..mqtt("fan", "slider", "car/fan", None)
+        })
+        .unwrap();
+        assert!(told.restore);
+    }
+
+    #[test]
+    fn mqtt_controls_wait_for_the_broker_then_send_their_payloads() {
+        let entries = [
+            mqtt("light", "switch", "car/light/set", None),
+            mqtt("fan", "slider", "car/fan/set", None),
+            ControlConfig {
+                payload_on: Some("1".into()),
+                payload_off: Some("0".into()),
+                ..mqtt("pump", "switch", "car/pump", None)
+            },
+            entry("demo", "switch", "demo", None),
+        ];
+        let (hub, log) = mqtt_hub(&entries, None);
+        let mut changes = hub.subscribe();
+        assert!(hub.states()[..3].iter().all(|state| !state.available));
+        assert!(
+            hub.states()[3].available,
+            "other chips do not wait for the broker"
+        );
+        assert_eq!(
+            hub.set("light", Value::On(true)),
+            Err(SetError::Unavailable(
+                "not connected to the MQTT broker".into()
+            ))
+        );
+
+        hub.mqtt_connected(true);
+        assert!(hub.states().iter().all(|state| state.available));
+        let mut announced: Vec<String> = Vec::new();
+        while let Ok(state) = changes.try_recv() {
+            announced.push(state.id);
+        }
+        assert_eq!(announced, ["light", "fan", "pump"]);
+        assert!(sent(&log).is_empty(), "connecting sends nothing");
+
+        hub.set("light", Value::On(true)).unwrap();
+        hub.set("light", Value::On(false)).unwrap();
+        hub.set("fan", Value::Level(42)).unwrap();
+        hub.set("pump", Value::On(true)).unwrap();
+        assert_eq!(
+            sent(&log),
+            [
+                pair("car/light/set", "ON"),
+                pair("car/light/set", "OFF"),
+                pair("car/fan/set", "42"),
+                pair("car/pump", "1"),
+            ]
+        );
+        assert_eq!(hub.state("fan").unwrap().value, Value::Level(42));
+    }
+
+    #[test]
+    fn a_lost_broker_greys_out_and_a_failed_send_keeps_the_value() {
+        let (hub, log) = mqtt_hub(&[mqtt("light", "switch", "car/light/set", None)], None);
+        hub.mqtt_connected(true);
+        hub.set("light", Value::On(true)).unwrap();
+
+        log.lock().unwrap().broken = true;
+        assert!(matches!(
+            hub.set("light", Value::On(false)),
+            Err(SetError::Unavailable(_))
+        ));
+        assert_eq!(hub.state("light").unwrap().value, Value::On(true));
+
+        log.lock().unwrap().broken = false;
+        hub.mqtt_connected(false);
+        assert!(!hub.state("light").unwrap().available);
+        assert!(matches!(
+            hub.set("light", Value::On(false)),
+            Err(SetError::Unavailable(_))
+        ));
+        assert_eq!(sent(&log), [pair("car/light/set", "ON")]);
+    }
+
+    #[test]
+    fn only_restore_sends_and_only_on_the_first_connect() {
+        let path = std::env::temp_dir().join(format!(
+            "carnine-controls-mqtt-{}.sqlite3",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let entries = [
+            mqtt("light", "switch", "car/light/set", None),
+            ControlConfig {
+                restore: Some(true),
+                ..mqtt("fan", "slider", "car/fan/set", None)
+            },
+        ];
+        {
+            let (hub, _) = mqtt_hub(&entries, Some(path.clone()));
+            hub.mqtt_connected(true);
+            hub.set("light", Value::On(true)).unwrap();
+            hub.set("fan", Value::Level(60)).unwrap();
+        }
+
+        let (hub, log) = mqtt_hub(&entries, Some(path.clone()));
+        hub.mqtt_connected(true);
+        assert_eq!(sent(&log), [pair("car/fan/set", "60")]);
+        hub.mqtt_connected(false);
+        hub.mqtt_connected(true);
+        assert!(sent(&log).is_empty(), "a reconnect sends nothing");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn the_state_topic_is_the_state() {
+        let entries = [
+            mqtt("light", "switch", "car/light/set", Some("car/light")),
+            mqtt("lamp", "switch", "car/lamp/set", Some("car/light")),
+            mqtt("fan", "slider", "car/fan/set", Some("car/fan")),
+            mqtt("pump", "switch", "car/pump/set", None),
+        ];
+        let (hub, log) = mqtt_hub(&entries, None);
+        assert_eq!(hub.mqtt_state_topics(), ["car/light", "car/fan"]);
+        hub.mqtt_connected(true);
+        let mut changes = hub.subscribe();
+
+        hub.mqtt_message("car/light", b" on ");
+        assert_eq!(hub.state("light").unwrap().value, Value::On(true));
+        assert_eq!(hub.state("lamp").unwrap().value, Value::On(true));
+        assert_eq!(changes.try_recv().unwrap().id, "light");
+        assert_eq!(changes.try_recv().unwrap().id, "lamp");
+
+        hub.mqtt_message("car/light", b"ON");
+        assert!(changes.try_recv().is_err(), "the same value is no change");
+        hub.mqtt_message("car/light", b"{\"POWER\":\"OFF\"}");
+        assert_eq!(
+            hub.state("light").unwrap().value,
+            Value::On(true),
+            "not understood"
+        );
+        hub.mqtt_message("car/light", b"0");
+        assert_eq!(hub.state("light").unwrap().value, Value::On(false));
+
+        for (payload, level) in [("37.6", 38), ("150", 100), ("-3", 0)] {
+            hub.mqtt_message("car/fan", payload.as_bytes());
+            assert_eq!(
+                hub.state("fan").unwrap().value,
+                Value::Level(level),
+                "{payload}"
+            );
+        }
+        hub.mqtt_message("car/fan", b"NaN");
+        assert_eq!(hub.state("fan").unwrap().value, Value::Level(0));
+        hub.mqtt_message("car/pump/set", b"ON");
+        assert_eq!(
+            hub.state("pump").unwrap().value,
+            Value::On(false),
+            "no state topic"
+        );
+        assert!(sent(&log).is_empty(), "a report is not sent back");
+    }
+
+    #[test]
+    fn after_shut_down_mqtt_sends_and_takes_nothing() {
+        let (hub, log) = mqtt_hub(
+            &[mqtt("light", "switch", "car/light/set", Some("car/light"))],
+            None,
+        );
+        hub.mqtt_connected(true);
+        hub.set("light", Value::On(true)).unwrap();
+        sent(&log);
+
+        hub.shut_down();
+        hub.mqtt_message("car/light", b"OFF");
+        hub.mqtt_connected(false);
+        assert_eq!(hub.state("light").unwrap().value, Value::On(true));
+        assert!(sent(&log).is_empty(), "nothing is switched off on exit");
     }
 }

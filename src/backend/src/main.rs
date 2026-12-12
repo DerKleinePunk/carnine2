@@ -40,6 +40,7 @@ mod exit_password;
 mod install_settings;
 mod licenses;
 mod media_player;
+mod mqtt;
 mod navigation;
 mod power_supply;
 #[cfg(test)]
@@ -2315,6 +2316,13 @@ async fn run() -> Result<()> {
             }
         });
     }
+    // Controls with chip "mqtt" talk to the broker of [mqtt] (#134); the
+    // connection retries on its own and greys them out while it is gone.
+    let _mqtt = mqtt::start(
+        &configuration.mqtt,
+        Arc::clone(&control_hub),
+        mqtt::Retry::default(),
+    );
     // Controls with boost_on_overheat (the case fan) follow the CPU overheat
     // warning (#70): full while it is on, their own value again after.
     {
@@ -2736,6 +2744,7 @@ mod tests {
             voice: Default::default(),
             reverse_gear: Default::default(),
             bluetooth: Default::default(),
+            mqtt: Default::default(),
             ui_drop_in_error: None,
         }
     }

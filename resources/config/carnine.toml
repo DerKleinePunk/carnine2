@@ -209,6 +209,33 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # min_level = 30
 # boost_on_overheat = true
 
+# chip "mqtt" switches a device at an MQTT broker (Tasmota, Shelly, ESPHome,
+# Home Assistant, Node-RED ...), #134. The broker is set once in [mqtt]; the
+# backend connects only when a control uses it, tries again on its own and
+# greys the mqtt controls out while the broker is gone. A switch sends
+# payload_on/payload_off ("ON"/"OFF" unless given) to topic, a slider its
+# level 0-100 as a number. With state_topic what the device reports there is
+# the state on the page (a switch also understands 1/0, true/false, on/off;
+# a slider a number). Topics are plain, without + or #. Nothing is sent at
+# start-up, on a reconnect or when the backend exits, so a restart never
+# switches off what someone else switched on; restore = true (off unless
+# given, also for sliders) sends the last value on the first connect.
+# Plain MQTT 3.1.1 over TCP, no TLS: a broker in the car's LAN. broker is
+# "mqtt://host:port", "host:port" or "host" (port 1883). client_id is
+# "carnine-<hostname>" unless given; username/password only if the broker
+# wants them (the password is never written back out). keep_alive_seconds
+# 30 unless given (5-3600).
+# [mqtt]
+# broker = "mqtt://192.168.2.47:1883"
+#
+# [[controls]]
+# id = "awning_light"
+# name = "Markisenlicht"
+# type = "switch"
+# chip = "mqtt"
+# topic = "cmnd/markise/POWER"
+# state_topic = "stat/markise/POWER"
+
 # The display backlight over PWM channel 1 (GPIO 19), only for a display
 # modified for it (Waveshare 7H: a resistor out, its pad to GPIO 19). The
 # options set it (SystemService Get/SetDisplayBrightness; CLI: brightness,

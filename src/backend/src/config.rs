@@ -50,6 +50,10 @@ pub struct Config {
     /// driver switches it on in the options.
     #[serde(default)]
     pub bluetooth: BluetoothConfig,
+    /// Optional: the MQTT broker for controls with chip "mqtt" (#134).
+    /// Without a broker no connection is made.
+    #[serde(default)]
+    pub mqtt: MqttConfig,
     /// Why `config.d/99-ui.toml` (the expert page, #138) was left out at
     /// start; `None` when it was used or is not there. Never in a file.
     #[serde(skip)]
@@ -270,7 +274,8 @@ pub struct ControlConfig {
     /// "switch" or "slider".
     #[serde(rename = "type")]
     pub kind: String,
-    /// "mcp23017", "pwm" or "demo" (keeps what is set, for WSL and tests).
+    /// "mcp23017", "pwm", "mqtt" or "demo" (keeps what is set, for WSL and
+    /// tests).
     #[serde(default)]
     pub chip: String,
     /// I2C bus device, /dev/i2c-1 unless given.
@@ -317,9 +322,135 @@ pub struct ControlConfig {
     /// own value when it clears; e.g. the case fan. Off unless given.
     #[serde(default)]
     pub boost_on_overheat: Option<bool>,
+    /// chip "mqtt": topic the value is sent to ("ON"/"OFF" or 0-100).
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// chip "mqtt": topic the device reports its state on; the page shows
+    /// what comes there. Without it the page shows what was sent last.
+    #[serde(default)]
+    pub state_topic: Option<String>,
+    /// chip "mqtt", switches: what is sent for on, "ON" unless given.
+    #[serde(default)]
+    pub payload_on: Option<String>,
+    /// chip "mqtt", switches: what is sent for off, "OFF" unless given.
+    #[serde(default)]
+    pub payload_off: Option<String>,
     /// Set only for the entry built from `[display.backlight]`.
     #[serde(skip)]
     pub backlight: bool,
+}
+
+/// `[mqtt]`: the broker the controls with chip "mqtt" talk to (#134). The
+/// password is never written back out (expert page, logs).
+#[derive(Clone, Default, Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct MqttConfig {
+    /// "mqtt://host:port", "host:port" or "host" (port 1883 unless given).
+    /// Unset: no connection, the mqtt controls stay unavailable.
+    pub broker: Option<String>,
+    /// Client id at the broker; "carnine-<hostname>" unless given. Two
+    /// clients with the same id throw each other out.
+    pub client_id: Option<String>,
+    pub username: Option<String>,
+    #[serde(skip_serializing)]
+    pub password: Option<String>,
+    /// Seconds between pings; 30 unless given.
+    pub keep_alive_seconds: Option<u64>,
+}
+
+impl std::fmt::Debug for MqttConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MqttConfig")
+            .field("broker", &self.broker)
+            .field("client_id", &self.client_id)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "<hidden>"))
+            .field("keep_alive_seconds", &self.keep_alive_seconds)
+            .finish()
+    }
+}
+
+/// Port of an MQTT broker unless `[mqtt] broker` names one.
+pub const MQTT_DEFAULT_PORT: u16 = 1883;
+
+/// Host and port of `broker`: "mqtt://host:port", "tcp://host:port",
+/// "host:port" or "host" (port 1883), IPv6 in brackets.
+pub fn broker_address(broker: &str) -> Result<(String, u16), String> {
+    let text = broker.trim();
+    let rest = match text.split_once("://") {
+        Some(("mqtt" | "tcp", rest)) => rest,
+        Some((scheme, _)) => {
+            return Err(format!(
+                "{scheme}:// is not supported, only mqtt:// (no TLS)"
+            ))
+        }
+        None => text,
+    };
+    let rest = rest.trim_end_matches('/');
+    let (host, port) = if let Some(bracketed) = rest.strip_prefix('[') {
+        let (host, after) = bracketed
+            .split_once(']')
+            .ok_or("an IPv6 address without ]")?;
+        match after {
+            "" => (host, None),
+            port => (
+                host,
+                Some(port.strip_prefix(':').ok_or("expected :port after ]")?),
+            ),
+        }
+    } else {
+        match rest.rsplit_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (rest, None),
+        }
+    };
+    if host.is_empty() {
+        return Err("no host".to_owned());
+    }
+    if host.contains(['/', '@', ' ', ':']) && !rest.starts_with('[') {
+        return Err(format!("{host:?} is not a host name or address"));
+    }
+    let port = match port {
+        None => MQTT_DEFAULT_PORT,
+        Some(port) => port
+            .parse::<u16>()
+            .ok()
+            .filter(|port| *port != 0)
+            .ok_or_else(|| format!("port {port:?} is not 1-65535"))?,
+    };
+    Ok((host.to_owned(), port))
+}
+
+/// Keep-alive `[mqtt]` accepts, in seconds.
+pub const MQTT_KEEP_ALIVE_SECONDS: std::ops::RangeInclusive<u64> = 5..=3600;
+
+impl MqttConfig {
+    fn validate(&self) -> Result<()> {
+        if let Some(broker) = &self.broker {
+            broker_address(broker)
+                .map_err(|reason| anyhow::anyhow!("mqtt.broker {broker:?}: {reason}"))?;
+        }
+        if let Some(id) = &self.client_id {
+            if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_graphic()) {
+                anyhow::bail!("mqtt.client_id must be 1-64 visible ASCII characters: {id:?}");
+            }
+        }
+        if self.password.is_some() && self.username.is_none() {
+            anyhow::bail!("mqtt.password needs mqtt.username");
+        }
+        if let Some(seconds) = self
+            .keep_alive_seconds
+            .filter(|seconds| !MQTT_KEEP_ALIVE_SECONDS.contains(seconds))
+        {
+            anyhow::bail!(
+                "mqtt.keep_alive_seconds must be between {} and {}, not {seconds}",
+                MQTT_KEEP_ALIVE_SECONDS.start(),
+                MQTT_KEEP_ALIVE_SECONDS.end()
+            );
+        }
+        Ok(())
+    }
 }
 
 /// The password "Beenden" asks for (#51), as an Argon2id hash only. The
@@ -943,6 +1074,7 @@ impl Config {
         }
         self.reverse_gear.validate()?;
         self.bluetooth.validate()?;
+        self.mqtt.validate()?;
         Ok(())
     }
 
@@ -1242,6 +1374,56 @@ mod tests {
         assert!(example.starts_with("[bluetooth]"), "the example is there");
         let config: Config = toml::from_str(&format!("{base}\n{example}")).expect("example parses");
         assert_eq!(config.bluetooth, super::BluetoothConfig::default());
+    }
+
+    #[test]
+    fn mqtt_is_off_by_default_and_its_example_matches() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let config: Config = toml::from_str(&base).unwrap();
+        assert!(config.mqtt.broker.is_none());
+        assert!(!config.controls.iter().any(|control| control.chip == "mqtt"));
+
+        let example: String = base
+            .lines()
+            .skip_while(|line| *line != "# [mqtt]")
+            .take_while(|line| line.starts_with('#'))
+            .map(|line| line.trim_start_matches('#').trim_start().to_string() + "\n")
+            .collect();
+        assert!(example.starts_with("[mqtt]"), "the example is there");
+        let config: Config = toml::from_str(&format!("{base}\n{example}")).expect("example parses");
+        config.validate().unwrap();
+        assert_eq!(
+            config.mqtt.broker.as_deref(),
+            Some("mqtt://192.168.2.47:1883")
+        );
+        let control = config.controls.last().expect("the example control");
+        assert_eq!(control.chip, "mqtt");
+        assert_eq!(control.state_topic.as_deref(), Some("stat/markise/POWER"));
+        crate::controls::Control::from_config(control).expect("the example control is valid");
+    }
+
+    #[test]
+    fn mqtt_settings_are_checked() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let with = |section: &str| -> Config {
+            toml::from_str(&format!("{base}\n[mqtt]\n{section}\n")).expect("parses")
+        };
+        with("broker = \"broker.local\"\nclient_id = \"jeep\"\nusername = \"car\"\npassword = \"x\"\nkeep_alive_seconds = 5")
+            .validate()
+            .unwrap();
+        with("username = \"car\"").validate().unwrap();
+        for (broken, says) in [
+            ("broker = \"mqtts://broker\"", "only mqtt://"),
+            ("broker = \"broker:99999\"", "not 1-65535"),
+            ("client_id = \"\"", "client_id"),
+            ("client_id = \"mit leerzeichen\"", "client_id"),
+            ("password = \"x\"", "needs mqtt.username"),
+            ("keep_alive_seconds = 4", "keep_alive_seconds"),
+            ("keep_alive_seconds = 3601", "keep_alive_seconds"),
+        ] {
+            let error = with(broken).validate().unwrap_err().to_string();
+            assert!(error.contains(says), "{broken}: {error}");
+        }
     }
 
     #[test]
