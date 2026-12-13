@@ -145,7 +145,8 @@ installs the configuration **before** the packages (installing them already
 starts the backend, which would otherwise read the old file until its next
 restart), installs the packages with `--force-confnew` and starts the
 services again. It leaves `/etc/asound.conf` alone: with the image variant
-`hdmi-ac3` that file belongs to the image's AC-3 chain (see "Audio output"),
+`hdmi-ac3` that file belongs to the image's AC-3 chain (see
+[Audio output](#audio-output)),
 and removing it took the sound away until the next image (#336). Settings
 that belong to
 one device therefore go into drop-ins in `/etc/carnine/config.d/*.toml`, which
