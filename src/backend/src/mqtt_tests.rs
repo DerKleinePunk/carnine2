@@ -597,18 +597,23 @@ async fn discovered_devices_are_taken_from_their_config_and_switch_on_their_repo
         peer.accept_subscribe().await,
         ["beispiel/aussen/tele/LWT", "beispiel/aussen/tele/STATE"]
     );
-    peer.report("beispiel/aussen/tele/LWT", "Online").await;
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(
         !hub.state("aussen").unwrap().available,
-        "online, but no state reported yet"
+        "config, but its availability has not said online yet"
     );
-    peer.report("beispiel/aussen/tele/STATE", r#"{"POWER":"OFF"}"#)
-        .await;
-    until(&hub, "available with its first report", |hub| {
+    peer.report("beispiel/aussen/tele/LWT", "Online").await;
+    until(&hub, "available once the device says online", |hub| {
         hub.state("aussen").unwrap().available
     })
     .await;
+    assert_eq!(
+        hub.state("aussen").unwrap().value,
+        Value::On(false),
+        "no report yet: the last known value (none saved: off)"
+    );
+    peer.report("beispiel/aussen/tele/STATE", r#"{"POWER":"OFF"}"#)
+        .await;
 
     // Tapping sends; the state follows the device's report only.
     let answer = hub.set("aussen", Value::On(true)).unwrap();
@@ -763,4 +768,55 @@ fn discovery_controls_are_checked() {
     assert!(Control::from_config(&by_hand)
         .unwrap_err()
         .contains("only for controls with discovery_id"));
+}
+
+/// Michael 13.12. ("Weg 2"): a discovered device is available while it says
+/// online, shows its last known value until it reports, and a cleared
+/// retained state keeps that value instead of greying it out.
+#[test]
+fn discovered_devices_show_the_last_known_value_until_they_report() {
+    let path = std::env::temp_dir().join(format!(
+        "carnine-mqtt-discovered-{}.sqlite3",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let entries = [discovered("aussen", "switch", "beispiel_aussenlicht")];
+    let config_topic = "homeassistant/switch/node/aussen/config";
+    let open = || {
+        ControlHub::new(
+            &entries,
+            Box::new(|_| Err(io::Error::other("no bus in this test"))),
+            Box::new(|_, _| Err(io::Error::other("no GPIO in this test"))),
+            Some(path.clone()),
+        )
+    };
+    {
+        let hub = open();
+        hub.mqtt_connected(true);
+        hub.mqtt_discovery_config(config_topic, "switch", "aussen", FOREIGN_SWITCH.as_bytes());
+        hub.mqtt_message("beispiel/aussen/tele/LWT", b"Online");
+        hub.mqtt_message("beispiel/aussen/tele/STATE", br#"{"POWER":"ON"}"#);
+        assert_eq!(hub.state("aussen").unwrap().value, Value::On(true));
+        // The device clears its retained state: the value stays, still available.
+        hub.mqtt_message("beispiel/aussen/tele/STATE", b"");
+        let state = hub.state("aussen").unwrap();
+        assert_eq!(state.value, Value::On(true));
+        assert!(state.available);
+        hub.mqtt_message("beispiel/aussen/tele/LWT", b"Offline");
+        assert!(
+            !hub.state("aussen").unwrap().available,
+            "offline greys it out"
+        );
+    }
+    // A restart shows the reported value before any report, nothing sent.
+    let hub = open();
+    assert_eq!(hub.state("aussen").unwrap().value, Value::On(true));
+    hub.mqtt_connected(true);
+    assert!(!hub.state("aussen").unwrap().available, "no config yet");
+    hub.mqtt_discovery_config(config_topic, "switch", "aussen", FOREIGN_SWITCH.as_bytes());
+    hub.mqtt_message("beispiel/aussen/tele/LWT", b"Online");
+    let state = hub.state("aussen").unwrap();
+    assert!(state.available, "online is enough, no report needed");
+    assert_eq!(state.value, Value::On(true));
+    let _ = std::fs::remove_file(&path);
 }

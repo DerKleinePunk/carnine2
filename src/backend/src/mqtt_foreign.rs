@@ -62,8 +62,13 @@ pub enum Level {
         scale: f64,
         path: Option<String>,
     },
-    /// A number entity from `min` to `max`.
-    Number { min: f64, max: f64 },
+    /// A number entity from `min` to `max`, set in steps of `step` from
+    /// `min` when it has one.
+    Number {
+        min: f64,
+        max: f64,
+        step: Option<f64>,
+    },
 }
 
 /// One device as its discovery config describes it.
@@ -308,7 +313,8 @@ impl Device {
                 if max <= min {
                     return Err(format!("number from {min} to {max}"));
                 }
-                Some(Level::Number { min, max })
+                let step = number(&map, "step").filter(|step| *step > 0.0);
+                Some(Level::Number { min, max, step })
             }
             (component, Kind::Switch) => {
                 return Err(format!("a {component} is not a switch"));
@@ -425,8 +431,12 @@ impl Device {
                     vec![(topic, format!("{}", raw as u64))]
                 }
             }
-            (Value::Level(level), Some(Level::Number { min, max })) => {
-                let raw = min + f64::from(level) / f64::from(LEVEL_MAX) * (max - min);
+            (Value::Level(level), Some(Level::Number { min, max, step })) => {
+                let mut raw = min + f64::from(level) / f64::from(LEVEL_MAX) * (max - min);
+                if let Some(step) = step {
+                    // The device takes only its own steps (e.g. 0.5 °C).
+                    raw = (min + ((raw - min) / step).round() * step).min(*max);
+                }
                 vec![(self.command_topic.clone(), format_number(raw))]
             }
             (Value::Level(_), None) => Vec::new(),
@@ -442,7 +452,7 @@ impl Device {
         if self.state_topic.as_deref() == Some(topic) {
             if let Some(text) = pick(payload, self.state_path.as_deref()) {
                 match (kind, &self.level) {
-                    (_, Some(Level::Number { min, max })) => {
+                    (_, Some(Level::Number { min, max, .. })) => {
                         if let Ok(raw) = text.trim().parse::<f64>() {
                             let level = ((raw - min) / (max - min) * f64::from(LEVEL_MAX))
                                 .round()

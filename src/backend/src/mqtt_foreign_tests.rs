@@ -272,6 +272,21 @@ fn a_number_maps_0_to_100_onto_min_to_max() {
     );
     assert_eq!(device.commands(Value::Level(100))[0].1, "30");
     assert_eq!(device.commands(Value::Level(50))[0].1, "17.5");
+    assert_eq!(
+        device.commands(Value::Level(51))[0].1,
+        "18",
+        "17.75 is not a step of 0.5 from 5: to the nearest, halves up"
+    );
+    assert_eq!(device.commands(Value::Level(52))[0].1, "18");
+    assert_eq!(device.commands(Value::Level(54))[0].1, "18.5");
+    let no_step = Device::parse(
+        "number",
+        &NUMBER.replace(", \"step\": 0.5", ""),
+        Kind::Slider,
+        None,
+    )
+    .unwrap();
+    assert_eq!(no_step.commands(Value::Level(51))[0].1, "17.75");
     let last = device
         .report("womo/heizung/soll", "17.5", Kind::Slider, &Last::default())
         .unwrap();

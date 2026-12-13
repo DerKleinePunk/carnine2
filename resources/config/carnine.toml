@@ -238,8 +238,10 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # <discovery_prefix>/.../config and takes the one whose unique_id (or object
 # id) it is. Switches fit a "switch" or "light", sliders a "number" (0-100 is
 # its min-max) or a light with brightness (also schema "json"). Such a
-# control is available only while the device says so (its availability) and
-# after its first state report; tapping sends, the page follows the report.
+# control is available while the broker is there and the device says it is
+# online (its availability; without one, always); until its first report the
+# page shows the last known value. Tapping sends, the page follows the
+# device's report. With "step" a number gets only values on its steps.
 # A value_template is read only as a plain path ({{ value_json.a.b }}); for
 # anything more give state_path = "a.b". No restore for them.
 # [mqtt]

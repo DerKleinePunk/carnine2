@@ -835,7 +835,12 @@ impl ControlHub {
             .iter()
             .map(|control| {
                 let saved = saved.get(&control.id).copied();
-                let value = match (control.restore, control.kind, saved) {
+                // A discovered device shows what it reported last until it
+                // reports again; nothing is sent for it (#134 A, Michael
+                // 13.12.: "Weg 2").
+                let shows_saved =
+                    control.restore || matches!(control.binding, Binding::Discovered { .. });
+                let value = match (shows_saved, control.kind, saved) {
                     (true, Kind::Switch, Some((Some(on), _))) => Value::On(on),
                     (true, Kind::Slider, Some((_, Some(level)))) => {
                         Value::Level(level.min(LEVEL_MAX))
@@ -1074,15 +1079,15 @@ impl ControlHub {
                     .get(&(chip.clone(), *channel))
                     .is_some_and(|output| output.available),
                 Binding::Mqtt { .. } => inner.mqtt_connected,
+                // Available while the device says so, before its first
+                // report too: the page shows the last known value meanwhile
+                // (Michael 13.12.: "Weg 2").
                 Binding::Discovered { .. } => {
                     inner.mqtt_connected
-                        && inner.discovered.get(&control.id).is_some_and(|device| {
-                            device.available(&inner.availability_seen)
-                                && (device.state_topic.is_none()
-                                    || inner.reported.get(&control.id).is_some_and(|last| {
-                                        device.value(control.kind, last).is_some()
-                                    }))
-                        })
+                        && inner
+                            .discovered
+                            .get(&control.id)
+                            .is_some_and(|device| device.available(&inner.availability_seen))
                 }
             };
             if state.available != available {
@@ -1263,7 +1268,7 @@ impl ControlHub {
             // Unlike a chip, nothing here can bring it back by trying.
             if !inner.states[index].available {
                 return Err(SetError::Unavailable(
-                    "the device is offline or has not reported its state".to_owned(),
+                    "the device says it is offline".to_owned(),
                 ));
             }
             for (topic, payload) in device.commands(value) {
