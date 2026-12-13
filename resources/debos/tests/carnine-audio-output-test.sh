@@ -102,6 +102,10 @@ for value in "" HDMI headphones ac3; do
     rm -rf "$tree"
 done
 
+# The image's /etc/asound.conf (hdmi-ac3) must survive a deployment (#336).
+check "deploy_pi.sh leaves /etc/asound.conf alone" \
+    "$(grep -v '^ *#' "$(dirname "$SCRIPT")/../../deploy_pi.sh" | grep -c 'asound.conf' || true)" "0"
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures test(s) failed"
     exit 1
