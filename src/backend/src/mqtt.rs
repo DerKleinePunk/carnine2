@@ -25,6 +25,7 @@ use tracing::{debug, info, warn};
 use crate::config::{broker_address, MqttConfig};
 use crate::controls::{ControlHub, MqttLink, SetError};
 use crate::mqtt_discovery::{self as discovery, Announcer};
+use crate::mqtt_foreign;
 
 const DEFAULT_KEEP_ALIVE: Duration = Duration::from_secs(30);
 /// Requests waiting for the connection; a full queue refuses a set.
@@ -307,6 +308,13 @@ pub fn start(config: &MqttConfig, hub: Arc<ControlHub>, retry: Retry) -> Option<
         )));
     }
     let stopping = Arc::new(AtomicBool::new(false));
+    // Controls with discovery_id read the discovery configs (#134 A).
+    let discovery_prefix = hub.wants_discovery().then(|| {
+        config
+            .discovery_prefix
+            .clone()
+            .unwrap_or_else(|| "homeassistant".to_owned())
+    });
     let label = format!("{host}:{port}");
     info!(broker = %label, client_id = %id, announce = announcing.is_some(), "mqtt: connecting");
     tasks.push(tokio::spawn(run(
@@ -314,6 +322,7 @@ pub fn start(config: &MqttConfig, hub: Arc<ControlHub>, retry: Retry) -> Option<
         eventloop,
         hub,
         announcing.clone(),
+        discovery_prefix,
         Arc::clone(&stopping),
         label,
         retry,
@@ -350,19 +359,18 @@ async fn with_hub(hub: &Arc<ControlHub>, call: impl FnOnce(&ControlHub) + Send +
     let _ = tokio::task::spawn_blocking(move || call(&hub)).await;
 }
 
+// Everything one connection needs; a struct for it would only be unpacked here.
+#[allow(clippy::too_many_arguments)]
 async fn run(
     client: AsyncClient,
     mut eventloop: EventLoop,
     hub: Arc<ControlHub>,
     announcing: Option<Arc<Announcing>>,
+    discovery_prefix: Option<String>,
     stopping: Arc<AtomicBool>,
     broker: String,
     retry: Retry,
 ) {
-    let mut topics = hub.mqtt_state_topics();
-    if let Some(announcing) = &announcing {
-        topics.extend(announcing.command_topics(&hub));
-    }
     let mut delay = retry.first;
     let mut connected = false;
     let mut told = false;
@@ -373,6 +381,14 @@ async fn run(
                 delay = retry.first;
                 told = false;
                 connected = true;
+                // Again on every connect: discovered devices add topics.
+                let mut topics = hub.mqtt_state_topics();
+                if let Some(announcing) = &announcing {
+                    topics.extend(announcing.command_topics(&hub));
+                }
+                if let Some(prefix) = &discovery_prefix {
+                    topics.extend(mqtt_foreign::config_filters(prefix));
+                }
                 if !topics.is_empty() {
                     let filters = topics
                         .iter()
@@ -385,6 +401,37 @@ async fn run(
                 if let Some(announcing) = &announcing {
                     let announcing = Arc::clone(announcing);
                     with_hub(&hub, move |hub| announcing.connected(hub)).await;
+                }
+            }
+            Ok(Event::Incoming(Packet::Publish(message)))
+                if discovery_prefix.as_deref().is_some_and(|prefix| {
+                    mqtt_foreign::config_topic(prefix, &message.topic).is_some()
+                }) =>
+            {
+                let prefix = discovery_prefix.clone().unwrap_or_default();
+                let new_topics = tokio::task::spawn_blocking({
+                    let hub = Arc::clone(&hub);
+                    move || {
+                        let (component, object) =
+                            mqtt_foreign::config_topic(&prefix, &message.topic)
+                                .expect("checked above");
+                        hub.mqtt_discovery_config(
+                            &message.topic,
+                            component,
+                            object,
+                            &message.payload,
+                        )
+                    }
+                })
+                .await
+                .unwrap_or_default();
+                if !new_topics.is_empty() {
+                    let filters = new_topics
+                        .into_iter()
+                        .map(|topic| SubscribeFilter::new(topic, QoS::AtLeastOnce));
+                    if let Err(error) = client.try_subscribe_many(filters) {
+                        warn!(error = %error, "mqtt: subscribing to a discovered device failed");
+                    }
                 }
             }
             Ok(Event::Incoming(Packet::Publish(message))) => {

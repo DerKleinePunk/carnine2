@@ -42,6 +42,7 @@ mod licenses;
 mod media_player;
 mod mqtt;
 mod mqtt_discovery;
+mod mqtt_foreign;
 mod navigation;
 mod power_supply;
 #[cfg(test)]

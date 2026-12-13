@@ -12,7 +12,7 @@
 use serde_json::json;
 
 use crate::config::MqttConfig;
-use crate::controls::{Binding, Control, Kind, Value, LEVEL_MAX, LEVEL_MIN};
+use crate::controls::{Control, Kind, Value, LEVEL_MAX, LEVEL_MIN};
 
 pub const ONLINE: &str = "online";
 pub const OFFLINE: &str = "offline";
@@ -44,7 +44,7 @@ pub fn node_id(client_id: &str) -> String {
 /// not those that already are someone else's device at the broker, and
 /// only with an id that works as a topic level and discovery object id.
 pub fn announced(control: &Control) -> bool {
-    !control.hidden && !matches!(control.binding, Binding::Mqtt { .. }) && usable_id(&control.id)
+    !control.hidden && !control.binding.is_mqtt() && usable_id(&control.id)
 }
 
 /// An id discovery accepts as object id: a-z, A-Z, 0-9, `_` and `-`.
@@ -270,6 +270,14 @@ mod tests {
         assert!(
             !announced(&control("awning", "switch", "mqtt")),
             "someone else's"
+        );
+        let discovered: ControlConfig = toml::from_str(
+            "id = \"aussen\"\nname = \"A\"\ntype = \"switch\"\nchip = \"mqtt\"\ndiscovery_id = \"x\"\n",
+        )
+        .unwrap();
+        assert!(
+            !announced(&Control::from_config(&discovered).unwrap()),
+            "a discovered device is someone else's too"
         );
         assert!(!announced(&control("mit leer", "switch", "demo")));
         assert!(!announced(&control("a/b", "switch", "demo")));

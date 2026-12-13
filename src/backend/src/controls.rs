@@ -27,6 +27,7 @@ use tracing::{debug, error, info, warn};
 
 use crate::carnine as proto;
 use crate::config::ControlConfig;
+use crate::mqtt_foreign::{Device, Last};
 
 pub const LEVEL_MIN: u32 = 0;
 pub const LEVEL_MAX: u32 = 100;
@@ -90,6 +91,20 @@ pub enum Binding {
         payload_on: String,
         payload_off: String,
     },
+    /// chip "mqtt" with `discovery_id`: someone else's device whose topics
+    /// come from its Home Assistant discovery config (#134 A).
+    Discovered {
+        discovery_id: String,
+        state_path: Option<String>,
+    },
+}
+
+impl Binding {
+    /// Whether the control talks to an MQTT broker (topics by hand or from
+    /// discovery).
+    pub fn is_mqtt(&self) -> bool {
+        matches!(self, Binding::Mqtt { .. } | Binding::Discovered { .. })
+    }
 }
 
 const DEFAULT_MQTT_ON: &str = "ON";
@@ -240,7 +255,44 @@ impl Control {
                     off_on_exit: !entry.backlight,
                 }
             }
+            "mqtt" if entry.discovery_id.is_some() => {
+                let discovery_id = entry.discovery_id.as_deref().unwrap_or_default().trim();
+                if discovery_id.is_empty() || discovery_id.contains(['/', '+', '#']) {
+                    return Err(format!(
+                        "control {id}: discovery_id {discovery_id:?} is not a discovery id"
+                    ));
+                }
+                if entry.topic.is_some()
+                    || entry.state_topic.is_some()
+                    || entry.payload_on.is_some()
+                    || entry.payload_off.is_some()
+                {
+                    return Err(format!(
+                        "control {id}: with discovery_id the topics and payloads come from the device"
+                    ));
+                }
+                if entry.restore == Some(true) {
+                    return Err(format!(
+                        "control {id}: restore is not for discovered devices, they keep their own state"
+                    ));
+                }
+                let state_path = entry
+                    .state_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|path| !path.is_empty())
+                    .map(str::to_owned);
+                Binding::Discovered {
+                    discovery_id: discovery_id.to_owned(),
+                    state_path,
+                }
+            }
             "mqtt" => {
+                if entry.state_path.is_some() {
+                    return Err(format!(
+                        "control {id}: state_path is only for controls with discovery_id"
+                    ));
+                }
                 let topic = check_topic(
                     id,
                     "topic",
@@ -301,7 +353,7 @@ impl Control {
             // overrule whoever set it meanwhile.
             restore: entry
                 .restore
-                .unwrap_or(kind == Kind::Slider && !matches!(binding, Binding::Mqtt { .. })),
+                .unwrap_or(kind == Kind::Slider && !binding.is_mqtt()),
             binding,
             hidden: entry.backlight,
             boost: entry.boost_on_overheat.unwrap_or(false),
@@ -706,6 +758,14 @@ struct Inner {
     mqtt_connected: bool,
     /// The values with `restore` went out on the first connect.
     mqtt_restored: bool,
+    /// Discovered devices by control id (#134 A).
+    discovered: HashMap<String, Device>,
+    /// What each discovered device reported last, by control id.
+    reported: HashMap<String, Last>,
+    /// The config topic each discovered device came from, by control id.
+    discovered_from: HashMap<String, String>,
+    /// The last payload on each availability topic, newest last.
+    availability_seen: Vec<(String, String)>,
 }
 
 /// Keeps the state of every control and drives the chips. Clients read the
@@ -857,6 +917,10 @@ impl ControlHub {
                 mqtt: None,
                 mqtt_connected: false,
                 mqtt_restored: false,
+                discovered: HashMap::new(),
+                reported: HashMap::new(),
+                discovered_from: HashMap::new(),
+                availability_seen: Vec::new(),
             }),
             changes,
         };
@@ -1010,6 +1074,16 @@ impl ControlHub {
                     .get(&(chip.clone(), *channel))
                     .is_some_and(|output| output.available),
                 Binding::Mqtt { .. } => inner.mqtt_connected,
+                Binding::Discovered { .. } => {
+                    inner.mqtt_connected
+                        && inner.discovered.get(&control.id).is_some_and(|device| {
+                            device.available(&inner.availability_seen)
+                                && (device.state_topic.is_none()
+                                    || inner.reported.get(&control.id).is_some_and(|last| {
+                                        device.value(control.kind, last).is_some()
+                                    }))
+                        })
+                }
             };
             if state.available != available {
                 state.available = available;
@@ -1083,6 +1157,17 @@ impl ControlHub {
         }
 
         self.put_on_hardware(&mut inner, index, value)?;
+        // A discovered device with a state topic switches when it says so,
+        // not when we asked (#134 A).
+        if matches!(control.binding, Binding::Discovered { .. })
+            && inner
+                .discovered
+                .get(id)
+                .is_some_and(|device| device.state_topic.is_some())
+        {
+            info!(id, ?value, "control sent, waiting for the device's report");
+            return Ok(inner.states[index].clone());
+        }
         let state = ControlState {
             id: id.to_owned(),
             value,
@@ -1164,6 +1249,31 @@ impl ControlHub {
             }
         }
 
+        if matches!(control.binding, Binding::Discovered { .. }) {
+            let link = inner
+                .mqtt
+                .as_ref()
+                .filter(|_| inner.mqtt_connected)
+                .ok_or_else(|| {
+                    SetError::Unavailable("not connected to the MQTT broker".to_owned())
+                })?;
+            let device = inner.discovered.get(id).ok_or_else(|| {
+                SetError::Unavailable("the device has not announced itself (discovery)".to_owned())
+            })?;
+            // Unlike a chip, nothing here can bring it back by trying.
+            if !inner.states[index].available {
+                return Err(SetError::Unavailable(
+                    "the device is offline or has not reported its state".to_owned(),
+                ));
+            }
+            for (topic, payload) in device.commands(value) {
+                if let Err(error) = link.publish(&topic, &payload) {
+                    warn!(id, topic, error = %error, "setting a control failed");
+                    return Err(SetError::Unavailable(error.to_string()));
+                }
+            }
+        }
+
         if matches!(control.binding, Binding::Pwm { .. }) {
             let previous = inner.states[index].value;
             if let Err(error) = Self::drive_pwm(inner, &control, previous, value) {
@@ -1208,13 +1318,105 @@ impl ControlHub {
         self.lock()
             .controls
             .iter()
-            .any(|control| matches!(control.binding, Binding::Mqtt { .. }))
+            .any(|control| control.binding.is_mqtt())
     }
 
-    /// The state topics to subscribe to, each once.
+    /// Whether any control takes its device from discovery, so the
+    /// discovery configs are worth subscribing to.
+    pub fn wants_discovery(&self) -> bool {
+        self.lock()
+            .controls
+            .iter()
+            .any(|control| matches!(control.binding, Binding::Discovered { .. }))
+    }
+
+    /// A discovery config arrived on `topic` (`component`, object id from
+    /// the topic): every control whose `discovery_id` is its unique_id or
+    /// object id takes the device from it. An empty one, or one under
+    /// another id, on the topic a device came from removes that device.
+    /// Gives the topics to subscribe to for the devices taken.
+    pub fn mqtt_discovery_config(
+        &self,
+        topic: &str,
+        component: &str,
+        object_id: &str,
+        payload: &[u8],
+    ) -> Vec<String> {
+        let mut inner = self.lock();
+        if inner.shutting_down {
+            return Vec::new();
+        }
+        let payload = String::from_utf8_lossy(payload);
+        let unique_id = Device::unique_id(&payload);
+        let mut topics = Vec::new();
+        for index in 0..inner.controls.len() {
+            let control = inner.controls[index].clone();
+            let Binding::Discovered {
+                discovery_id,
+                state_path,
+            } = &control.binding
+            else {
+                continue;
+            };
+            let id = control.id.as_str();
+            let named = unique_id.as_deref() == Some(discovery_id.as_str())
+                || (unique_id.is_none() && object_id == discovery_id);
+            let came_from_here = inner.discovered_from.get(id).map(String::as_str) == Some(topic);
+            if !named && !came_from_here {
+                continue;
+            }
+            if payload.trim().is_empty() || !named {
+                inner.discovered_from.remove(id);
+                if inner.discovered.remove(id).is_some() {
+                    inner.reported.remove(id);
+                    warn!(id, topic, "discovered device removed by its owner");
+                }
+                continue;
+            }
+            match Device::parse(component, &payload, control.kind, state_path.as_deref()) {
+                Ok(device) => {
+                    topics.extend(device.topics());
+                    if inner.discovered.get(id) != Some(&device) {
+                        info!(id, component, command_topic = %device.command_topic, "device taken from discovery");
+                        inner.reported.remove(id);
+                        inner.discovered.insert(id.to_owned(), device);
+                    }
+                    inner
+                        .discovered_from
+                        .insert(id.to_owned(), topic.to_owned());
+                }
+                Err(reason) => {
+                    warn!(
+                        id,
+                        component, reason, "discovery config not usable for this control"
+                    );
+                    inner.discovered_from.remove(id);
+                    inner.discovered.remove(id);
+                    inner.reported.remove(id);
+                }
+            }
+        }
+        for state in Self::refresh_availability(&mut inner) {
+            let _ = self.changes.send(state);
+        }
+        topics.sort();
+        topics.dedup();
+        topics
+    }
+
+    /// The state topics to subscribe to, each once, with those of the
+    /// devices already discovered.
     pub fn mqtt_state_topics(&self) -> Vec<String> {
+        let inner = self.lock();
         let mut topics: Vec<String> = Vec::new();
-        for control in &self.lock().controls {
+        for device in inner.discovered.values() {
+            for topic in device.topics() {
+                if !topics.contains(&topic) {
+                    topics.push(topic);
+                }
+            }
+        }
+        for control in &inner.controls {
             if let Binding::Mqtt {
                 state_topic: Some(topic),
                 ..
@@ -1295,6 +1497,54 @@ impl ControlHub {
             Self::save(&inner, &id, value);
             info!(id, ?value, "control reported over mqtt");
             let _ = self.changes.send(inner.states[index].clone());
+        }
+        Self::discovered_message(&mut inner, topic, &payload, &self.changes);
+    }
+
+    /// A message for the discovered devices (#134 A): availability topics
+    /// keep their last payload, state topics give the device's value.
+    fn discovered_message(
+        inner: &mut Inner,
+        topic: &str,
+        payload: &str,
+        changes: &broadcast::Sender<ControlState>,
+    ) {
+        if inner.discovered.is_empty() {
+            return;
+        }
+        if inner
+            .discovered
+            .values()
+            .any(|device| device.availability.iter().any(|entry| entry.topic == topic))
+        {
+            inner.availability_seen.retain(|(seen, _)| seen != topic);
+            inner
+                .availability_seen
+                .push((topic.to_owned(), payload.to_owned()));
+        }
+        for index in 0..inner.controls.len() {
+            let control = &inner.controls[index];
+            let Some(device) = inner.discovered.get(&control.id) else {
+                continue;
+            };
+            let last = inner.reported.get(&control.id).cloned().unwrap_or_default();
+            let Some(next) = device.report(topic, payload, control.kind, &last) else {
+                continue;
+            };
+            let value = device.value(control.kind, &next);
+            let id = control.id.clone();
+            inner.reported.insert(id.clone(), next);
+            let Some(value) = value else { continue };
+            if inner.states[index].value == value {
+                continue;
+            }
+            inner.states[index].value = value;
+            Self::save(inner, &id, value);
+            info!(id, ?value, "discovered device reported");
+            let _ = changes.send(inner.states[index].clone());
+        }
+        for state in Self::refresh_availability(inner) {
+            let _ = changes.send(state);
         }
     }
 

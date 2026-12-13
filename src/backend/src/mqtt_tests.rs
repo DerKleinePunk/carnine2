@@ -548,3 +548,219 @@ async fn announced_controls_are_announced_again_after_a_reconnect() {
         .any(|(topic, _)| topic == "homeassistant/switch/jeep/licht/config"));
     mqtt.abort();
 }
+
+/// Made up, shaped like Tasmota (short keys, `~`) and Zigbee2MQTT (json).
+const FOREIGN_SWITCH: &str = r#"{"name":"Aussenlicht","~":"beispiel/aussen/","uniq_id":"beispiel_aussenlicht",
+    "cmd_t":"~cmnd/POWER","stat_t":"~tele/STATE","val_tpl":"{{ value_json.POWER }}",
+    "avty_t":"~tele/LWT","pl_avail":"Online","pl_not_avail":"Offline"}"#;
+const FOREIGN_LIGHT: &str = r#"{"name":"Decke","unique_id":"beispiel_decke","schema":"json",
+    "brightness":true,"brightness_scale":254,"command_topic":"z2m/decke/set","state_topic":"z2m/decke"}"#;
+
+fn discovered(id: &str, kind: &str, discovery_id: &str) -> ControlConfig {
+    ControlConfig {
+        id: id.into(),
+        name: id.into(),
+        kind: kind.into(),
+        chip: "mqtt".into(),
+        discovery_id: Some(discovery_id.into()),
+        ..ControlConfig::default()
+    }
+}
+
+#[tokio::test]
+async fn discovered_devices_are_taken_from_their_config_and_switch_on_their_report() {
+    let broker = FakeBroker::bind().await;
+    let hub = hub(&[
+        discovered("aussen", "switch", "beispiel_aussenlicht"),
+        discovered("decke", "slider", "beispiel_decke"),
+    ]);
+    let config = MqttConfig {
+        broker: Some(broker.address()),
+        client_id: Some("jeep".into()),
+        ..MqttConfig::default()
+    };
+    let mqtt = start(&config, Arc::clone(&hub), QUICK).expect("discovery controls connect");
+    let mut peer = broker.accept().await;
+    peer.accept_connect().await;
+    assert_eq!(
+        peer.accept_subscribe().await,
+        ["homeassistant/+/+/+/config", "homeassistant/+/+/config"]
+    );
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!hub.state("aussen").unwrap().available, "no config yet");
+    assert!(hub.set("aussen", Value::On(true)).is_err());
+
+    // The config comes: its topics are subscribed to.
+    peer.report("homeassistant/switch/node/aussen/config", FOREIGN_SWITCH)
+        .await;
+    assert_eq!(
+        peer.accept_subscribe().await,
+        ["beispiel/aussen/tele/LWT", "beispiel/aussen/tele/STATE"]
+    );
+    peer.report("beispiel/aussen/tele/LWT", "Online").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        !hub.state("aussen").unwrap().available,
+        "online, but no state reported yet"
+    );
+    peer.report("beispiel/aussen/tele/STATE", r#"{"POWER":"OFF"}"#)
+        .await;
+    until(&hub, "available with its first report", |hub| {
+        hub.state("aussen").unwrap().available
+    })
+    .await;
+
+    // Tapping sends; the state follows the device's report only.
+    let answer = hub.set("aussen", Value::On(true)).unwrap();
+    assert_eq!(
+        answer.value,
+        Value::On(false),
+        "not switched before the report"
+    );
+    assert_eq!(
+        peer.published().await,
+        ("beispiel/aussen/cmnd/POWER".into(), "ON".into())
+    );
+    assert_eq!(hub.state("aussen").unwrap().value, Value::On(false));
+    peer.report("beispiel/aussen/tele/STATE", r#"{"POWER":"ON"}"#)
+        .await;
+    until(&hub, "switched by the report", |hub| {
+        hub.state("aussen").unwrap().value == Value::On(true)
+    })
+    .await;
+
+    // Its availability says no: greyed out and refused.
+    peer.report("beispiel/aussen/tele/LWT", "Offline").await;
+    until(&hub, "unavailable when the device is offline", |hub| {
+        !hub.state("aussen").unwrap().available
+    })
+    .await;
+    assert!(hub.set("aussen", Value::On(false)).is_err());
+    peer.report("beispiel/aussen/tele/LWT", "Online").await;
+    until(&hub, "back", |hub| hub.state("aussen").unwrap().available).await;
+
+    // A json light as slider: brightness both ways.
+    peer.report("homeassistant/light/decke/config", FOREIGN_LIGHT)
+        .await;
+    assert_eq!(peer.accept_subscribe().await, ["z2m/decke"]);
+    peer.report("z2m/decke", r#"{"state":"ON","brightness":127}"#)
+        .await;
+    until(&hub, "the light's brightness is the level", |hub| {
+        hub.state("decke").unwrap().value == Value::Level(50)
+    })
+    .await;
+    hub.set("decke", Value::Level(100)).unwrap();
+    let (topic, payload) = peer.published().await;
+    assert_eq!(topic, "z2m/decke/set");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&payload).unwrap(),
+        serde_json::json!({"state": "ON", "brightness": 254})
+    );
+
+    // After a reconnect the discovered topics are subscribed at once.
+    drop(peer);
+    until(&hub, "unavailable without the broker", |hub| {
+        !hub.state("aussen").unwrap().available
+    })
+    .await;
+    let mut peer = broker.accept().await;
+    peer.accept_connect().await;
+    assert_eq!(
+        peer.accept_subscribe().await,
+        [
+            "beispiel/aussen/tele/LWT",
+            "beispiel/aussen/tele/STATE",
+            "homeassistant/+/+/+/config",
+            "homeassistant/+/+/config",
+            "z2m/decke",
+        ]
+    );
+    until(&hub, "available again with what was seen", |hub| {
+        hub.state("aussen").unwrap().available
+    })
+    .await;
+
+    // An empty config removes the device.
+    peer.report("homeassistant/switch/node/aussen/config", "")
+        .await;
+    until(&hub, "removed device is unavailable", |hub| {
+        !hub.state("aussen").unwrap().available
+    })
+    .await;
+    assert!(hub.set("aussen", Value::On(true)).is_err());
+    assert!(hub.state("decke").unwrap().available, "the other one stays");
+    mqtt.abort();
+}
+
+#[tokio::test]
+async fn a_config_that_does_not_fit_leaves_the_control_unavailable() {
+    let broker = FakeBroker::bind().await;
+    let hub = hub(&[discovered("aussen", "slider", "beispiel_aussenlicht")]);
+    let config = MqttConfig {
+        broker: Some(broker.address()),
+        discovery_prefix: Some("carnine/test/ha".into()),
+        ..MqttConfig::default()
+    };
+    let mqtt = start(&config, Arc::clone(&hub), QUICK).expect("connects");
+    let mut peer = broker.accept().await;
+    peer.accept_connect().await;
+    assert_eq!(
+        peer.accept_subscribe().await,
+        ["carnine/test/ha/+/+/+/config", "carnine/test/ha/+/+/config"]
+    );
+    // A switch for a slider control: nothing to subscribe, stays grey.
+    peer.report("carnine/test/ha/switch/aussen/config", FOREIGN_SWITCH)
+        .await;
+    peer.report("carnine/test/ha/switch/aussen/config", "{")
+        .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!hub.state("aussen").unwrap().available);
+    assert!(hub.set("aussen", Value::Level(10)).is_err());
+    mqtt.abort();
+}
+
+#[test]
+fn discovery_controls_are_checked() {
+    use crate::controls::{Binding, Control};
+    let mut given = discovered("aussen", "switch", " beispiel_aussenlicht ");
+    given.state_path = Some("POWER".into());
+    assert_eq!(
+        Control::from_config(&given).unwrap().binding,
+        Binding::Discovered {
+            discovery_id: "beispiel_aussenlicht".into(),
+            state_path: Some("POWER".into()),
+        }
+    );
+    assert!(
+        !Control::from_config(&given).unwrap().restore,
+        "never restored"
+    );
+    let broken = |change: fn(&mut ControlConfig), says: &str| {
+        let mut entry = discovered("aussen", "switch", "beispiel_aussenlicht");
+        change(&mut entry);
+        let error = Control::from_config(&entry).unwrap_err();
+        assert!(error.contains(says), "{error}");
+    };
+    broken(
+        |entry| entry.topic = Some("a/set".into()),
+        "come from the device",
+    );
+    broken(
+        |entry| entry.payload_on = Some("1".into()),
+        "come from the device",
+    );
+    broken(|entry| entry.restore = Some(true), "restore");
+    broken(
+        |entry| entry.discovery_id = Some(" ".into()),
+        "discovery_id",
+    );
+    broken(
+        |entry| entry.discovery_id = Some("a/b".into()),
+        "discovery_id",
+    );
+    let mut by_hand = entry("licht", "switch", "car/light/set", None);
+    by_hand.state_path = Some("POWER".into());
+    assert!(Control::from_config(&by_hand)
+        .unwrap_err()
+        .contains("only for controls with discovery_id"));
+}

@@ -233,9 +233,25 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # retained commands are ignored), <base>/<id>/state and .../availability
 # carry the state, <base>/availability is the device (last will "offline",
 # also on exit). Only ids of a-z, 0-9, _ and - are announced.
+# Instead of topics by hand, discovery_id takes a device someone else
+# announces by Home Assistant MQTT discovery (#134 A): the backend reads
+# <discovery_prefix>/.../config and takes the one whose unique_id (or object
+# id) it is. Switches fit a "switch" or "light", sliders a "number" (0-100 is
+# its min-max) or a light with brightness (also schema "json"). Such a
+# control is available only while the device says so (its availability) and
+# after its first state report; tapping sends, the page follows the report.
+# A value_template is read only as a plain path ({{ value_json.a.b }}); for
+# anything more give state_path = "a.b". No restore for them.
 # [mqtt]
 # broker = "mqtt://192.168.2.47:1883"
 # publish_controls = true
+#
+# [[controls]]
+# id = "outdoor_light"
+# name = "Außenlicht"
+# type = "switch"
+# chip = "mqtt"
+# discovery_id = "example_outdoor_light"
 #
 # [[controls]]
 # id = "awning_light"

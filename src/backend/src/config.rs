@@ -335,6 +335,15 @@ pub struct ControlConfig {
     /// chip "mqtt", switches: what is sent for off, "OFF" unless given.
     #[serde(default)]
     pub payload_off: Option<String>,
+    /// chip "mqtt": take topics and payloads from the Home Assistant
+    /// discovery config with this unique_id (or object id) instead of
+    /// topic/state_topic/payload_on/payload_off (#134 A).
+    #[serde(default)]
+    pub discovery_id: Option<String>,
+    /// chip "mqtt" with discovery_id: path to the state in a JSON report
+    /// ("Status.Alarm"), for a value_template that is more than a path.
+    #[serde(default)]
+    pub state_path: Option<String>,
     /// Set only for the entry built from `[display.backlight]`.
     #[serde(skip)]
     pub backlight: bool,
@@ -1434,6 +1443,12 @@ mod tests {
             Some("mqtt://192.168.2.47:1883")
         );
         assert!(config.mqtt.publish_controls);
+        let discovered = &config.controls[config.controls.len() - 2];
+        assert_eq!(
+            discovered.discovery_id.as_deref(),
+            Some("example_outdoor_light")
+        );
+        crate::controls::Control::from_config(discovered).expect("the discovery example is valid");
         let control = config.controls.last().expect("the example control");
         assert_eq!(control.chip, "mqtt");
         assert_eq!(control.state_topic.as_deref(), Some("stat/markise/POWER"));
