@@ -55,7 +55,8 @@ sudo install -o root -g carnine -m 0660 "$REMOTE_DIR/carnine.toml" /etc/carnine/
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
   -o Dpkg::Options::=--force-confnew \
   "$REMOTE_DIR/carnine-backend.deb" "$REMOTE_DIR/carnine-frontend.deb"
-sudo rm -f /etc/asound.conf
+# /etc/asound.conf is left alone: with the image variant hdmi-ac3 it is the
+# image's AC-3 chain (resources/debos/carnine-audio-output.sh, #336).
 sudo systemctl daemon-reload
 restart_services
 trap - ERR
