@@ -144,11 +144,7 @@ file with `rename`.
 installs the configuration **before** the packages (installing them already
 starts the backend, which would otherwise read the old file until its next
 restart), installs the packages with `--force-confnew` and starts the
-services again. It leaves `/etc/asound.conf` alone: with the image variant
-`hdmi-ac3` that file belongs to the image's AC-3 chain (see
-[Audio output](#audio-output)),
-and removing it took the sound away until the next image (#336). Settings
-that belong to
+services again. Settings that belong to
 one device therefore go into drop-ins in `/etc/carnine/config.d/*.toml`, which
 no package owns and no deployment touches:
 
@@ -162,6 +158,11 @@ no package owns and no deployment touches:
   `configuration drop-in applied: ...`.
 - With `CARNINE_CONFIG`, drop-ins come from the `.d` directory beside that
   file; `run_wsl.sh`, for example, uses `build/wsl-dev/config.d`.
+
+`deploy_pi.sh` leaves `/etc/asound.conf` alone: with the image variant
+`hdmi-ac3` that file belongs to the image's AC-3 chain (see
+[Audio output](#audio-output)), and removing it took the sound away until the
+next image (#336).
 
 **`99-ui.toml`: the values of the expert page (#138, backend since
 32fcef5).** One drop-in belongs to the backend itself: `config.d/99-ui.toml`
