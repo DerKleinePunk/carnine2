@@ -356,6 +356,16 @@ pub struct MqttConfig {
     pub password: Option<String>,
     /// Seconds between pings; 30 unless given.
     pub keep_alive_seconds: Option<u64>,
+    /// Announce our own controls (not the mqtt ones, not the backlight)
+    /// with Home Assistant MQTT discovery and take commands for them
+    /// (#134 B). Off unless given.
+    pub publish_controls: bool,
+    /// Topic the announced controls live under: `<base>/<id>/set`,
+    /// `.../state`, `.../availability` and `<base>/availability`;
+    /// "carnine/<node>" unless given (node: the client id in a-z, 0-9, _).
+    pub base_topic: Option<String>,
+    /// Discovery prefix of Home Assistant, "homeassistant" unless given.
+    pub discovery_prefix: Option<String>,
 }
 
 impl std::fmt::Debug for MqttConfig {
@@ -367,6 +377,9 @@ impl std::fmt::Debug for MqttConfig {
             .field("username", &self.username)
             .field("password", &self.password.as_ref().map(|_| "<hidden>"))
             .field("keep_alive_seconds", &self.keep_alive_seconds)
+            .field("publish_controls", &self.publish_controls)
+            .field("base_topic", &self.base_topic)
+            .field("discovery_prefix", &self.discovery_prefix)
             .finish()
     }
 }
@@ -422,6 +435,21 @@ pub fn broker_address(broker: &str) -> Result<(String, u16), String> {
     Ok((host.to_owned(), port))
 }
 
+/// A topic others are put under: not empty, no `+`/`#`/NUL, no `/` at
+/// either end, no empty level, at most 200 bytes.
+pub fn check_topic_prefix(topic: &str) -> Result<(), String> {
+    if topic.is_empty() || topic.len() > 200 {
+        return Err("must be 1-200 bytes".to_owned());
+    }
+    if topic.contains(['+', '#', '\0']) {
+        return Err("no + or # in it".to_owned());
+    }
+    if topic.split('/').any(str::is_empty) {
+        return Err("no / at the start or end and no //".to_owned());
+    }
+    Ok(())
+}
+
 /// Keep-alive `[mqtt]` accepts, in seconds.
 pub const MQTT_KEEP_ALIVE_SECONDS: std::ops::RangeInclusive<u64> = 5..=3600;
 
@@ -448,6 +476,15 @@ impl MqttConfig {
                 MQTT_KEEP_ALIVE_SECONDS.start(),
                 MQTT_KEEP_ALIVE_SECONDS.end()
             );
+        }
+        for (key, topic) in [
+            ("base_topic", &self.base_topic),
+            ("discovery_prefix", &self.discovery_prefix),
+        ] {
+            if let Some(topic) = topic {
+                check_topic_prefix(topic)
+                    .map_err(|reason| anyhow::anyhow!("mqtt.{key} {topic:?}: {reason}"))?;
+            }
         }
         Ok(())
     }
@@ -1396,6 +1433,7 @@ mod tests {
             config.mqtt.broker.as_deref(),
             Some("mqtt://192.168.2.47:1883")
         );
+        assert!(config.mqtt.publish_controls);
         let control = config.controls.last().expect("the example control");
         assert_eq!(control.chip, "mqtt");
         assert_eq!(control.state_topic.as_deref(), Some("stat/markise/POWER"));
@@ -1412,7 +1450,19 @@ mod tests {
             .validate()
             .unwrap();
         with("username = \"car\"").validate().unwrap();
+        let published = with(
+            "publish_controls = true\nbase_topic = \"womo/carnine\"\ndiscovery_prefix = \"ha\"",
+        );
+        published.validate().unwrap();
+        assert!(published.mqtt.publish_controls);
+        assert!(!with("").mqtt.publish_controls, "off unless given");
         for (broken, says) in [
+            ("base_topic = \"\"", "base_topic"),
+            ("base_topic = \"carnine/\"", "base_topic"),
+            ("base_topic = \"/carnine\"", "base_topic"),
+            ("base_topic = \"car//nine\"", "base_topic"),
+            ("base_topic = \"carnine/+\"", "base_topic"),
+            ("discovery_prefix = \"home#\"", "discovery_prefix"),
             ("broker = \"mqtts://broker\"", "only mqtt://"),
             ("broker = \"broker:99999\"", "not 1-65535"),
             ("client_id = \"\"", "client_id"),

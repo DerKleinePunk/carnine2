@@ -312,3 +312,239 @@ async fn without_mqtt_controls_or_without_a_broker_nothing_connects() {
         "nobody connected"
     );
 }
+
+fn demo(id: &str, kind: &str) -> ControlConfig {
+    ControlConfig {
+        id: id.into(),
+        name: format!("Name {id}"),
+        kind: kind.into(),
+        chip: "demo".into(),
+        ..ControlConfig::default()
+    }
+}
+
+impl Peer {
+    /// CONNECT (returned) → CONNACK.
+    async fn accept_connect(&mut self) -> rumqttc::Connect {
+        let connect = match self.next().await {
+            Packet::Connect(connect) => connect,
+            other => panic!("expected CONNECT, got {other:?}"),
+        };
+        self.write(Packet::ConnAck(ConnAck::new(
+            ConnectReturnCode::Success,
+            false,
+        )))
+        .await;
+        connect
+    }
+
+    /// SUBSCRIBE → SUBACK; the topics, sorted.
+    async fn accept_subscribe(&mut self) -> Vec<String> {
+        match self.next().await {
+            Packet::Subscribe(subscribe) => {
+                let codes = subscribe
+                    .filters
+                    .iter()
+                    .map(|filter| SubscribeReasonCode::Success(filter.qos))
+                    .collect();
+                self.write(Packet::SubAck(SubAck::new(subscribe.pkid, codes)))
+                    .await;
+                let mut topics: Vec<String> = subscribe
+                    .filters
+                    .into_iter()
+                    .map(|filter| filter.path)
+                    .collect();
+                topics.sort();
+                topics
+            }
+            other => panic!("expected SUBSCRIBE, got {other:?}"),
+        }
+    }
+
+    /// The next PUBLISH, acknowledged: topic, payload and retain flag.
+    async fn published_retained(&mut self) -> (String, String, bool) {
+        match self.next().await {
+            Packet::Publish(publish) => {
+                if publish.qos != QoS::AtMostOnce {
+                    self.write(Packet::PubAck(PubAck::new(publish.pkid))).await;
+                }
+                (
+                    publish.topic,
+                    String::from_utf8(publish.payload.to_vec()).unwrap(),
+                    publish.retain,
+                )
+            }
+            other => panic!("expected PUBLISH, got {other:?}"),
+        }
+    }
+
+    /// PUBLISHes until `topic` comes, all retained; topic → payload.
+    async fn published_until(&mut self, topic: &str) -> Vec<(String, String)> {
+        let mut seen = Vec::new();
+        loop {
+            let (got, payload, retain) = self.published_retained().await;
+            assert!(retain, "{got} is retained");
+            let last = got == topic;
+            seen.push((got, payload));
+            if last {
+                return seen;
+            }
+        }
+    }
+
+    async fn command(&mut self, topic: &str, payload: &str, retain: bool) {
+        let mut publish = Publish::new(topic, QoS::AtMostOnce, payload);
+        publish.retain = retain;
+        self.write(Packet::Publish(publish)).await;
+    }
+}
+
+#[tokio::test]
+async fn own_controls_are_announced_follow_commands_and_go_offline() {
+    let broker = FakeBroker::bind().await;
+    let hub = hub(&[
+        demo("licht", "switch"),
+        demo("fan", "slider"),
+        entry("awning", "switch", "car/awning/set", Some("car/awning")),
+        demo("mit leer", "switch"),
+    ]);
+    let config = MqttConfig {
+        broker: Some(broker.address()),
+        client_id: Some("jeep".into()),
+        publish_controls: true,
+        base_topic: Some("test/car".into()),
+        ..MqttConfig::default()
+    };
+    let mqtt = start(&config, Arc::clone(&hub), QUICK).expect("publish_controls connects");
+
+    let mut peer = broker.accept().await;
+    let connect = peer.accept_connect().await;
+    let will = connect.last_will.expect("a last will");
+    assert_eq!(will.topic, "test/car/availability");
+    assert_eq!(will.message.as_ref(), b"offline");
+    assert!(will.retain);
+    assert_eq!(
+        peer.accept_subscribe().await,
+        ["car/awning", "test/car/fan/set", "test/car/licht/set"],
+        "the state topic of the mqtt control and our command topics"
+    );
+    let announced = peer.published_until("test/car/availability").await;
+    let topics: Vec<&str> = announced.iter().map(|(topic, _)| topic.as_str()).collect();
+    assert_eq!(
+        topics,
+        [
+            "homeassistant/switch/jeep/licht/config",
+            "test/car/licht/state",
+            "test/car/licht/availability",
+            "homeassistant/number/jeep/fan/config",
+            "test/car/fan/state",
+            "test/car/fan/availability",
+            "test/car/availability",
+        ],
+        "neither the mqtt control nor the one with a space in its id"
+    );
+    let payload = |topic: &str| {
+        announced
+            .iter()
+            .find(|(seen, _)| seen == topic)
+            .map(|(_, payload)| payload.clone())
+            .unwrap()
+    };
+    assert_eq!(payload("test/car/licht/state"), "OFF");
+    assert_eq!(payload("test/car/fan/availability"), "online");
+    assert_eq!(payload("test/car/availability"), "online");
+    let config: serde_json::Value =
+        serde_json::from_str(&payload("homeassistant/switch/jeep/licht/config")).unwrap();
+    assert_eq!(config["command_topic"], "test/car/licht/set");
+
+    // A command goes through the hub like a touch, and its state comes back.
+    peer.command("test/car/licht/set", "ON", false).await;
+    until(&hub, "the command switches", |hub| {
+        hub.state("licht").unwrap().value == Value::On(true)
+    })
+    .await;
+    assert_eq!(
+        peer.published_until("test/car/licht/availability").await,
+        [
+            ("test/car/licht/state".to_owned(), "ON".to_owned()),
+            (
+                "test/car/licht/availability".to_owned(),
+                "online".to_owned()
+            ),
+        ]
+    );
+
+    // Retained and unreadable commands are not followed: the next thing
+    // published is the slider's state, nothing for the switch before it.
+    peer.command("test/car/licht/set", "OFF", true).await;
+    peer.command("test/car/licht/set", "toggle", false).await;
+    peer.command("test/car/fan/set", "42.0", false).await;
+    assert_eq!(
+        peer.published_retained().await,
+        ("test/car/fan/state".into(), "42".into(), true)
+    );
+    assert_eq!(hub.state("licht").unwrap().value, Value::On(true));
+    assert_eq!(hub.state("fan").unwrap().value, Value::Level(42));
+    peer.published_until("test/car/fan/availability").await;
+
+    // A touch on the page shows at the broker as well.
+    hub.set("licht", Value::On(false)).unwrap();
+    assert_eq!(
+        peer.published_retained().await,
+        ("test/car/licht/state".into(), "OFF".into(), true)
+    );
+    peer.published_until("test/car/licht/availability").await;
+
+    // Goodbye: offline (retained), then DISCONNECT.
+    mqtt.go_offline();
+    assert_eq!(
+        peer.published_retained().await,
+        ("test/car/availability".into(), "offline".into(), true)
+    );
+    match peer.next().await {
+        Packet::Disconnect => {}
+        other => panic!("expected DISCONNECT, got {other:?}"),
+    }
+    drop(peer);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), broker.listener.accept())
+            .await
+            .is_err(),
+        "no reconnect after going offline"
+    );
+    mqtt.abort();
+}
+
+#[tokio::test]
+async fn announced_controls_are_announced_again_after_a_reconnect() {
+    let broker = FakeBroker::bind().await;
+    let hub = hub(&[demo("licht", "switch")]);
+    let config = MqttConfig {
+        broker: Some(broker.address()),
+        client_id: Some("jeep".into()),
+        publish_controls: true,
+        ..MqttConfig::default()
+    };
+    let mqtt = start(&config, Arc::clone(&hub), QUICK).expect("connects");
+    let mut peer = broker.accept().await;
+    peer.accept_connect().await;
+    assert_eq!(peer.accept_subscribe().await, ["carnine/jeep/licht/set"]);
+    peer.published_until("carnine/jeep/availability").await;
+
+    // Set while the broker is gone: the state at the reconnect is the new one.
+    drop(peer);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    hub.set("licht", Value::On(true)).unwrap();
+    let mut peer = broker.accept().await;
+    peer.accept_connect().await;
+    peer.accept_subscribe().await;
+    let again = peer.published_until("carnine/jeep/availability").await;
+    assert!(
+        again.contains(&("carnine/jeep/licht/state".into(), "ON".into())),
+        "{again:?}"
+    );
+    assert!(again
+        .iter()
+        .any(|(topic, _)| topic == "homeassistant/switch/jeep/licht/config"));
+    mqtt.abort();
+}

@@ -41,6 +41,7 @@ mod install_settings;
 mod licenses;
 mod media_player;
 mod mqtt;
+mod mqtt_discovery;
 mod navigation;
 mod power_supply;
 #[cfg(test)]
@@ -2318,7 +2319,7 @@ async fn run() -> Result<()> {
     }
     // Controls with chip "mqtt" talk to the broker of [mqtt] (#134); the
     // connection retries on its own and greys them out while it is gone.
-    let _mqtt = mqtt::start(
+    let mqtt = mqtt::start(
         &configuration.mqtt,
         Arc::clone(&control_hub),
         mqtt::Retry::default(),
@@ -2509,6 +2510,10 @@ async fn run() -> Result<()> {
             }
             audio_volume.shutdown();
             control_hub.shut_down();
+            // Announced controls show "offline" at the broker, not stale.
+            if let Some(mqtt) = &mqtt {
+                mqtt.go_offline();
+            }
             // Open streams end with UNAVAILABLE, so the server need not wait
             // for the frontend to hang up (it never does by itself).
             stream_stop.stop();
