@@ -944,7 +944,7 @@ The `PCM` control on an HDMI card does not come from the driver, which has
 no mixer: `/usr/share/alsa/cards/vc4-hdmi.conf` (package `libasound2-data`)
 builds the card's `default` device as plug → softvol `PCM` → IEC958, since
 vc4 only accepts `IEC958_SUBFRAME_LE` (see
-[20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+[20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 No own `asound.conf` is needed for it. Two catches:
 
 - The softvol control only exists once the device has been opened. At boot
@@ -1191,7 +1191,7 @@ up to 31 % are the speech synthesis), ffmpeg 6.9 % (5.7–8.6 %), 31–39 °C,
 breaks off, because pause is silence inside the running AC-3 stream. That
 fits the finding that the pop comes from the Waveshare panel losing the HDMI
 carrier, not from the Pi
-([20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+([20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 
 On jeep-pi the panel runs with an EDID override that joins the 1024×600
 timings of the 7H to the audio block of the splitter
