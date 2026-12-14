@@ -117,6 +117,13 @@ Use SQLite for local data storage, with synchronization logic for online reconci
 resume state, UI state and navigation state (`database.rs`, schema 6). There
 is no online reconciliation yet, since nothing is fetched from the network.
 
+**Update (December 2026):** Schema 18. Besides the above, SQLite now keeps
+the driver settings: camera (`camera_settings`), switches and sliders
+(`control_state`), Bluetooth on/off (`bluetooth_state`), voice and lane
+display (in `navigation_state`). A database newer than the backend is
+refused, so a downgrade does not touch it. Still no online reconciliation
+(see ADR-023).
+
 ---
 
 ## ADR-005: Real-time Data Streaming - gRPC Streaming for Vehicle Telemetry
@@ -209,6 +216,21 @@ Use TOML files for configuration storage. The versioned template is located at `
 - The current update service persists changes atomically and reports that a restart is required
 - The frontend remains independent of the file format and filesystem path
 - Secrets are not stored in the versioned configuration template
+
+**Update (December 2026):** The general update service is gone:
+`UpdateConfiguration` was removed on 2026-11-20 (#192), because no client used
+it and it wrote back empty the sections its message did not carry. What
+stands today:
+- TOML holds only *installation values* (set once per car). The expert page
+  changes them with `ConfigService.SaveInstallSettings` (#138): it needs the
+  exit password, checks the whole configuration with the new values, writes
+  `config.d/99-ui.toml` and keeps the previous file as `99-ui.toml.bak`. The
+  values take effect when the backend starts again; there is no hot reload.
+  A `99-ui.toml` that would not start the backend is left out at start.
+- *Driver settings* (camera, voice, controls, Bluetooth, page and language)
+  are not TOML; each service saves them in SQLite (ADR-004).
+- The exit password is written by `SystemService.SetExitPassword` to
+  `config.d/30-exit-password.toml` (Argon2id hash).
 
 ---
 
@@ -373,6 +395,11 @@ Flutter frontend must display multiple screens (navigation, media, settings, dia
 
 **Decision:**
 Use Flutter's widget composition model with a state management approach (Provider pattern or similar). Keep UI stateless where possible; manage shared state centrally.
+
+**Update (December 2026):** No state management package was adopted. Each
+feature has its own controller built on Flutter's `ChangeNotifier`
+(e.g. `player_controller.dart`, `bluetooth_controller.dart`), and the widgets
+listen to it.
 
 **Rationale:**
 - **Widget composition**: Declarative UI; changes naturally flow from state updates
@@ -655,8 +682,11 @@ rules above changed in the code:
   stop and removal and `AUDIO_DECODER_STOPPED`. Since v0.9.4 a missing output
   is a state, not an error: `AUDIO_OUTPUT_UNAVAILABLE` (a new stream starts
   with it instead of `AUDIO_READY`) until `AUDIO_OUTPUT_AVAILABLE` (#56);
-  `AUDIO_ERROR` is no longer sent. Interruption and ducking are not
-  implemented.
+  `AUDIO_ERROR` is no longer sent. *Update (December 2026):* ducking is
+  built. Turn announcements play over the music and the phone, which go down
+  meanwhile (ADR-025, docs/26); a new announcement fades out the one it
+  replaces (#234). With four channels the announcements play only in front.
+  The phone is a second, live source next to the own music (docs/28).
 - USB discovery (ADR-014), seek (#8), shuffle (#9) and a settings page exist;
   queue editing does not.
 
@@ -895,6 +925,14 @@ the one pinned in the emb workspace, not the one on `PATH`.
 - There is no rollback path any more: `main` builds with emb_cli too, and the
   flutter-pi packaging is gone.
 
+**Update (December 2026):** "No native plugin on the Pi" no longer holds.
+Embedder plugins are still disabled (`DISABLE_PLUGINS=ON`), but two platform
+views come in past emb: `video_grabber` (the reversing camera) and
+`ihs_maplibre_view` (the map drawn by MapLibre Native, #269, #270). Neither is
+an in-tree ivi-homescreen plugin, so `build_pi.sh` builds each against the
+same shell build emb used and puts it into the bundle's `lib/`. The MapLibre
+map is chosen with `CARNINE_MAP_RENDERER`; flutter_map stays the default.
+
 ---
 
 ## ADR-021: NavigationService - Routing, Position and Place Search in the Backend
@@ -971,7 +1009,7 @@ logic to protect.
 **Rationale:**
 - The library's data models already fit; the gRPC adapters in the frontend
   stay thin and hold no logic.
-- One source of routing and position keeps voice guidance (ADR-016/017) able
+- One source of routing and position keeps voice guidance (ADR-024/025) able
   to use the same route in the backend later.
 - Map-matching the replay avoids a demo where the arrow runs beside the line.
 
@@ -984,6 +1022,13 @@ logic to protect.
   not the data: about 7.5 GB come separately through `deploy_maps.sh`
   (`resources/debos/README.md`).
 - The example client `media_grpc_client` gets a command for every new RPC.
+
+**Update (December 2026):** Map data now comes as country packages
+(`carnine-install-maps`, #184, #187, #194); routes stay inside the installed
+countries (`navigation/border.rs`). All of DACH is about 31 GB. Besides FTS5,
+the place search has a typo-tolerant word index (`navigation/word_index.rs`,
+`fst`, #172). The clock comes from GPS (`navigation/clock.rs`); a DS3231 RTC
+is optional.
 
 ---
 
@@ -1039,6 +1084,13 @@ Backend caches all necessary data locally (SQLite) and syncs with remote service
 **Implementation note (v0.9.3):** The system is fully offline today: maps
 (MBTiles, read by the frontend) and routing (local Valhalla) are on the
 device, and there is no remote service to sync with yet.
+
+**Update (December 2026):** The first connection to the internet exists:
+traffic on German motorways from the Autobahn GmbH, fetched by the frontend
+every 5 minutes, and **off by default** (opt-in,
+403a845). It is not cached and not synced; without a network the route just
+has no traffic. "Cache with sync" as decided here was never built: everything
+the car PC needs is on the device, and nothing is synced.
 
 **Rationale:**
 - **Reliability**: System works without network; critical for in-vehicle use
