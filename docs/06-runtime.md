@@ -208,7 +208,7 @@ language chosen last (#30):
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
    meters the distance stays. The driver sets both in Options →
-   Karteneinstellungen → Karte, block "Spuranzeige" (#305, since 393caff,
+   Map settings → Map, block "Lane guidance" (#305, since 393caff,
    2026-12-07): small or large, from 500 m,
    1 km or 2 km. Each choice applies to the map at once, also during a route;
    a failed save goes back.
@@ -222,9 +222,10 @@ flow once CAN data exists:
 2. Data is processed and sent via gRPC to Frontend.
 3. UI Widgets update displays in real-time.
 
-### Scenario 5: Switching a Relay or a Slider (page "Technik")
+### Scenario 5: Switching a Relay or a Slider (page "Controls")
 
-The relays and outputs of the IO board are switched by the backend
+The driver operates the relays and outputs of the IO board on the page
+"Controls" (in the German UI "Technik"); the backend switches them
 (`ControlService`, `src/backend/src/controls.rs`). What an id means in
 hardware comes from `[[controls]]` in the configuration; the UI only knows
 id, name, type and state.
@@ -234,7 +235,7 @@ id, name, type and state.
    reset where a GPIO holds it, sets up its pins as outputs and puts the
    start values on them: the saved state from the table `control_state` for
    controls with `restore` (sliders by default), off otherwise.
-2. The page "Technik" calls `GetControls` and follows `StreamControlStates`,
+2. The page "Controls" calls `GetControls` and follows `StreamControlStates`,
    which starts with every state and then pushes each change, also those
    made by another client or by the backend itself.
 3. The driver taps a switch or moves a slider; the frontend calls
@@ -289,7 +290,7 @@ Runs for the whole lifetime of the backend, independent of any client:
    overheating.
 8. Controls with `boost_on_overheat = true` in `[[controls]]` (meant for the
    case fan) follow the same status: while the CPU is overheated they run at
-   full (on, 100 %), and the Technik page shows that. When the warning clears,
+   full (on, 100 %), and the Controls page shows that. When the warning clears,
    each gets its own value back. A value set during the warning is kept for
    afterwards; the boost itself is never stored, so after a restart during
    the warning the control starts with its own value and the next status
@@ -324,11 +325,11 @@ sequenceDiagram
     SD->>PL: plymouth-quit.service: quit --retain-splash
 ```
 
-### Sequence Diagram: Switching a Relay (page "Technik")
+### Sequence Diagram: Switching a Relay (page "Controls")
 
 ```mermaid
 sequenceDiagram
-    participant UI as Page "Technik"
+    participant UI as Page "Controls"
     participant GS as gRPC Server (ControlService)
     participant CH as ControlHub
     participant DB as SQLite (control_state)

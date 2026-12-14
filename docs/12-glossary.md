@@ -19,13 +19,13 @@ Key terms used throughout the architecture documentation.
 | **Flutter** | UI framework used for the frontend application in this project. |
 | **gRPC** | Typed RPC framework using Protocol Buffers, used for frontend-backend communication. |
 | **Heartbeat** | Periodic liveness signal between components to detect disconnects quickly. |
-| **I2C** | Two-wire bus; here it drives the MCP23017 of the IO board (relays of the page "Technik"). |
+| **I2C** | Two-wire bus; here it drives the MCP23017 of the IO board (relays of the page "Controls"). |
 | **IPC** | Inter-process communication between frontend and backend processes on the same device. |
 | **ivi-homescreen** | Flutter embedder that runs the frontend directly on DRM/KMS without a desktop (ADR-020). |
 | **KL15** | Terminal 15, the switched ignition line of the car; the power supply starts the Pi on it. |
 | **MapLibre Native** | Map renderer the frontend can use instead of flutter_map, as a platform view (`CARNINE_MAP_RENDERER`, #270). |
 | **MBTiles** | SQLite file with map tiles; the map is read from it on the device, no network needed. |
-| **MCP23017** | 16-pin I²C port expander on the IO board; its pins switch the relays of the page "Technik". |
+| **MCP23017** | 16-pin I²C port expander on the IO board; its pins switch the relays of the page "Controls". |
 | **NMEA** | Text protocol of GPS receivers; the backend reads position and time from the GPS mouse in it. |
 | **OTA** | Over-the-air update mechanism for deploying software updates via network connection. |
 | **Protocol Buffers (Protobuf)** | Interface definition and binary serialization format used by gRPC. |
