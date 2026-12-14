@@ -1420,6 +1420,459 @@ ADR-019; issue #37 (start under ivi-homescreen)
 
 ---
 
+ADR-027 is taken by the update mechanism on `feature/ota` and comes with
+that branch.
+
+---
+
+## ADR-028: MapLibre Native as a Second Map Renderer, Platform Views Past emb
+
+**Status:** Accepted, implemented (#269, #270, 2026-12-02; part of 0.24.0).
+flutter_map stays the default; the switch in the settings is #261.
+
+**Context:**
+The map (local_map) draws its vector tiles with flutter_map and
+vector_map_tiles: tiles are rendered to images in Dart and turned with the
+map, in 45° steps for the labels (§8.11). local_map 0.13 can draw the same
+map with MapLibre Native instead, through the ivi-homescreen platform view
+of `ihs_maplibre_view`. Embedder plugins are disabled on the Pi
+(`DISABLE_PLUGINS=ON`, ADR-020), and that plugin is not in the
+ivi-homescreen tree, so emb leaves it out of the bundle. The reversing camera
+(`video_grabber`) had the same problem before.
+
+**Decision:**
+- The frontend can draw the map with MapLibre Native. `CARNINE_MAP_RENDERER`
+  chooses: `flutterMap` (default), `maplibre` or `auto`. With `maplibre` or
+  `auto`, local_map falls back to flutter_map by itself where the MapLibre
+  view cannot run, and logs why.
+- Platform views that are not ivi-homescreen plugins are built by
+  `build_pi.sh` against the same shell build emb used for the bundle, and go
+  into the bundle's `lib/`, which the start script puts on
+  `LD_LIBRARY_PATH`. This holds for `ihs_maplibre_view` (with the pinned
+  MapLibre Native libraries and the glyphs) and for `video_grabber`.
+
+**Rationale:**
+- A second renderer can be tried on the device without giving up the one
+  that runs; without the setting nothing changes.
+- Building the views beside emb keeps `DISABLE_PLUGINS=ON` and needs no fork
+  of ivi-homescreen. Building against the same shell build keeps the views
+  matching `libihs_shared.so.1`.
+
+**Consequences:**
+- Two renderers share one style and one set of tiles; a style change has to
+  work in both.
+- The frontend package grows by the MapLibre libraries and glyphs and
+  depends on `libglib2.0-0t64`; their licences ship in
+  `/usr/share/doc/carnine-frontend/maplibre-licenses.txt`.
+- An ivi-homescreen update has to be checked against both platform views.
+- Not decided yet: whether MapLibre becomes the default.
+
+**References:** [07 – Deployment](07-deployment.md) (map renderer),
+[08 – §8.11](08-crosscutting.md); ADR-020; #261, #269, #270
+
+---
+
+## ADR-029: Music from the Phone through the Backend's Own Mixer
+
+**Status:** Accepted, implemented (#225, PR #311, 2026-12-06; part of 0.24.0).
+Pairing with Secure Connections `on`, not `only`, since #333 (#327).
+
+**Context:**
+The driver wants to play music from the phone (Bluetooth A2DP) and control it
+from the car (AVRCP). The car PC already has one audio path: the backend's
+mixer, which lowers the music under announcements and feeds four speakers or
+the AC-3 chain (ADR-032). A phone stream played by a separate program
+(`bluealsa-aplay`) would bypass all of that.
+
+**Decision:**
+- BlueZ and bluez-alsa run on the image; the backend talks to BlueZ over
+  D-Bus (zbus) for pairing, trust and AVRCP, and serves `BluetoothService`.
+- The phone's audio is captured from bluez-alsa's ALSA PCM with the `alsa`
+  crate (cpal cannot open a device by name), paced to the mixer's clock
+  (buffer `[bluetooth] buffer_ms`, 500 ms) and
+  played through the backend's own mixer as a second source.
+  `bluealsa-aplay` is masked.
+- Pairing only in a window the driver opens, by comparing a six-digit code;
+  Just Works, PIN and passkey entry are refused. Services only for paired
+  phones and only A2DP and AVRCP. Bluetooth is off by default.
+- Between the sources the last one started wins; playing the own music sends
+  the phone `Stop` over AVRCP.
+
+**Rationale:**
+- One mixer means announcements, volume, four speakers and AC-3 work for the
+  phone exactly as for the own music.
+- Code comparison keeps strangers from pairing in a car park.
+
+**Consequences:**
+- The backend has to keep a live stream on its own clock in step with the
+  output: a pacer with a 500 ms buffer adjusts by at most 0.5 %.
+- Bluetooth is another attack surface and shares 2.4 GHz with the WLAN (11).
+- Without an adapter, or without bluetoothd, the backend runs on and reports
+  Bluetooth as unavailable.
+
+**References:** [28 – Music from the Phone](28-music-from-phone.md);
+#225, #311, #327, #333
+
+---
+
+## ADR-030: Controls - the Backend Switches the IO Board, the Power Supply Switches Itself
+
+**Status:** Accepted, implemented (ControlService; boost on overheating
+#70; reset on exit 902053e).
+
+**Context:**
+The car has consumers to switch (lights, pumps, the case fan) and an
+amplifier that must come on only when the car PC is ready. Some relays sit on
+the power supply board, which has its own firmware and its own reasons to
+switch (ignition, battery). It was not written down who switches what.
+
+**Decision:**
+- Switches and sliders for the driver are **controls** of the backend
+  (`ControlService`): switches are pins of an MCP23017 on I²C, sliders are
+  sysfs PWM channels; a `demo` chip only keeps the state. What an id means
+  in hardware comes from `[[controls]]`; the UI sees only id, name, type and
+  state. The display backlight is a hidden PWM control.
+- The backend keeps their state in SQLite (`control_state`), sets it again at
+  start where `restore` says so, retries a missing chip every 5 s, and puts
+  the chips into reset (all off) when it stops.
+- The **amplifier relay Rel3** on the power supply is switched by the
+  backend with the supply's commands `3` and `6`, tied to the supply's RUN
+  state and the UI being ready. The supply's other relays (the Pi's own
+  power) are switched by its firmware alone.
+
+**Rationale:**
+- One generic service lets the page grow from configuration, without code
+  for every consumer.
+- The Pi's own power must not depend on the Pi; the amplifier must, so it
+  never clicks or hums while the car PC starts or stops.
+
+**Consequences:**
+- A new chip type is a new binding in `controls.rs`.
+
+**References:** [05](05-building-block.md), [06 – Scenario 5](06-runtime.md),
+[23 – Power Supply](23-power-supply.md)
+
+---
+
+## ADR-031: Power Supply Link - Serial Protocol, Sign of Life, Announced Power-Off
+
+**Status:** Accepted, implemented (sign of life and state since v0.6.0,
+POWEROFF → shutdown e1aa949, Rel3 9730edf, service mode and `$` #232,
+`$` after the D-Bus #325; #36).
+
+**Context:**
+In the car the power supply AuPrV1_1 (later the CarNine motherboard) switches
+the Pi with the ignition and must cut a Pi that hangs, but must not cut one
+that is still writing to the SD card. It speaks a simple serial protocol of
+its own (firmware in `firmware/powersupply/`).
+
+**Decision:**
+- The backend owns the serial line (`/dev/powersupply`, USB serial or UART)
+  and sends the sign of life `+` once a second from the moment the line is
+  open. The supply's watchdog fires about 3 s after the last `+` and goes to
+  POWEROFF; the power goes 5 s later, which cannot be cancelled.
+- When the supply reports POWEROFF (ignition off, battery low), the backend
+  shuts the Pi down through logind.
+- When the Pi powers off by itself, the backend sends `$` as its last act, so
+  the supply keeps the power for 15 s instead of cutting it after the
+  watchdog. It asks systemd whether this is a power-off (not a reboot, not a
+  restart of the backend alone) and sends nothing when it cannot tell.
+- For maintenance the UI holds the supply in its service mode (`!`, watchdog
+  off) until `?`; the backend sends it again on every new connection.
+- systemd restarts a crashed backend after 1 s (`RestartSec=1`), well within
+  the watchdog.
+
+**Rationale:**
+- The backend already runs all the time and knows when the UI is up; a
+  separate daemon would be one more process to keep alive.
+- A wrong `$` on a restart would cut the power, so doubt means silence.
+
+**Consequences:**
+- The backend unit is ordered after `dbus.service`, or the question to
+  systemd on the way down fails and `$` never goes out (#36, 2026-12-11).
+- A backend that crashes five times within 10 s is given up by systemd; then
+  the watchdog cuts the Pi, and with the ignition on it starts again.
+
+**References:** [23 – Power Supply](23-power-supply.md); #36, #232, #325
+
+---
+
+## ADR-032: Audio Output - Card by Name, Four Channels, AC-3 Outside the Backend
+
+**Status:** Accepted, implemented (`output_card` #48 4c9a7ae, by name also
+with the AC-3 image #250/#254; four channels fdc3b66, AC-3 chain 037837a).
+
+**Context:**
+The Pi 4 has three sound cards (two HDMI, the jack), and which one becomes
+card 0 depends on module load order. Cars differ: the panel's speakers over
+HDMI, an amplifier on the jack, or front and rear speakers behind a 5.1
+decoder that takes multichannel sound only as AC-3.
+
+**Decision:**
+- The image fixes card 0 by its variant (`options snd slots=…`): HDMI0 for
+  `hdmi` and `hdmi-ac3`, the jack for `jack`. The installation can name
+  another card in `[audio] output_card`; the backend opens it by its
+  ALSA name, before any thread runs.
+- `[audio] channels = 4` (or 6) opens the output with front and rear
+  channels. The mixer plays announcements only in front and lowers the music
+  only there; `rear_percent` scales the rear.
+- AC-3 is made outside the backend: ALSA's default device leads through a
+  softvol control into the ALSA loopback, and `carnine-ac3.service` (ffmpeg)
+  encodes from there to HDMI. The image variant `hdmi-ac3` sets this up.
+- These are installation values: read at start, changed in the expert page
+  (ADR-035).
+
+**Rationale:**
+- A fixed card 0 makes the default work on every Pi of a variant without a
+  setting.
+- Encoding in a service keeps the backend's output plain PCM and the encoder
+  replaceable; the volume sits before the encoder, because a bitstream
+  cannot be scaled.
+
+**Consequences:**
+- `deploy_pi.sh` must not touch `/etc/asound.conf`, which belongs to the
+  AC-3 chain (#336).
+
+**References:** [07 – Audio output](07-deployment.md#audio-output),
+[20 – Media Backend Plan](20-media-backend-plan.md); #48, #250, #254, #336
+
+---
+
+## ADR-033: Traffic from the Internet, Opt-In
+
+**Status:** Accepted, implemented (403a845, 2026-11-15; switch in the
+settings #179).
+
+**Context:**
+Everything the car PC needs runs on the device (ADR-023). Traffic jams on
+the route are useful when a phone hotspot or WLAN is there. The Autobahn GmbH
+offers traffic messages for German motorways without a key.
+
+**Decision:**
+- The frontend fetches the messages itself, through local_map's
+  `AutobahnTrafficService`, every 5 minutes while a route is set, colours the
+  route and adds the delay to arrival and duration.
+- It is **off until the driver switches it on**; the backend only keeps the
+  switch (`traffic_enabled` in the UI state, schema 15).
+
+**Rationale:**
+- It is the first request that leaves the car, so it must not happen
+  without the driver's choice.
+- The map library already has the service; routing and the map stay
+  offline.
+
+**Consequences:**
+- Without a network the route has no traffic; nothing else changes.
+- Only German motorways; other countries need another source (TPEG is being
+  tried, see [17](17-ideas-roadmap.md)).
+- 08 lists it, with NTP, as the outgoing connections.
+
+**References:** [06 – Scenario 3d](06-runtime.md), ADR-023; #179
+
+---
+
+## ADR-034: Routing Packages per Country, Routes Kept Inside Them
+
+**Status:** Accepted, implemented (#184, #187 in 0.22.0; #194 2026-11-20).
+
+**Context:**
+One Valhalla extract for the whole area is large (all of DACH about 31 GB
+with the map) and the same for every device. Testers should install only the
+countries they drive in, from a USB stick or a share, without a development
+machine.
+
+**Decision:**
+- Valhalla's tiles are cut per country along the Geofabrik border
+  (`routing-<land>` packages); tiles at a border go into both neighbours.
+  `carnine-install-maps` merges the installed countries into one
+  `valhalla_tiles.tar`, which Valhalla reads like a whole-area extract. All
+  countries must come from the same build.
+- A route that leaves the installed countries is computed again with thin
+  rings along the border passed to Valhalla as `exclude_polygons`
+  (`navigation/border.rs`).
+
+**Rationale:**
+- Large Valhalla tiles carry the neighbours' main roads; without the
+  exclusion, Berlin–Vienna with Germany and Austria installed ran through the
+  Czech Republic, where the device has no map.
+- Excluding only where the route left costs next to nothing; sending all
+  rings with every route cost 1.3 s on a Pi 4.
+
+**Consequences:**
+- Adding or removing a country rewrites the tar and needs room for a second
+  copy meanwhile.
+- Map tiles and the names database stay one package per area.
+
+**References:** [07 – Deployment](07-deployment.md) (routing by country),
+ADR-021; #184, #187, #194
+
+---
+
+## ADR-035: Installation Values on an Expert Page, Behind the Exit Password
+
+**Status:** Accepted, implemented (#138, #192 2026-11-20; texts in the UI
+language #217; exit password #51).
+
+**Context:**
+Some values are set once per car (audio output, reverse gear source, power
+supply). Changing them meant SSH and a TOML drop-in. `UpdateConfiguration`
+could write the whole configuration but no client used it, and it wrote back
+empty the sections its message did not carry.
+
+**Decision:**
+- The backend describes the values the page may change in a schema
+  (`install_settings.rs`); the page builds its fields from it and knows no
+  key itself. Texts come in the UI's language.
+- `SaveInstallSettings` needs the exit password, checks the whole
+  configuration with the new values and writes nothing if it would not
+  start; otherwise it writes `config.d/99-ui.toml` and keeps the previous
+  file as `.bak`. The values take effect at the next start.
+- A `99-ui.toml` that would not start the backend is left out at start.
+- `UpdateConfiguration` is removed.
+- The exit password ("Exit" and the expert page) is kept as an Argon2id hash;
+  a changed one goes into `config.d/30-exit-password.toml`.
+
+**Rationale:**
+- A schema in the backend keeps validation in one place and lets a new
+  value appear without a frontend change.
+- A drop-in of its own survives a deployment and can simply be deleted.
+- A wrong value must never keep the car PC from starting.
+
+**Consequences:**
+- Driver settings stay out of TOML (SQLite, ADR-004); lists such as
+  `[[controls]]` stay in the files.
+- Secrets are never part of the schema.
+
+**References:** [08 – §8.6](08-crosscutting.md), ADR-007; #51, #138, #192, #217
+
+---
+
+## ADR-036: Reverse Gear as One Status, Camera Picture in the Frontend
+
+**Status:** Accepted; GPIO and demo source implemented (907f85b,
+2026-11-20), CAN source open (#137). Camera settings #79.
+
+**Context:**
+In reverse the screen should show the reversing camera at once and go back
+afterwards. Where the signal comes from depends on the car: a reversing
+light through an optocoupler on a GPIO, later CAN.
+
+**Decision:**
+- The backend turns every source into one status `IN`/`OUT`/`UNKNOWN`
+  (`SystemService.Get/StreamReverseGear`). `[reverse_gear] source` chooses
+  `gpio`, `demo` or `none`; `can` is refused until the adapter is known. A
+  line that cannot be read is `UNKNOWN`, never `OUT`.
+- The frontend switches to the camera page while the gear is in. The picture
+  comes from the `video_grabber` platform view, which reads the V4L2 device
+  itself; the backend only keeps the camera settings (`CameraService`) and
+  lists the devices.
+- The grabber prefers UYVY, then MJPEG/JPEG, then YUYV.
+
+**Rationale:**
+- One status keeps the frontend the same for every car.
+- Video never passes through gRPC; the frame path stays short.
+
+**Consequences:**
+- `SetReverseGear` works only with the demo source, so no client can
+  overrule the car.
+- Some old webcams (`gspca`) freeze the Pi and are not supported.
+
+**References:** [07 – Deployment](07-deployment.md) (camera, reverse gear),
+[24 – CAN Adapter](24-can-adapter-mcp2515.md); ADR-028; #79, #137, #191
+
+---
+
+## ADR-037: System Time from GPS, or from a DS3231 Module
+
+**Status:** Accepted, implemented (`navigation/clock.rs`; DS3231 in the
+image, tried 2026-10-10/11).
+
+**Context:**
+The Pi has no battery-backed clock, and in the car there is usually no
+network for NTP. Logs, tracks and the clock on the screen need the right
+time.
+
+**Decision:**
+- The image loads the driver for an optional DS3231 module on I²C; with it
+  the kernel sets the clock at boot.
+- Without it, with `set_system_clock = true`, the backend sets the clock from
+  the first valid GPS fix: only while the kernel reports it as not
+  synchronized, only when more than 2 s off, once per start. The unit grants
+  `CAP_SYS_TIME` for this.
+- NTP always wins when a network is there.
+
+**Rationale:**
+- GPS is there anyway for navigation; the module covers the time before the
+  first fix.
+
+**Consequences:**
+- Without module and fix, the time is the one saved at the last shutdown.
+- The replay source never sets the clock.
+
+**References:** [07 – Clock without network](07-deployment.md#clock-without-network),
+ADR-021
+
+---
+
+## ADR-038: Licence Texts Served by the Backend
+
+**Status:** Accepted, implemented (#123, 0.24.0).
+
+**Context:**
+Whatever is passed on (images, devices at the trade fair) must carry the
+licence texts of the software in it, and a source offer for GPL/LGPL parts.
+The packages install their texts under `/usr/share/doc`; the frontend should
+not need to know these paths.
+
+**Decision:**
+- The packages carry complete `copyright` files (the backend's Rust crates
+  generated at build time, ivi-homescreen, MapLibre, Valhalla, the voice) and
+  the image a source offer.
+- `SystemService.GetLicenses` reads a fixed list of these files and hands
+  them out; a missing file is left out. The frontend adds its own Flutter and
+  Dart licences and shows all under Settings → System → Licences.
+
+**Rationale:**
+- The backend reads files on the device anyway; the UI stays independent of
+  packaging.
+
+**Consequences:**
+- A new package with its own licence needs an entry in `licenses.rs`.
+
+**References:** [07 – Deployment](07-deployment.md) (licences); #123
+
+---
+
+## ADR-039: A Linux Desktop as a Second Place to Run
+
+**Status:** Accepted, implemented (`run_linux.sh`, #287, 6479c3d,
+2026-12-04; CI `run-linux.yml`).
+
+**Context:**
+Building for the Pi needs the emb workspace, ivi-homescreen and a device.
+Others who want to try or develop CarNine have a normal Linux PC.
+
+**Decision:**
+`./run_linux.sh` builds and runs CarNine on an x86_64 Debian 13 desktop: the
+backend natively, the frontend as a GTK window of 1024×600. Nothing is
+installed, no service is set up, no root is needed. A CI job checks that the
+script keeps working.
+
+**Rationale:**
+- A low entry: one script, the distribution's packages plus Rust and
+  Flutter.
+
+**Consequences:**
+- The desktop runs the Flutter Linux runner, not ivi-homescreen. Left out
+  compared with the car: routing (no Valhalla), the MapLibre map, the
+  reversing camera, spoken announcements and the hardware (GPS mouse, power
+  supply, Bluetooth).
+- Release testing stays on the Raspberry Pi 4.
+
+**References:** [07 – §3.5](07-deployment.md); #287
+
+---
+
 ## Decision Rationale Summary
 
 These decisions collectively create a system that is:
