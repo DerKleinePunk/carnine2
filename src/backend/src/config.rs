@@ -714,8 +714,7 @@ pub enum ReverseGearSource {
     Gpio,
     /// Set over gRPC (`SetReverseGear`), for WSL and the trade fair.
     Demo,
-    /// A CAN message. Not built yet: it waits for the CAN adapter of the
-    /// car, so `validate` refuses it.
+    /// One bit field of a CAN message on a SocketCAN interface.
     Can,
 }
 
@@ -747,7 +746,31 @@ pub struct ReverseGearConfig {
     /// pulls it to ground.
     pub active_low: bool,
     pub bias: GpioBias,
+    /// SocketCAN interface, e.g. `can0` (MCP2515, docs/24).
+    pub can_interface: String,
+    /// Identifier of the message that carries the gear. No default: it
+    /// depends on the car, so `source = "can"` needs it.
+    pub can_id: Option<u32>,
+    /// `can_id` is a 29-bit extended identifier.
+    pub can_extended: bool,
+    /// Data byte (0..7) that holds the gear.
+    pub can_byte: Option<u8>,
+    /// Bits of `can_byte` that matter.
+    pub can_mask: Option<u8>,
+    /// `can_byte & can_mask == can_value` means the gear is in.
+    pub can_value: Option<u8>,
+    /// No matching message for this long makes the gear unknown.
+    pub timeout_ms: u32,
 }
+
+/// Bounds of `reverse_gear.timeout_ms`: below that a normal gap between two
+/// messages would already count as lost, above it a pulled plug is noticed
+/// too late.
+pub const MIN_REVERSE_GEAR_TIMEOUT_MS: u32 = 50;
+pub const MAX_REVERSE_GEAR_TIMEOUT_MS: u32 = 10_000;
+
+/// Longest network interface name Linux takes (IFNAMSIZ minus the NUL).
+const MAX_INTERFACE_NAME: usize = 15;
 
 /// Longest debounce `[reverse_gear]` accepts; anything slower would make the
 /// camera page come late.
@@ -762,6 +785,13 @@ impl Default for ReverseGearConfig {
             gpio_line: None,
             active_low: true,
             bias: GpioBias::PullUp,
+            can_interface: "can0".to_string(),
+            can_id: None,
+            can_extended: false,
+            can_byte: None,
+            can_mask: None,
+            can_value: None,
+            timeout_ms: 500,
         }
     }
 }
@@ -788,11 +818,75 @@ impl ReverseGearConfig {
                 }
                 Ok(())
             }
-            ReverseGearSource::Can => anyhow::bail!(
-                "reverse_gear.source = \"can\" is not supported yet; it comes with the \
-                 CAN adapter (#137). Use \"gpio\" or \"none\""
-            ),
+            ReverseGearSource::Can => self.validate_can(),
         }
+    }
+
+    fn validate_can(&self) -> Result<()> {
+        let name = &self.can_interface;
+        if name.is_empty()
+            || name.len() > MAX_INTERFACE_NAME
+            || name.contains(['/', '\0'])
+            || name.chars().any(char::is_whitespace)
+        {
+            anyhow::bail!(
+                "reverse_gear.can_interface must be a network interface name of 1 to \
+                 {MAX_INTERFACE_NAME} characters, e.g. \"can0\", not {name:?}"
+            );
+        }
+        let Some(id) = self.can_id else {
+            anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_id \
+                 (the identifier of the message, it depends on the car)"
+            );
+        };
+        let (max_id, kind) = if self.can_extended {
+            (0x1FFF_FFFF, "an extended (29-bit)")
+        } else {
+            (0x7FF, "a standard (11-bit)")
+        };
+        if id > max_id {
+            anyhow::bail!(
+                "reverse_gear.can_id {id:#X} is too large for {kind} identifier \
+                 (at most {max_id:#X}; set can_extended = true for 29 bits)"
+            );
+        }
+        match self.can_byte {
+            None => {
+                anyhow::bail!("reverse_gear.source = \"can\" needs reverse_gear.can_byte (0 to 7)")
+            }
+            Some(byte) if byte > 7 => {
+                anyhow::bail!("reverse_gear.can_byte must be between 0 and 7, not {byte}")
+            }
+            Some(_) => {}
+        }
+        let mask = match self.can_mask {
+            None | Some(0) => anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_mask, the bits of \
+                 can_byte that hold the gear (not 0)"
+            ),
+            Some(mask) => mask,
+        };
+        let Some(value) = self.can_value else {
+            anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_value \
+                 (can_byte & can_mask == can_value means the gear is in)"
+            );
+        };
+        if value & !mask != 0 {
+            anyhow::bail!(
+                "reverse_gear.can_value {value:#04X} has bits outside can_mask {mask:#04X}, \
+                 so the gear could never be in"
+            );
+        }
+        if !(MIN_REVERSE_GEAR_TIMEOUT_MS..=MAX_REVERSE_GEAR_TIMEOUT_MS).contains(&self.timeout_ms) {
+            anyhow::bail!(
+                "reverse_gear.timeout_ms must be between {MIN_REVERSE_GEAR_TIMEOUT_MS} and \
+                 {MAX_REVERSE_GEAR_TIMEOUT_MS}, not {}",
+                self.timeout_ms
+            );
+        }
+        Ok(())
     }
 }
 
@@ -1634,10 +1728,10 @@ mod tests {
         config.reverse_gear.debounce_ms = 0;
         assert!(config.validate().is_ok());
 
-        // CAN waits for the adapter and says so.
+        // CAN needs the message: id, byte, mask and value depend on the car.
         config.reverse_gear.source = ReverseGearSource::Can;
         let error = config.validate().unwrap_err().to_string();
-        assert!(error.contains("not supported yet"), "{error}");
+        assert!(error.contains("can_id"), "{error}");
 
         let section: ReverseGearConfig = toml::from_str(
             "source = \"gpio\"\ngpio_line = 26\nbias = \"pull_down\"\nactive_low = false",
@@ -1661,6 +1755,76 @@ mod tests {
         let none: ReverseGearConfig =
             toml::from_str("bias = \"none\"").expect("drop-in should parse");
         assert_eq!(none.bias, GpioBias::None);
+    }
+
+    #[test]
+    fn the_can_source_checks_every_value_it_needs() {
+        use super::{ReverseGearConfig, ReverseGearSource};
+        // Made-up message: id 0x123, bit 0 of byte 2.
+        let valid = ReverseGearConfig {
+            source: ReverseGearSource::Can,
+            can_id: Some(0x123),
+            can_byte: Some(2),
+            can_mask: Some(0x01),
+            can_value: Some(0x01),
+            ..ReverseGearConfig::default()
+        };
+        assert!(valid.validate().is_ok());
+        assert_eq!(valid.can_interface, "can0");
+        assert_eq!(valid.timeout_ms, 500);
+
+        let fails = |change: &dyn Fn(&mut ReverseGearConfig), needle: &str| {
+            let mut config = valid.clone();
+            change(&mut config);
+            let error = config.validate().expect_err(needle).to_string();
+            assert!(error.contains(needle), "{needle}: {error}");
+        };
+        fails(&|c| c.can_id = None, "can_id");
+        fails(&|c| c.can_id = Some(0x800), "too large");
+        fails(&|c| c.can_byte = None, "can_byte");
+        fails(&|c| c.can_byte = Some(8), "between 0 and 7");
+        fails(&|c| c.can_mask = None, "can_mask");
+        fails(&|c| c.can_mask = Some(0), "can_mask");
+        fails(&|c| c.can_value = None, "can_value");
+        fails(&|c| c.can_value = Some(0x02), "outside can_mask");
+        fails(&|c| c.can_interface = String::new(), "can_interface");
+        fails(&|c| c.can_interface = "can0 ".to_string(), "can_interface");
+        fails(
+            &|c| c.can_interface = "a-very-long-name0".to_string(),
+            "can_interface",
+        );
+        fails(&|c| c.timeout_ms = 49, "timeout_ms");
+        fails(&|c| c.timeout_ms = 10_001, "timeout_ms");
+
+        // 29 bits only with can_extended; the value 0 with a mask is "bit clear".
+        let mut config = valid.clone();
+        config.can_id = Some(0x1FFF_FFFF);
+        assert!(config.validate().is_err());
+        config.can_extended = true;
+        assert!(config.validate().is_ok());
+        config.can_id = Some(0x2000_0000);
+        assert!(config.validate().is_err());
+        let mut config = valid.clone();
+        config.can_value = Some(0);
+        config.timeout_ms = 50;
+        assert!(config.validate().is_ok());
+        config.timeout_ms = 10_000;
+        assert!(config.validate().is_ok());
+
+        // Hex literals as a drop-in writes them.
+        let section: ReverseGearConfig = toml::from_str(
+            "source = \"can\"\ncan_interface = \"vcan0\"\ncan_id = 0x123\ncan_byte = 2\n\
+             can_mask = 0x0C\ncan_value = 0x04\ntimeout_ms = 1000",
+        )
+        .expect("drop-in should parse");
+        assert_eq!(section.source, ReverseGearSource::Can);
+        assert_eq!(section.can_interface, "vcan0");
+        assert_eq!(section.can_id, Some(0x123));
+        assert_eq!(section.can_mask, Some(0x0C));
+        assert_eq!(section.can_value, Some(0x04));
+        assert_eq!(section.timeout_ms, 1000);
+        assert!(!section.can_extended);
+        assert!(section.validate().is_ok());
     }
 
     #[test]

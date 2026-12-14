@@ -45,6 +45,7 @@ mod power_supply;
 #[cfg(test)]
 mod queue_playback_tests;
 mod reverse_gear;
+mod reverse_gear_can;
 mod serial_line;
 mod server_transport;
 mod size_capped_log;
