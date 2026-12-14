@@ -37,11 +37,11 @@ What the backend does when a part fails, as built:
 
 ### Authentication and Authorization
 - **On-device IPC**: Frontend/backend over Unix domain socket; no user login flow on the device itself
-- **Socket access**: the socket `/run/carnine/carnine.sock` has mode `0600` and lies in a directory only the user `carnine` can enter (`RuntimeDirectoryMode=0700`); only the backend's user can talk to it. The TCP listener (`tcp_fallback`, for development) has no authentication and is off by default
+- **Socket access**: the socket `/run/carnine/carnine.sock` has mode `0600` and lies in a directory only the user `carnine` can enter (`RuntimeDirectoryMode=0700`); only the backend's user can talk to it. The TCP listener (`[server] tcp_address`, for development) has no authentication and is off by default
 - **Exit password**: "Beenden" and the expert page ask for a password; the backend keeps only its Argon2id hash
 - **Network endpoints**: the backend opens no network endpoint of its own today. A rule for remote control from the LAN (authentication, only from the local network) is a goal, not built
 - **Network Security, as the image ships**: there is no firewall; SSH is on with password login for the user `pi` (the image warns about the default password); avahi announces the device in the LAN. Hardening is an open risk (11)
-- **Outgoing**: the only connection to the internet is the optional traffic feed of the Autobahn GmbH, off by default
+- **Outgoing**: the clock sync (systemd-timesyncd, NTP) when a network is there, and the optional traffic feed of the Autobahn GmbH (off by default, fetched by the frontend)
 - **OTA Updates** (planned, not implemented): Signed packages
 - **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections on (not `only`, #327); services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
