@@ -49,6 +49,8 @@ the power-cycle test of #36 is done.
   (#134, built on `feature/mqtt` and `feature/mqtt-discovery`)
 - **Phone:** calls over HFP (#226); pairing over BLE with a code (#71)
 - **Camera:** the Somagic grabber (#160)
+- **Traffic offline:** messages over DAB+ (TPEG) with the RTL-SDR stick,
+  on the map first, later in routing (#344)
 - **Voice control:** microphone, command parser and UI (#15, #17, #18;
   ADR-024)
 - **User interface:** a notification area visible on every page (#24), the
@@ -58,7 +60,6 @@ the power-cycle test of #36 is done.
 
 ## Ideas without an issue
 
-- **Traffic beyond German motorways:** TPEG is being tried as a source.
 - **Media:** settings for media folders and resume mode in the UI; queue
   editing; M3U import and export; party mode; gapless playback; equalizer;
   video; separate volume groups; recognising moved files by content.

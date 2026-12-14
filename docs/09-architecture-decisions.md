@@ -1663,8 +1663,8 @@ offers traffic messages for German motorways without a key.
 
 **Consequences:**
 - Without a network the route has no traffic; nothing else changes.
-- Only German motorways; other countries need another source (TPEG is being
-  tried, see [17](17-ideas-roadmap.md)).
+- Only German motorways; other countries, and the car without internet, need
+  another source: traffic over DAB+ (TPEG) is planned in #344.
 - 08 lists it, with NTP, as the outgoing connections.
 
 **References:** [06 – Scenario 3d](06-runtime.md), ADR-023; #179
