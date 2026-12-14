@@ -86,7 +86,7 @@ The deployment architecture emphasizes reliability and minimal resource consumpt
     below the bearable 30 %.
   - Channel 1 is for the backlight of a display modified for it (Waveshare
     7H: a resistor out, its pad to GPIO 19); no test unit has that yet. The
-    options set it (SystemService `GetDisplayBrightness` /
+    settings set it (SystemService `GetDisplayBrightness` /
     `SetDisplayBrightness`), it never goes below `min_percent` (10 %), and it
     stays on when the backend exits. Until the backend runs, such a display
     stays dark.
@@ -216,7 +216,7 @@ Tested in WSL against the real backend, and on carnine-pc (Pi 4) on
 Japanese, and saving `audio.output_card=Headphones`, then resetting it, each
 with a backend restart (the jack's card opened, then HDMI again; checked
 through the ALSA state, not by ear). The frontend's
-expert page is **Options → System → Experts**, behind the exit password
+expert page is **Settings → System → Experts**, behind the exit password
 (#207, user guide [Experten](bedienung/optionen.md#experten)).
 
 The map setup of a device is the typical case. The image installs it from
@@ -243,7 +243,7 @@ names_database = "/var/lib/carnine/maps/germany_names.db"
 
 #### Exit password ("Exit")
 
-**Options → System → Exit** closes the frontend for maintenance and asks
+**Settings → System → Exit** closes the frontend for maintenance and asks
 for a password first (#51). The backend keeps only an Argon2id hash of it
 (`src/backend/src/exit_password.rs`); the frontend stores nothing and has no
 copy of its own since Jonas' 530609a:
@@ -630,7 +630,7 @@ backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
 
-In the frontend the switch is under Options → Map settings → Map (#35,
+In the frontend the switch is under Settings → Map settings → Map (#35,
 0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
 (`track_recording_available`), with the file being written or why nothing
 is written (replay, no position) below it. While a file is written, the map
@@ -937,7 +937,7 @@ does not change with the update (on carnine-pc 65 became 42, -17.80 dB then
 -18.00 dB).
 
 Since 0.23.0 the output can be chosen in the UI, on the
-expert page (**Options → System → Experts**, `audio.output_card`, #207);
+expert page (**Settings → System → Experts**, `audio.output_card`, #207);
 it takes effect at the next start of the backend.
 
 The `PCM` control on an HDMI card does not come from the driver, which has
@@ -1222,7 +1222,7 @@ Secure Connections on (not `only`, with it a new phone hung at "pairing",
 #327; a test Pi set up before needs a reboot after the change), bluealsa
 as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth unblocked in
 rfkill at boot. The backend wants `bluetooth.service` but runs without it.
-`[bluetooth]` is off by default; the switch in the options is saved in the
+`[bluetooth]` is off by default; the switch in the settings is saved in the
 media database (schema 18). Details, the rules and the
 command-line client: [28 – Music from the Phone](28-music-from-phone.md).
 
@@ -1522,7 +1522,7 @@ The backend hands these texts to the user interface:
 (`maplibre-licenses.txt`, see 3.3; #312), Valhalla, voice. A file that is
 not installed is left out (in the WSL the list may be empty), one above
 4 MB or unreadable is left out with a warning. Titles are German. `media_grpc_client <endpoint> licenses [full]` lists them (with
-`full` the texts too). The frontend shows them under Options → System →
+`full` the texts too). The frontend shows them under Settings → System →
 **Lizenzen** (#123 point 4, 0.24.0), followed by its own Flutter and Dart
 licences, which it always has; known titles are translated, the texts stay
 as they are. User manual: [Optionen, Lizenzen](bedienung/optionen.md#lizenzen).
@@ -1601,7 +1601,7 @@ the steps are listed for provisioning a new build host.
    it in (`-D BUILD_ACCESSIBILITY=ON -D BUILD_MCP=ON` besides
    `DISABLE_PLUGINS`) and marks the frontend version with `+mcp`, for
    example `0.19.1+git20261017062742.7255dd5cdd14+mcp`, so `dpkg -l` and the version line
-   under Options → System show what is installed. The default `0` leaves it
+   under Settings → System show what is installed. The default `0` leaves it
    out: **customer packages never carry MCP.**
    - `emb.lock` pins the build inputs, the defines among them. The MCP build
      therefore keeps its own lock, `emb.lock.mcp` next to it (pinned on its
@@ -1676,7 +1676,7 @@ the steps are listed for provisioning a new build host.
    flutter_map, instead of jumping ahead of its place, and following does
    not pull the camera away while a finger is on the map.
 
-   Until the switch under Options exists (#261), a drop-in sets it:
+   Until the switch in the settings exists (#261), a drop-in sets it:
 
    ```ini
    # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf

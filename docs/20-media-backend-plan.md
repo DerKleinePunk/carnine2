@@ -461,7 +461,7 @@ into speech and plays it as its own source.
 
 The decision is to **make the music quieter**, not to pause it: during an
 announcement the music (or the phone) goes down to `music_under_percent`
-(options, otherwise `[voice] music_under_percent`); a new announcement fades
+(settings, otherwise `[voice] music_under_percent`); a new announcement fades
 out the old one (#234). With four channels the announcement plays only at
 the front, and only there does the music get quieter. The former switch
 `navigation_interrupt` was never evaluated and was removed on 2026-10-10.

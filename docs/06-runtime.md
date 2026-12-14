@@ -182,7 +182,7 @@ language chosen last (#30):
    the page keeps the language and the other way round (`ui_state.language`,
    schema 8).
 6. The map's zoom while it follows the car is kept the same way
-   (`map_follow_zoom`, schema 14) for the options page (#131, Options →
+   (`map_follow_zoom`, schema 14) for the settings page (#131, Settings →
    Map settings → Map). While it is unset the frontend uses its default 16
    (local_map's `MapConfig.followZoom`, since 0.8.8); saving 0 clears it
    again, above 22 is refused. `media_grpc_client <endpoint> ui-state` shows
@@ -192,7 +192,7 @@ language chosen last (#30):
    sends requests out of the car. `GetUiState` always answers it, `false`
    while it was never saved; a database from before schema 15 stays off.
    `ui-state` shows it, `save-traffic <on|off>` sets it. The switch is on
-   the same options tab (#179). The backend only keeps it: with it on and a
+   the same settings tab (#179). The backend only keeps it: with it on and a
    route set, the frontend fetches the messages itself, through local_map's
    `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
    the route by severity and adds the delay to arrival and duration.
@@ -207,7 +207,7 @@ language chosen last (#30):
    as they are. `ui-state` shows them
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
-   meters the distance stays. The driver sets both in Options →
+   meters the distance stays. The driver sets both in Settings →
    Map settings → Map, block "Lane guidance" (#305, since 393caff,
    2026-12-07): small or large, from 500 m,
    1 km or 2 km. Each choice applies to the map at once, also during a route;

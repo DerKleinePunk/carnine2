@@ -435,7 +435,7 @@ guide describes it in `verhalten.md`, section „Messe-Modus“, and `karte.md`)
 - **Zoom in the log**
   ([#130](https://github.com/DerKleinePunk/carnine2/issues/130)): each change
   of the whole zoom level writes a line like `[map] Zoom 16 (15.7)` to the
-  frontend log: the log viewer (Options → System → Open log viewer) and
+  frontend log: the log viewer (Settings → System → Open log viewer) and
   `/var/log/carnine/frontend.log` on the Pi, not the journal.
 - **No replay route** ([#100](https://github.com/DerKleinePunk/carnine2/issues/100)):
   when `GetReplayRoute` fails (for example `NOT_FOUND` while Valhalla still

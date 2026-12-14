@@ -1355,7 +1355,7 @@ Variant B (Michael, 2026-10-06):
 - Without the package the backend runs silently; WSL and CI need nothing.
 
 **References:** [26 – Spoken Turn Announcements](26-turn-announcements.md),
-issue #110 (switch and loudness in the options)
+issue #110 (switch and loudness in the settings)
 
 ---
 

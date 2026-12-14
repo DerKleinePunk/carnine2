@@ -38,7 +38,7 @@ What the backend does when a part fails, as built:
 ### Authentication and Authorization
 - **On-device IPC**: Frontend/backend over Unix domain socket; no user login flow on the device itself
 - **Socket access**: the socket `/run/carnine/carnine.sock` has mode `0600` and lies in a directory only the user `carnine` can enter (`RuntimeDirectoryMode=0700`); only the backend's user can talk to it. The TCP listener (`[server] tcp_address`, for development) has no authentication and is off by default
-- **Exit password**: "Exit" in the options and the expert page ask for a password; the backend keeps only its Argon2id hash
+- **Exit password**: "Exit" in the settings and the expert page ask for a password; the backend keeps only its Argon2id hash
 - **Network endpoints**: the backend opens no network endpoint of its own today. A rule for remote control from the LAN (authentication, only from the local network) is a goal, not built
 - **Network Security, as the image ships**: there is no firewall; SSH is on with password login for the user `pi` (the image warns about the default password); avahi announces the device in the LAN. Hardening is an open risk (11)
 - **Outgoing**: the clock sync (systemd-timesyncd, NTP) when a network is there, and the optional traffic feed of the Autobahn GmbH (off by default, fetched by the frontend)
@@ -152,9 +152,9 @@ Today updates are Debian packages installed by `deploy_pi.sh` or a new SD-card i
 - **Implementation**: Flutter UI implementation follows approved Stitch templates.
 - **Change Process**: Significant UI changes are first updated in Stitch, then implemented in Flutter.
 
-### Deviation: One Accent in the Options
+### Deviation: One Accent in the Settings
 - The Stitch templates (`docs/stitch_car_pc/`) use `secondary` (magenta) as
-  a second accent. In the options only `AppColors.primary` is used: every
+  a second accent. In the settings only `AppColors.primary` is used: every
   area tile, every area header and the System tile "Exit" (#310,
   2026-12-07). Two further accents looked foreign next to the cyan of the
   rest of the interface.
