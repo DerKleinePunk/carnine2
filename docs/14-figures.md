@@ -9,7 +9,7 @@ Figure catalog and status for architecture visuals.
 | F-03 | Frontend whitebox | Component diagram | 05 Building Block View | Planned |
 | F-04 | Backend whitebox | Component diagram | 05 Building Block View | Planned |
 | F-05 | Startup sequence | Sequence diagram | 06 Runtime View | Available (Mermaid) |
-| F-06 | Relay control sequence | Sequence diagram | 06 Runtime View | Available (Mermaid) |
+| F-06 | Switching a relay (page "Technik") | Sequence diagram | 06 Runtime View | Available (Mermaid) |
 | F-07 | Deployment topology | Deployment diagram | 07 Deployment View | Planned |
 | F-08 | OTA update flow | Activity diagram | 08 Cross-cutting Concepts | Planned |
 

@@ -43,7 +43,9 @@ with the ignition, docs/23), systemd starts both services:
    it restarts on its own), `UiReadinessReporter` retries (250 ms, 500 ms,
    1 s, then every 2 s) for up to 20 s. In a normal start the socket listens
    by then (measured 0.1–0.6 s before the first frame); if not, the retries
-   cover it.
+   cover it. `ReportUiReady` also releases the amplifier: with a power supply
+   in RUN, the backend closes the amplifier relay Rel3 2 s later (`3`), so the
+   speakers come on only when the car PC is ready (Scenario 5, docs/23).
 4. The frontend sends `READY=1` to systemd, which completes its start.
 
 The boot logo stays up until the frontend's first frame (ADR-026): the
@@ -206,8 +208,8 @@ language chosen last (#30):
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
    meters the distance stays. The driver sets both in Options →
-   Karteneinstellungen → Karte, block "Spuranzeige" (#305, on
-   `feature/frontend` since 393caff, 2026-12-07): small or large, from 500 m,
+   Karteneinstellungen → Karte, block "Spuranzeige" (#305, since 393caff,
+   2026-12-07): small or large, from 500 m,
    1 km or 2 km. Each choice applies to the map at once, also during a route;
    a failed save goes back.
 
@@ -220,15 +222,41 @@ flow once CAN data exists:
 2. Data is processed and sent via gRPC to Frontend.
 3. UI Widgets update displays in real-time.
 
-### Scenario 5: Relay Control (idea, not implemented)
+### Scenario 5: Switching a Relay or a Slider (page "Technik")
 
-There is no relay control in the backend; the relays on the power supply are
-switched by its own firmware (docs/23). Intended flow if it comes:
+The relays and outputs of the IO board are switched by the backend
+(`ControlService`, `src/backend/src/controls.rs`). What an id means in
+hardware comes from `[[controls]]` in the configuration; the UI only knows
+id, name, type and state.
 
-1. UI Widget sends toggle command via gRPC Client.
-2. gRPC Server forwards to I²C Relay Controller.
-3. Controller sends I²C command to activate/deactivate the specific relay.
-4. Physical relay switches the power consumer on/off.
+1. At start the backend builds the `ControlHub` from `[[controls]]` (and the
+   hidden backlight from `[display.backlight]`), takes each MCP23017 out of
+   reset where a GPIO holds it, sets up its pins as outputs and puts the
+   start values on them: the saved state from the table `control_state` for
+   controls with `restore` (sliders by default), off otherwise.
+2. The page "Technik" calls `GetControls` and follows `StreamControlStates`,
+   which starts with every state and then pushes each change, also those
+   made by another client or by the backend itself.
+3. The driver taps a switch or moves a slider; the frontend calls
+   `SetControlState`.
+4. The backend writes the pin of the MCP23017 over I²C (`/dev/i2c-1`) or the
+   duty cycle of the sysfs PWM channel, stores the new state in
+   `control_state` and pushes it to every stream. An unknown id answers
+   `NOT_FOUND`, a value that does not fit `INVALID_ARGUMENT`, a chip that does
+   not answer `UNAVAILABLE`.
+5. Every 5 s the backend checks that the chips still hold their setup, sets
+   up again those that lost it and tries the ones that did not answer; a chip
+   that comes back gets the current values.
+6. When the backend stops it puts every MCP23017 with a reset GPIO back into
+   reset, which turns all its outputs off, and stops the PWM outputs marked
+   to go off on exit (not the backlight).
+
+The amplifier relay Rel3 is not one of these controls: it sits on the power
+supply and the backend switches it with the commands `3` (on) and `6` (off).
+It goes on 2 s after the supply is in RUN and the UI has reported ready
+(Scenario 1, step 3), and off when RUN ends or the backend stops, before the
+audio output closes (docs/23). The other relays of the power supply are
+switched by its firmware alone.
 
 ### Scenario 6: System Health Sampling
 
@@ -288,28 +316,31 @@ sequenceDiagram
         FF->>PL: plymouth deactivate (display free, logo stays)
         FF->>RB: connect via gRPC (retries until the socket listens)
     end
-    FF->>FF: wait for five rendered frames
+    FF->>FF: wait for the first rasterized frame (5 s at the latest)
     FF->>RB: SystemService.ReportUiReady()
     RB-->>FF: ok (retried only while the backend restarts)
+    RB->>RB: power supply in RUN: amplifier relay on after 2 s (command 3)
     FF->>SD: sd_notify READY=1
     SD->>PL: plymouth-quit.service: quit --retain-splash
 ```
 
-### Sequence Diagram: Relay Control (idea, not implemented)
+### Sequence Diagram: Switching a Relay (page "Technik")
 
 ```mermaid
 sequenceDiagram
-    participant UIW as UI Widget
-    participant GC as gRPC Client
-    participant GS as gRPC Server
-    participant IRC as I²C Relay Controller
-    participant Relay as Physical Relay
+    participant UI as Page "Technik"
+    participant GS as gRPC Server (ControlService)
+    participant CH as ControlHub
+    participant DB as SQLite (control_state)
+    participant IO as MCP23017 (I²C) / PWM
 
-    UIW->>GC: Send toggle command (e.g., light on/off)
-    GC->>GS: Forward via gRPC
-    GS->>IRC: Process and send to controller
-    IRC->>Relay: Send I²C command to activate/deactivate
-    Relay->>Relay: Switch power consumer on/off
+    UI->>GS: SetControlState(id, on/off or level)
+    GS->>CH: set(id, value)
+    CH->>IO: write pin over /dev/i2c-1 or PWM duty cycle
+    CH->>DB: save state
+    CH-->>GS: ControlState now in effect
+    GS-->>UI: ControlState
+    CH-->>UI: StreamControlStates pushes the change to every client
 ```
 
 (Additional diagrams for other scenarios can be added here.)
