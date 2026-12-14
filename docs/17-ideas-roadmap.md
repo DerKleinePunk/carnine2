@@ -1,106 +1,75 @@
 # Ideas & Roadmap
 
-## Current Priorities
+As of December 2026 (after 0.23.0, before 0.24.0). Work that is decided is
+an issue on GitHub with a milestone; this page gives the overview and keeps
+the ideas that have no issue yet. What is built is described in the ADRs
+([09](09-architecture-decisions.md)) and the topic documents, not here.
 
-These are the next concrete work items after the current backend and image integration:
+## Built since September 2026
 
-1. ~~Validate UDisks2 add/remove and mount events with a real USB device on the Raspberry Pi.~~ Done on 2026-09-23 with a MUSIK-labelled stick on the test Pi. It uncovered two defects that had made the feature unusable: the NUL terminator in the UDisks2 mount path, so no volume was ever seen as existing, and a library event stream without a snapshot, so the offer was broadcast before the UI had subscribed. Follow-ups: debouncing the UDisks2 event storm (#25, done on 2026-09-27: one scan per burst) and a global notification area, because the banner only exists on the media page (#24).
-2. ~~Investigate audio pause latency and intermittent dropouts.~~ Closed on 2026-09-23 after listening on the target hardware: with the decoder no longer burning a core on a full ring buffer, playback and pause behave. Closed on listening, not on a measurement - reopen if it returns. The stop click/pop was resolved separately: it comes from the HDMI sink losing its IEC958 carrier when the PCM stream closes, not from the backend (see [20 – Media Backend Plan](20-media-backend-plan.md#audio-regression-measurements)).
-3. Standardize frontend error states and recovery actions, then verify the 1024x600 layout on the Raspberry Pi.
-4. Verify the complete image boot path after power cycles, including service recovery and graceful `SIGTERM` shutdown.
-5. Establish a first CI pipeline for formatting, tests, and cross-build checks. Done: [`ci.yml`](../.github/workflows/ci.yml) runs fmt, clippy (blocking), tests and a native arm64 release build.
+| Topic | Where it is described |
+|---|---|
+| Reversing camera, reverse gear from GPIO | ADR-036, [07](07-deployment.md) |
+| Spoken turn announcements, lane hints | ADR-025, [26](26-turn-announcements.md) |
+| Music from the phone (A2DP, AVRCP) | ADR-029, [28](28-music-from-phone.md) |
+| Switches and sliders, IO board, case fan, backlight | ADR-030, [06](06-runtime.md) scenario 5 |
+| Power supply: shutdown, service mode, `$` (#36) | ADR-031, [23](23-power-supply.md) |
+| Audio output by name, four speakers, AC-3 | ADR-032, [07](07-deployment.md#audio-output) |
+| Traffic on German motorways (opt-in) | ADR-033 |
+| Routing packages per country | ADR-034 |
+| Expert page, exit password | ADR-035 |
+| Clock from GPS or a DS3231 | ADR-037 |
+| Licence texts in the UI | ADR-038 |
+| MapLibre as a second map renderer | ADR-028 |
+| Running on a Linux desktop | ADR-039 |
+| Overheating warning, fan boost (#70) | [06](06-runtime.md) scenario 6 |
+| Boot logo until the first frame | ADR-026 |
+| CI with SBOM and CVE check (#41), coverage report | [08](08-crosscutting.md) §8.7 |
+| Image builds through an apt cache | `resources/debos/README.md` |
 
-## Feature Ideas
+Settled questions from the old list: the audio stack decodes with an FFmpeg
+process into the backend's own mixer (ADR-016); the general
+`UpdateConfiguration` was removed in favour of the expert page (ADR-035);
+the power-cycle test of #36 is done.
 
-### Short-term Ideas
-- [x] Define first stable `.proto` contract for core control messages (`src/proto/carnine.proto`); telemetry messages are still open (CAN)
-- [x] Implement minimal end-to-end vertical slice (frontend button -> backend RPC -> response)
-- [x] Frontend connection banner handling (heartbeat call every 5 s, #58); a separate backend health endpoint was not needed so far
-- [x] Create reproducible local build scripts for backend and frontend (`build_pi.sh`, `run_wsl.sh`)
+## Planned (milestone v0.25.0)
 
-### Media: Before Implementation
-- Detailed working plan: [20 – Media Backend Plan](20-media-backend-plan.md)
-- [ ] Run a WSL FFmpeg spike before Raspberry Pi work
-	- [x] Confirm WSLg PulseAudio endpoint and FFmpeg availability
-	- [x] Confirm MP3, FLAC, and OGG decoding in WSL
-	- [x] Play the repository MP3 through FFmpeg and WSLg PulseAudio
-	- [x] Validate external FFmpeg process from an isolated Rust example
-	- [x] Exercise process-level play, pause, and stop commands
-	- [x] Validate direct ffmpeg-next library decoding and PCM output
-	- [x] Investigate pause latency and intermittent audio dropouts — gone once the decoder stopped spinning on a full ring buffer; judged by ear on the Pi, not measured
-	- [x] Investigate residual click/pop at the end of `stop` — reproduced with plain `aplay` on digital silence at both 44.1 and 48 kHz, so it is the HDMI sink, not our signal path
-	- [ ] Compare with a fully buffered audio implementation
-	- [x] Verify Debian package availability and planned backend packaging
-	- [ ] Compare external FFmpeg process with direct library integration
-	- [x] Verify audible output and target audio device on Raspberry Pi
-	- [x] Document the selected audio stack for the Debian image
-- [x] Document and approve the first `MediaService` and `AudioService` protobuf contract
-- [x] Define typed `ConfigService` RPCs for reading and updating runtime configuration
-- [x] Define media, playlist-entry, queue-entry, source, scan, and service-version identifiers
-- [x] Define SQLite schema and migration strategy for media, playlists, and resume state
-- [x] Implement explicit complete media-library rescan with progress and error stream
-- [x] Implement backend media search for title and artist
-- [x] Implement persistent playlists and temporary queue semantics
-- [x] Implement backend-owned playback state and play/pause/stop/next/previous
-- [x] Add RestartCurrentTrack without losing the queue (#7)
-- [x] Expose active playlist context in player snapshots and restore it in the frontend (#10)
-- [x] Add direct queue-entry selection without changing queue order (#11)
-- [x] Implement initial player snapshot and library rescan event stream
-- [x] Implement live player and audio event streams
-- [x] Package the selected audio dependencies in the Debos image and backend Debian package
+- Updates from GitHub releases on request (#148, #20; on `feature/ota`,
+  ADR-027 comes with it)
+- Switch for the MapLibre map in the settings (#261)
+- Speaker test: every channel on its own from the UI (#335)
+- Findings from `run_linux.sh` on a second machine (#339)
 
-### Media: Deferred
-- [x] USB medium plugin/service and automatic mount or insertion detection (`storage_events.rs`, ADR-014)
-- [x] Define and document systemd/D-Bus storage-event integration (selected `udisks2` API) before implementation
-- [x] Implement the systemd-managed storage event listener for block-device add/remove and mount-state changes, then notify the media service
-- [x] Validate UDisks2 add/remove and mount events with a real USB device on the Raspberry Pi
-- [ ] Settings UI for media folders and playlist resume mode
-- [ ] Queue editing and advanced queue operations (seek ±30 s #8 and shuffle #9 are done)
-- [ ] M3U import/export
-- [ ] Party mode
-- [ ] Gapless playback and cross-fading
-- [ ] Equalizer/SoundCurve
-- [ ] Video playback
-- [ ] Separate volume groups and full audio-system policy
-- [ ] Multichannel (5.1) output: pass channel count and layout from FFmpeg through to cpal instead of the fixed `-ac 2` stereo downmix, so navigation prompts can go to the front speakers only; hardware still open (HDMI audio extractor, USB multichannel card, or car DSP), see `20-media-backend-plan.md` "FLAC auf dem Pi"
-- [ ] Conflict handling for concurrent control clients
-- [ ] Robust recognition of moved files using hashes or other content identity
+## Later (issues without a release)
 
-### Medium-term Ideas
-- [ ] Integrate CAN telemetry ingestion with bounded update rates and UI throttling
-- [ ] Add offline cache synchronization strategy for navigation/media metadata
-- [ ] Introduce authenticated LAN remote control endpoint (no WAN exposure)
-- [ ] Add service recovery validation on power cycles (graceful `SIGTERM` shutdown with saved resume state is implemented; the power-cycle test with the power supply is open, #36)
-- [x] Install the backend Debian package and its systemd unit as part of the Debos image build
+- **Vehicle:** reverse gear from CAN (#137, built on
+  `feature/reverse-gear-can`), CAN telemetry once the car's adapter is known
+  ([24](24-can-adapter-mcp2515.md)), the start page with vehicle status (#94)
+- **Home automation:** switches over MQTT and Home Assistant discovery
+  (#134, built on `feature/mqtt` and `feature/mqtt-discovery`)
+- **Phone:** calls over HFP (#226); pairing over BLE with a code (#71)
+- **Camera:** the Somagic grabber (#160)
+- **Voice control:** microphone, command parser and UI (#15, #17, #18;
+  ADR-024)
+- **User interface:** a notification area visible on every page (#24), the
+  emergency button and header icons that are still placeholders (#34), the
+  media page at 1920×1080 (#139), an input method for Chinese and Japanese
+  (#13)
 
-### Long-term Vision
-- [ ] Companion app operating only inside trusted LAN/VPN boundary
-- [ ] OTA update hardening with staged rollout and rollback validation
-- [ ] Field diagnostics package (logs, metrics snapshot, health report export)
+## Ideas without an issue
 
-## Enhancement Suggestions
-
-### Frontend (Flutter)
-- [ ] Standardize error-state widgets and recovery CTAs
-- [ ] Add performance instrumentation for frame pacing on Raspberry Pi 4
-- [ ] Define responsive layout constraints for 1024x600 and fallback sizes
-- [x] Create a Debian package for the Flutter frontend, matching the backend package
-
-### Backend (Rust)
-- [x] Finalize UDS-based gRPC transport behavior and reconnect policy (`server_transport.rs`, reconnect fixed in #44)
-- [ ] Add structured error taxonomy and context propagation
-- [x] Add configuration layering (defaults, file, env overrides)
-- [x] Implement validated, atomic TOML configuration updates through `ConfigService`
-
-### Infrastructure / DevOps
-- [x] Establish GitHub Actions pipeline (lint, test, native arm64 build)
-- [ ] Define a reproducible ARM64 audio-build environment for CI/CD: the local
-	Pi-derived `/tmp` sysroot used by the cpal spike is not suitable for CI.
-	Compare an ARM64 container/native runner with pinned Debian FFmpeg/ALSA
-	development packages and a version-matched target sysroot.
-- [ ] Evaluate aptly-based local Debian repository/cache for CI/CD and Debos image builds, so package updates and image rebuilds do not require downloading the same packages from the internet repeatedly
-- [ ] Add deployment checklist and script templates for Pi provisioning
-- [ ] Add firewall baseline enforcement test (LAN-only inbound policy)
+- **Traffic beyond German motorways:** TPEG is being tried as a source.
+- **Media:** settings for media folders and resume mode in the UI; queue
+  editing; M3U import and export; party mode; gapless playback; equalizer;
+  video; separate volume groups; recognising moved files by content.
+- **Network hardening** of the image: firewall, no password login over SSH
+  ([11](11-risks-debt.md) risk 11).
+- **Remote control from the LAN**, only with authentication (ADR-015); a
+  companion app inside the local network.
+- **Diagnostics:** a health report to export (logs, metrics snapshot) for
+  problems in the field.
+- **Deployment:** devices are still updated by hand (`deploy_pi.sh`, a new
+  image); a checklist for setting up a Pi.
 
 ## Notes
 Roadmap items must reference one of: quality goals, ADRs, or risk entries.
