@@ -2,7 +2,7 @@
 
 **Status:** image and backend in `feature/backend` since PR #311
 (2026-12-06), part of 0.24.0 (Michael 2026-12-06). The UI (#284, Jonas) is on
-`feature/frontend` since 2026-12-07: Options → Geräte → Bluetooth (switch,
+`feature/frontend` since 2026-12-07: Options → Devices → Bluetooth (switch,
 pairing with the code, paired phones; 4e5b38b) and the phone as source on the
 media page and the start page (a1b1ab0); tried there with a Galaxy S23+. The
 user guide describes it in `optionen.md` and `medien.md`.

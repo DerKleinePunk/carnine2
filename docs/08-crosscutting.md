@@ -155,11 +155,11 @@ Today updates are Debian packages installed by `deploy_pi.sh` or a new SD-card i
 ### Deviation: One Accent in the Options
 - The Stitch templates (`docs/stitch_car_pc/`) use `secondary` (magenta) as
   a second accent. In the options only `AppColors.primary` is used: every
-  area tile, every area header and the System tile "Beenden" (#310,
+  area tile, every area header and the System tile "Exit" (#310,
   2026-12-07). Two further accents looked foreign next to the cyan of the
   rest of the interface.
 - `AppColors.error` is kept for errors (thermal warning, error messages),
-  not for actions; "Beenden" is guarded by its password instead.
+  not for actions; "Exit" is guarded by its password instead.
 
 ## 8.11 Map Style
 

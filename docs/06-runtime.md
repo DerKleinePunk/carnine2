@@ -284,7 +284,7 @@ Runs for the whole lifetime of the backend, independent of any client:
    instead of every 30 s. A missing reading changes nothing. It serves the
    status as `SystemService.GetThermalStatus`/`StreamThermalStatus`; the stream
    starts with the current status and logs only changes (#70).
-7. The frontend follows that stream and lays the warning "Gerät überhitzt"
+7. The frontend follows that stream and lays the warning "Device overheating"
    over whatever page is open until the user confirms it; it stays away while
    the CPU is still hot and comes back only after a cool-down and a new
    overheating.

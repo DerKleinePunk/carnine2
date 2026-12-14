@@ -216,7 +216,7 @@ Tested in WSL against the real backend, and on carnine-pc (Pi 4) on
 Japanese, and saving `audio.output_card=Headphones`, then resetting it, each
 with a backend restart (the jack's card opened, then HDMI again; checked
 through the ALSA state, not by ear). The frontend's
-expert page is **Optionen → System → Experten**, behind the exit password
+expert page is **Options → System → Experts**, behind the exit password
 (#207, user guide [Experten](bedienung/optionen.md#experten)).
 
 The map setup of a device is the typical case. The image installs it from
@@ -241,9 +241,9 @@ names_database = "/var/lib/carnine/maps/germany_names.db"
 
 (Shortened; the file in the repository also explains each key.)
 
-#### Exit password ("Beenden")
+#### Exit password ("Exit")
 
-**Optionen → System → Beenden** closes the frontend for maintenance and asks
+**Options → System → Exit** closes the frontend for maintenance and asks
 for a password first (#51). The backend keeps only an Argon2id hash of it
 (`src/backend/src/exit_password.rs`); the frontend stores nothing and has no
 copy of its own since Jonas' 530609a:
@@ -255,7 +255,7 @@ copy of its own since Jonas' 530609a:
   out.
 - `SystemService.VerifyExitPassword` answers `valid = true/false`; a wrong
   password is not an error. Argon2 is slow on purpose, so the check runs off
-  the async workers; the dialog shows „Wird geprüft …“ meanwhile.
+  the async workers; the dialog shows "Checking …" meanwhile.
 - `SystemService.SetExitPassword` needs the current password
   (`PERMISSION_DENIED` when it is wrong) and accepts 4 to 64 characters
   without control characters (`INVALID_ARGUMENT` otherwise). It writes the new
@@ -286,7 +286,7 @@ history. The user guide deliberately does not name the factory password
 change it.
 
 If the backend cannot be reached, the frontend does **not** close: the dialog
-stays open with a hint and a second **Bestätigen** tries again.
+stays open with a hint and a second **Confirm** tries again.
 
 #### Volume state on test setups
 
@@ -937,7 +937,7 @@ does not change with the update (on carnine-pc 65 became 42, -17.80 dB then
 -18.00 dB).
 
 Since 0.23.0 the output can be chosen in the UI, on the
-expert page (**Optionen → System → Experten**, `audio.output_card`, #207);
+expert page (**Options → System → Experts**, `audio.output_card`, #207);
 it takes effect at the next start of the backend.
 
 The `PCM` control on an HDMI card does not come from the driver, which has
@@ -1824,7 +1824,7 @@ What the script does:
    they are, so `protoc-gen-dart` is not needed.
 3. Writes `build/linux-dev/config.toml` anew on every start: socket,
    database, covers, logs and volume state all in `build/linux-dev/`, voice
-   output off, the demo controls of the "Technik" page. Own settings go into
+   output off, the demo controls of the "Controls" page. Own settings go into
    `build/linux-dev/config.d/*.toml`, which the script does not touch.
 4. Starts the backend, waits for its socket and starts the frontend with
    `CARNINE_SOCKET_PATH`, `CARNINE_MAP_TILES` and `CARNINE_LOG_PATH`.
