@@ -8,11 +8,14 @@ Entscheidungen und die geplante Reihenfolge zusammen. Es ersetzt weder die
 Architekturentscheidungen in `09-architecture-decisions.md` noch die Aufgaben-
 liste in `17-ideas-roadmap.md`.
 
-**Stand v0.9.4 (2026-09-30):** Die erste Version ist umgesetzt, ebenso der
-Audio-Output-Rewrite (Phasen 1 bis 5). Offen sind vor allem Phase 6
-(Navigation, Sprache, Ducking) und die Punkte unter „Nicht Teil der ersten
-Version“. Wo der Code von diesem Plan abweicht, steht das beim jeweiligen
-Abschnitt; der Umsetzungsstand in ADR-016 fasst es zusammen.
+**Stand Dezember 2026 (nach 0.23.0):** Die erste Version ist umgesetzt, ebenso
+der Audio-Output-Rewrite (Phasen 1 bis 6). Phase 6 kam mit den
+Abbiegeansagen (ADR-025, [26](26-turn-announcements.md)): Ansagen laufen als
+eigene Quelle über die Musik, die Musik wird dabei leiser. Das Handy kam als
+zweite Musikquelle dazu ([28](28-music-from-phone.md)). Offen sind die Punkte
+unter „Nicht Teil der ersten Version“. Wo der Code von diesem Plan abweicht,
+steht das beim jeweiligen Abschnitt; der Umsetzungsstand in ADR-016 fasst es
+zusammen. Abschnitte mit „Stand v0.9.x“ beschreiben den Stand von damals.
 
 Vor der Umsetzung gilt: Wenn eine neue Anforderung diesem Dokument
 widerspricht, muss zuerst die Dokumentation und gegebenenfalls der passende ADR
@@ -67,7 +70,7 @@ ausfuehren. Decoder und Steuerlogik laufen ausserhalb des Callbacks.
 
 Stand v0.9.3: Phasen 1 bis 5 sind umgesetzt (`audio_source.rs`,
 `audio_mixer.rs`, `cpal_audio_engine.rs`, `RetryingAudioEngine` in
-`audio_engine.rs`). Phase 6 ist offen.
+`audio_engine.rs`). Phase 6 kam mit 0.14.0 (Abbiegeansagen, `voice.rs`).
 
 1. Synthetischer cpal-Spike mit dauerhaftem Ausgang, Musikkanal, zweitem
    Testkanal, Gain-Fades und Quellenwechsel.
@@ -150,15 +153,15 @@ Diese Punkte bleiben bewusst auf der Todo-Liste:
 - Gapless Playback und Cross-Fading
 - Equalizer und SoundCurve
 - Video
+- getrennte Lautstaerkegruppen
+- vollstaendige Audio-System-Policy
+- mehrere konkurrierende Steuerclients
+- Wiedererkennung verschobener Dateien ueber Hashes
 
 Inzwischen umgesetzt und deshalb nicht mehr in der Liste: USB-Import
 (`ImportMusicVolume` mit Kopiervorgang), direkte Titelauswahl
 (`PlayQueueEntry`), Spulen um ±30 s (`Seek`, #8) und Shuffle
 (`SetShuffleMode`, #9).
-- getrennte Lautstaerkegruppen
-- vollstaendige Audio-System-Policy
-- mehrere konkurrierende Steuerclients
-- Wiedererkennung verschobener Dateien ueber Hashes
 
 ## Service-Grenzen
 
@@ -205,31 +208,35 @@ Die versionierte Laufzeit-Konfigurationsvorlage liegt in
 `resources/debos/raspbian.yaml` bleibt ausschliesslich fuer Image-Aufbau und
 Pakete zustaendig.
 
-Die Konfiguration enthaelt (Stand v0.9.3):
+Die Konfiguration enthaelt (Stand Dezember 2026; die Vorlage erklaert jeden
+Wert):
 
 - `[server]`: Socket-Pfad und -Rechte, optional eine TCP-Adresse
 - `[media]`: Medienordner, SQLite-Datenbankpfad, unterstuetzte Formate,
-  Rescan beim Start, Resume-Modus, Cover-Cache
-- `[audio]`: die Datei fuer die Lautstaerke (`volume_state_path`)
+  Rescan beim Start (`rescan_on_start`), Resume-Modus, Cover-Cache
+- `[audio]`: die Datei fuer die Lautstaerke (`volume_state_path`), die
+  Soundkarte per ALSA-Name (`output_card`, #48), der Lautstaerkeregler
+  (`mixer_control`, sonst `PCM`), die Kanalzahl (`channels`, 4 oder 6 fuer
+  hintere Lautsprecher) und deren Pegel (`rear_percent`)
+- `[voice]`: Stimme, Kern fuer die Sprachsynthese, Pegel der Musik unter einer
+  Ansage (`music_under_percent`)
 - `[logging]`: Log-Verzeichnis und Log-Level
-- dazu `[system]`, `[navigation]` und `[power_supply]`
+- dazu `[system]`, `[navigation]`, `[power_supply]`, `[camera]`,
+  `[reverse_gear]`, `[bluetooth]`, `[display.backlight]`, `[[controls]]` und
+  `[exit_password]`
 
-Audio-Backend, ALSA-Geraet, Sample-Rate und Kanalzahl sind nicht
-konfigurierbar.
+Audio-Backend (cpal ueber ALSA) und Sample-Rate sind nicht konfigurierbar.
+Wie die Soundkarte gewaehlt wird und wie AC-3 an einen 5.1-Decoder kommt,
+steht in [07 – Audio output](07-deployment.md#audio-output).
 
-Hardware- und deployment-spezifische Werte wie das ALSA-Geraet duerfen fuer
-den Zielrechner angepasst werden. Ein ALSA-Geraet gibt es in der
-Konfiguration bisher nicht: Das Backend spielt auf ALSA-Karte 0 und regelt dort
-`PCM`, siehe [07 – Audio output](07-deployment.md#audio-output).
-
-Die UI aendert diese Datei nicht direkt. Der typisierte `ConfigService` liest
-und schreibt die Konfiguration ueber das Backend. Das Backend validiert die
-Werte, speichert sie atomar und meldet zurueck, ob eine Aenderung sofort
-uebernommen wurde oder einen Neustart benoetigt. Stand v0.9.3 meldet jede
-Aenderung „Neustart noetig“; zur Laufzeit wird noch nichts uebernommen. Audio-
-Ausgang, Medienordner, Resume-Modus und Log-Level sind als Laufzeit-
-Konfiguration vorgesehen; die gRPC-Bind-Adresse bleibt eine
-Startkonfiguration.
+Die UI aendert diese Dateien nicht direkt. Installationswerte wie
+`output_card`, `channels` und `rear_percent` aendert die Expertenseite ueber
+`ConfigService.SaveInstallSettings` (#138): Das Backend prueft die ganze
+Konfiguration mit den neuen Werten, schreibt `config.d/99-ui.toml` und
+uebernimmt sie beim naechsten Start. Zur Laufzeit wird nichts aus den
+TOML-Dateien neu gelesen. Was der Fahrer einstellt (Lautstaerke, Stimme,
+Pegel unter der Ansage), speichert der jeweilige Service sofort (SQLite bzw.
+die Lautstaerkedatei) und wendet es gleich an.
 
 ## USB-Erkennung, Import und Rescan
 
@@ -452,17 +459,24 @@ nicht erzeugt. Urspruenglich geplant waren zum Beispiel:
 ## Audio-Manager und Unterbrechungen
 
 Der zentrale Audio-Manager sitzt im Backend. Media, Navigation und andere
-Backend-Komponenten sprechen ihn an. Das Verhalten bei Navigationsansagen soll
-konfigurierbar sein, mindestens zwischen:
+Backend-Komponenten sprechen ihn an. Die Ansagen kommen nicht ueber den
+`AudioService`, sondern ueber den `NavigationService` (`PrepareAnnouncements`,
+`Announce`): Die Kartenbibliothek sagt, was wann gesprochen wird, das Backend
+macht daraus Sprache und spielt sie als eigene Quelle.
 
-- Musik pausieren
-- Musik leiser machen
+Entschieden ist **Musik leiser machen**, nicht pausieren: Waehrend einer
+Ansage geht die Musik (oder das Handy) auf `music_under_percent` (Optionen,
+sonst `[voice] music_under_percent`); eine neue Ansage blendet die alte aus
+(#234). Mit vier Kanaelen laeuft die Ansage nur vorne, und nur dort wird die
+Musik leiser. Der fruehere Schalter `navigation_interrupt` wurde nie
+ausgewertet und am 2026-10-10 entfernt.
 
 Das Waveshare 7inch HDMI LCD (H) besitzt zwei Audioausgaenge fuer Kopfhoerer
 und Lautsprecher; jeder Lautsprecherkanal verfuegt ueber einen 2,6-W-PA-
 Verstaerker. Die Lautstaerke wird nicht durch den MediaService verwaltet,
 sondern durch `AudioService.GetVolume`/`SetVolume`: Das Backend regelt mit
-`amixer -M` den Regler `PCM` auf ALSA-Karte 0 (hoergerechte Prozent, #65; auf
+`amixer -M` den Regler `PCM` (oder `[audio] mixer_control`) auf der Karte aus
+`[audio] output_card`, sonst auf ALSA-Karte 0 (hoergerechte Prozent, #65; auf
 WSL ueber `pactl`) und merkt sich den Wert in `[audio] volume_state_path`.
 Ohne gespeicherten Wert startet es mit 50 %. Getrennte Lautstaerkegruppen und die vollstaendige
 Audio-System-Policy kommen spaeter.
