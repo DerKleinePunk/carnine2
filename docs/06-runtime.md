@@ -101,6 +101,11 @@ User starts playing audio:
    starts.
 4. `StreamPlayerEvents` updates the UI's controls and progress.
 
+The phone is a second source next to the own music: when it starts sending
+sound, the own music pauses and the phone plays through the same mixer, so
+announcements lower it too. The last source started wins
+([28 – Music from the Phone](28-music-from-phone.md)).
+
 ### Scenario 3a: Media Library Rescan
 
 The frontend explicitly starts a complete rescan after a confirmed USB import:
@@ -295,6 +300,52 @@ Runs for the whole lifetime of the backend, independent of any client:
    afterwards; the boost itself is never stored, so after a restart during
    the warning the control starts with its own value and the next status
    boosts it again.
+
+### Scenario 7: Shutdown
+
+When systemd stops the backend (the Pi powers off or reboots, or only the
+service is restarted), the backend ends in this order
+(`src/backend/src/main.rs`, end of `main`):
+
+1. It tells systemd `STOPPING=1`.
+2. It switches the amplifier relay Rel3 off (`6`) and waits for it to drop,
+   so closing the audio output does not click in the speakers.
+3. It cancels running library scans, saves the resume state, stops playback
+   and closes the audio output; the volume is kept.
+4. It puts the MCP23017 chips into reset (all controls off) and stops the
+   PWM outputs marked to go off on exit (Scenario 5).
+5. Open gRPC streams end with `UNAVAILABLE`, so the server need not wait for
+   the frontend to hang up; the server gets 5 s to finish.
+6. As its last act, if a power supply is configured, it asks systemd whether
+   the Pi powers off. Only then does it send `$`: the supply keeps the power
+   for 15 s instead of cutting it about 8 s after the last sign of life. On a
+   reboot, or when it cannot tell, it sends nothing, because `$` on a restart
+   would cut the power (#36, docs/23).
+
+When the ignition goes off, the power supply goes to POWEROFF and the backend
+starts this itself by shutting the Pi down through logind. The frontend's
+stop starts the 5-second fallback timer for `getty@tty1` (Scenario 1).
+
+### Scenario 8: Reverse Gear Shows the Camera
+
+1. At start the backend opens the reverse gear source from `[reverse_gear]`:
+   a GPIO input (e.g. an optocoupler on the reversing light), the demo
+   source, or none (`src/backend/src/reverse_gear.rs`).
+2. The frontend follows `SystemService.StreamReverseGear`, which starts with
+   the status and then sends every change: `IN`, `OUT` or `UNKNOWN`.
+3. `IN`: the frontend remembers the open page and shows the camera page
+   (`ReverseGearController`, #191). The `video_grabber` platform view opens
+   the V4L2 device from the camera settings (`CameraService`) and draws the
+   picture itself; no video passes through gRPC.
+4. `OUT`: the frontend goes back to the remembered page, unless the driver
+   chose another page meanwhile.
+5. `UNKNOWN` (a source is set up but the line cannot be read): the frontend
+   switches nothing, and the camera page says that the signal is missing. The
+   backend tries the line again every 5 s.
+
+With the demo source, `SetReverseGear` sets the gear (for WSL and the trade
+fair); with any other source it answers `FAILED_PRECONDITION`, so no client
+can overrule the car.
 
 ## Diagrams
 
