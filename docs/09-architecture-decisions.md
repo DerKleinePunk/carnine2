@@ -1488,7 +1488,8 @@ the AC-3 chain (ADR-032). A phone stream played by a separate program
 - BlueZ and bluez-alsa run on the image; the backend talks to BlueZ over
   D-Bus (zbus) for pairing, trust and AVRCP, and serves `BluetoothService`.
 - The phone's audio is captured from bluez-alsa's ALSA PCM with the `alsa`
-  crate (cpal cannot open a device by name), paced to the mixer's clock and
+  crate (cpal cannot open a device by name), paced to the mixer's clock
+  (buffer `[bluetooth] buffer_ms`, 500 ms) and
   played through the backend's own mixer as a second source.
   `bluealsa-aplay` is masked.
 - Pairing only in a window the driver opens, by comparing a six-digit code;
@@ -1568,7 +1569,8 @@ its own (firmware in `firmware/powersupply/`).
 **Decision:**
 - The backend owns the serial line (`/dev/powersupply`, USB serial or UART)
   and sends the sign of life `+` once a second from the moment the line is
-  open. Without it for about 3 s the supply cuts the Pi.
+  open. The supply's watchdog fires about 3 s after the last `+` and goes to
+  POWEROFF; the power goes 5 s later, which cannot be cancelled.
 - When the supply reports POWEROFF (ignition off, battery low), the backend
   shuts the Pi down through logind.
 - When the Pi powers off by itself, the backend sends `$` as its last act, so
@@ -1607,8 +1609,9 @@ HDMI, an amplifier on the jack, or front and rear speakers behind a 5.1
 decoder that takes multichannel sound only as AC-3.
 
 **Decision:**
-- The image fixes HDMI0 as card 0 (`options snd slots=…`). The installation
-  can name another card in `[audio] output_card`; the backend opens it by its
+- The image fixes card 0 by its variant (`options snd slots=…`): HDMI0 for
+  `hdmi` and `hdmi-ac3`, the jack for `jack`. The installation can name
+  another card in `[audio] output_card`; the backend opens it by its
   ALSA name, before any thread runs.
 - `[audio] channels = 4` (or 6) opens the output with front and rear
   channels. The mixer plays announcements only in front and lowers the music
@@ -1620,7 +1623,8 @@ decoder that takes multichannel sound only as AC-3.
   (ADR-035).
 
 **Rationale:**
-- A fixed card 0 makes the default work on every Pi without a setting.
+- A fixed card 0 makes the default work on every Pi of a variant without a
+  setting.
 - Encoding in a service keeps the backend's output plain PCM and the encoder
   replaceable; the volume sits before the encoder, because a bitstream
   cannot be scaled.
