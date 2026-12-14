@@ -149,16 +149,24 @@ impl Voice {
             played_direct: Mutex::new(None),
         });
         let thread_shared = Arc::clone(&shared);
+        let thread_enabled = Arc::clone(&enabled);
         thread::Builder::new()
             .name("carnine-voice".to_string())
             .spawn(move || {
                 if let Some(cpu) = cpu {
-                    pin_to_cpu(cpu);
+                    let _ = pin_to_cpu(cpu);
                 }
                 let synthesizer = match factory() {
                     Ok(synthesizer) => synthesizer,
                     Err(error) => {
-                        warn!(error = %format!("{error:#}"), "no speech output: the voice did not load");
+                        let error = format!("{error:#}");
+                        if load_failure_is_a_warning(thread_enabled.load(Ordering::Acquire)) {
+                            warn!(%error, "no speech output: the voice did not load");
+                        } else {
+                            // Speech is off (e.g. run_linux.sh): no voice is
+                            // expected, so this is no fault (#339).
+                            info!(%error, "voice not loaded; speech output is off");
+                        }
                         // Keep taking commands so callers never block or fail.
                         while receiver.recv().is_ok() {}
                         return;
@@ -591,18 +599,63 @@ fn normalized(mut speech: Speech) -> Speech {
     speech
 }
 
-/// Pins the calling thread to one core; logs and goes on when it fails.
-fn pin_to_cpu(cpu: usize) {
+/// A voice that did not load is a fault only while speech is on; with speech
+/// off nothing will be spoken, so it is logged as information (#339).
+fn load_failure_is_a_warning(speech_enabled: bool) -> bool {
+    speech_enabled
+}
+
+/// What [`pin_to_cpu`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pinning {
+    Pinned,
+    /// The core is not one this process may run on (e.g. `[voice] cpu = 3`
+    /// on a machine with fewer cores); the thread runs unpinned.
+    NoSuchCore {
+        available: usize,
+    },
+    Failed,
+}
+
+/// Pins the calling thread to one core; logs and goes on when it cannot. A
+/// core the machine does not have is expected on a PC with fewer cores than
+/// the Pi 4 and logged as information, not as a warning (#339).
+fn pin_to_cpu(cpu: usize) -> Pinning {
+    // SAFETY: cpu_set_t is plain data; sched_getaffinity(0, ..) only reads
+    // the calling thread's mask into it.
+    let mut allowed: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::cpu_set_t>();
+    // SAFETY: `allowed` is a valid cpu_set_t of `size` bytes.
+    let read = unsafe { libc::sched_getaffinity(0, size, &mut allowed) };
+    // CPU_ISSET panics past the set's size, so check the index first.
+    let in_set = cpu < 8 * size
+        // SAFETY: the index is inside the set (checked above).
+        && (read != 0 || unsafe { libc::CPU_ISSET(cpu, &allowed) });
+    if !in_set {
+        // SAFETY: as above; CPU_COUNT only reads the set.
+        let available = if read == 0 {
+            (unsafe { libc::CPU_COUNT(&allowed) }) as usize
+        } else {
+            0
+        };
+        info!(
+            cpu,
+            available, "voice thread not pinned: no such core here, it runs on any core"
+        );
+        return Pinning::NoSuchCore { available };
+    }
     // SAFETY: cpu_set_t is plain data; sched_setaffinity(0, ..) changes only
     // the calling thread.
     let result = unsafe {
         let mut set: libc::cpu_set_t = std::mem::zeroed();
         libc::CPU_SET(cpu, &mut set);
-        libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set)
+        libc::sched_setaffinity(0, size, &set)
     };
     if result != 0 {
         warn!(cpu, error = %std::io::Error::last_os_error(), "voice thread not pinned");
+        return Pinning::Failed;
     }
+    Pinning::Pinned
 }
 
 /// Writes mono speech as 16-bit PCM WAV.
@@ -879,6 +932,54 @@ pub mod sherpa {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_core_the_machine_does_not_have_is_skipped_not_a_fault() {
+        // Far beyond any machine and beyond the size of cpu_set_t: neither
+        // a panic nor a warning, the thread just runs unpinned (#339).
+        let pinning = std::thread::spawn(|| (pin_to_cpu(100_000), pin_to_cpu(1023)))
+            .join()
+            .expect("pinning never panics");
+        assert!(
+            matches!(pinning.0, Pinning::NoSuchCore { .. }),
+            "{:?}",
+            pinning.0
+        );
+        assert!(
+            matches!(pinning.1, Pinning::NoSuchCore { available } if available >= 1),
+            "{:?}",
+            pinning.1
+        );
+    }
+
+    #[test]
+    fn a_core_the_thread_may_run_on_is_pinned() {
+        // Core 0 is not always allowed (cgroups, taskset), so take the
+        // first core of the current mask.
+        let pinning = std::thread::spawn(|| {
+            // SAFETY: reads the calling thread's mask into a zeroed set.
+            let first = unsafe {
+                let mut set: libc::cpu_set_t = std::mem::zeroed();
+                assert_eq!(
+                    libc::sched_getaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &mut set),
+                    0
+                );
+                (0..1024)
+                    .find(|&cpu| libc::CPU_ISSET(cpu, &set))
+                    .expect("one allowed core")
+            };
+            pin_to_cpu(first)
+        })
+        .join()
+        .unwrap();
+        assert_eq!(pinning, Pinning::Pinned);
+    }
+
+    #[test]
+    fn a_voice_that_did_not_load_warns_only_while_speech_is_on() {
+        assert!(load_failure_is_a_warning(true));
+        assert!(!load_failure_is_a_warning(false));
+    }
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
 
