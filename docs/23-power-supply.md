@@ -5,7 +5,7 @@ reports the supply's state since v0.6.0, shuts the Pi down on POWEROFF
 since e1aa949 and switches the amplifier on Rel3 since 9730edf. Since
 #232 (1c75fd1, after v0.23.0) it also sends `$` when the Pi powers off by itself
 and holds the supply in its service mode on request (#36); the user
-interface asks for it before "Beenden" and ends it at its next start (#233,
+interface asks for it before "Exit" and ends it at its next start (#233,
 see [What carnine2 needs for it](#what-carnine2-needs-for-it)).
 The hardware and its firmware
 come from the predecessor project
@@ -614,7 +614,7 @@ The image is prepared, the backend sends the sign of life, reports the
 supply's state up to the user interface, shuts the Pi down when the
 supply goes to POWEROFF, switches the amplifier on Rel3, sends `$` when the
 Pi powers off by itself and holds the service mode on request. The user
-interface asks for it before "Beenden" and ends it at its next start
+interface asks for it before "Exit" and ends it at its next start
 (#233).
 
 - **Image:** done – `uart5`, optional `gpio-poweroff`, `/dev/powersupply`
@@ -813,7 +813,7 @@ interface asks for it before "Beenden" and ends it at its next start
     - `PowerSupplyStatus.service_mode` (field 8) shows the wish;
       `media_grpc_client <endpoint> power-supply-service <on|off>` sets
       it, and `power-supply` prints `service_mode=…`.
-    - Meant for the maintenance mode: **Beenden** is to switch it on
+    - Meant for the maintenance mode: **Exit** is to switch it on
       before the user interface ends, and the next start of the user
       interface switches it off again (#233, frontend
       `power_supply_hold.dart`). After the right password the frontend

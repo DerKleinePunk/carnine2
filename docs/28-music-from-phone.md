@@ -2,7 +2,7 @@
 
 **Status:** image and backend in `feature/backend` since PR #311
 (2026-12-06), part of 0.24.0 (Michael 2026-12-06). The UI (#284, Jonas) is on
-`feature/frontend` since 2026-12-07: Options → Geräte → Bluetooth (switch,
+`feature/frontend` since 2026-12-07: Settings → Devices → Bluetooth (switch,
 pairing with the code, paired phones; 4e5b38b) and the phone as source on the
 media page and the start page (a1b1ab0); tried there with a Galaxy S23+. The
 user guide describes it in `optionen.md` and `medien.md`.
@@ -35,7 +35,7 @@ the media page.
 ## Pairing
 
 - Bluetooth is **off** by default (`[bluetooth] enabled = false`); the
-  driver switches it on in the options, which is saved in the media
+  driver switches it on in the settings, which is saved in the media
   database (schema 18, table `bluetooth_state`) and wins over the file.
   Schema 18 also adds the lane guidance columns of schema 17 when they are
   missing: the test backend of #225 on carnine-pc had recorded this table
@@ -111,7 +111,7 @@ the media page.
 
 ```toml
 [bluetooth]
-enabled = false                # the driver switches it in the options
+enabled = false                # the driver switches it in the settings
 name = "carnine"               # what phones show
 pairing_window_seconds = 120   # 30 to 600
 max_paired_devices = 5         # 1 to 20

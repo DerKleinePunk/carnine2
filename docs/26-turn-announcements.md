@@ -257,9 +257,9 @@ have pushed it out of the cache, or when no route has been set yet.
 `fixed_texts` is the safeguard for these cases: the backend synthesizes the
 listed sentences whenever the voice is on and pins them in the cache. The
 default is the one fixed sentence the map library speaks today, followed by
-the sentence of "Sprache testen" in the options: nobody prepares that one, so
+the sentence of "Test announcement" in the settings: nobody prepares that one, so
 after every start the first tap waited for its synthesis (#170). Each entry
-must be word for word what the library or the options send (local_map 0.8.3,
+must be word for word what the library or the settings send (local_map 0.8.3,
 `AnnouncementSettingsController.testSentence`), otherwise the cache does not
 find it. With the voice off nothing is synthesized.
 
@@ -286,8 +286,8 @@ win over `enabled`, `volume_percent` and `music_under_percent` in the
 configuration. A database from before schema 13 is migrated at start with
 the missing columns empty, which means "as the configuration says". The
 lane hints switch is saved the same way since schema 16 (column
-`voice_lane_hints`, #257) and wins over `lane_hints`. The options page
-sets all four (Options → Map settings → Announcements, #110; the lane hints
+`voice_lane_hints`, #257) and wins over `lane_hints`. The settings page
+sets all four (Settings → Map settings → Announcements, #110; the lane hints
 switch since #256, greyed out while the announcements are off). The example
 client does the same:
 
