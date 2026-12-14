@@ -5,6 +5,12 @@
 **Owner:** Architecture / Spike Team  
 **Status:** NOT CARRIED OUT – superseded by ADR-020 (September 2026): carnine2 switched to ivi-homescreen via emb_cli without this protocol, and flutter-pi is no longer used. Kept as background only.
 
+**Read with that in mind (December 2026):** "current stack" and "status quo"
+below mean the stack of May 2026. On the Pi that was flutter-pi, as section 0
+says; the Flutter Linux runner was only used on a PC (today `run_linux.sh`).
+The Dart workaround named in section 0 (`_scheduleUiReadyDetection`) is gone
+since 0.23.0, replaced by `UiReadyDetector` (ADR-019).
+
 ---
 
 ## Executive Summary
@@ -318,7 +324,7 @@ ivi-homescreen_Score =
     (2 × 0.10) +      // Maintainability: 2/5 (more complexity)
     (5 × 0.05)        // Security: 5/5
   = 0.60 + 0.60 + 0.30 + 0.40 + 0.30 + 0.30 + 0.30 + 0.20 + 0.25
-  = 3.25 / 5 = 3.25 → **Conditional Go with mitigations**
+  = 3.25 → **No-Go** (below 3.4, see 5.1)
 ```
 
 **Your calculation template:**
