@@ -18,23 +18,31 @@ This section describes architectural principles, patterns, and technologies that
 ## 8.2 Error Handling and Resilience
 
 ### Exception Handling
-- **Rust Backend**: Result<T, E> pattern with custom error types; panics converted to controlled shutdowns
-- **Flutter Frontend**: try-catch blocks with user-friendly error dialogs
-- **Recovery Strategies**: Automatic restart on transient failures; graceful degradation for non-critical features
+- **Rust Backend**: `Result<T, E>`, mostly with `anyhow` inside the backend and `tonic::Status` at the gRPC boundary (`NOT_FOUND`, `INVALID_ARGUMENT`, `UNAVAILABLE`, `PERMISSION_DENIED`, … as each RPC documents in `carnine.proto`). There is no panic hook: a panic that ends the process makes systemd start the backend again after 1 s (`Restart=on-failure`, `RestartSec=1`), well within the 3 s the power supply's watchdog waits for a sign of life
+- **Flutter Frontend**: try-catch blocks with user-friendly error dialogs; a lost backend shows the connection banner (§8.1)
+- **Recovery Strategies**: Hardware that is missing or goes away does not stop the backend; it runs on and reports the part as unavailable (see Fault Tolerance)
 
 ### Fault Tolerance
-- **CAN Bus Failures**: Fallback to cached data; alert driver if communication lost >30s
-- **Network Issues**: gRPC retries with exponential backoff; offline mode for navigation
-- **Power Interruptions**: systemd service restart on boot; state persistence to avoid data loss
+What the backend does when a part fails, as built:
+- **Audio output**: `RetryingAudioEngine` keeps the backend running without a sound card and reports `AUDIO_OUTPUT_UNAVAILABLE`/`AVAILABLE` (#56)
+- **Power supply**: the backend sends its sign of life (`+`) while it runs; if it stops, the supply cuts the Pi after about 3 s. A line that vanished or failed is opened again every 3 s. `POWEROFF` from the supply shuts the Pi down; `$` tells the supply when the Pi is about to power off (docs/23)
+- **IO board and GPIO**: a MCP23017 that does not answer, or the reverse gear line, is tried again every 5 s; the current values go onto the chip when it is back
+- **Optional parts**: Bluetooth, the voice and the power supply can be missing; the backend runs on without them and reports them as unavailable
+- **Configuration**: a `99-ui.toml` from the expert page that would not start the backend is left out at start, so the car PC still comes up (the rest of the configuration still has to be valid)
+- **Frontend gRPC calls**: retries in fixed steps (for `ReportUiReady`: 250 ms, 500 ms, 1 s, then every 2 s); streams are opened again after a backend restart
+- **Power interruptions**: state that must survive (playlists, resume, settings) is in SQLite; the hard power loss itself is a risk (11)
+- **CAN Bus** (planned): no CAN connection exists yet
 
 ## 8.3 Security
 
 ### Authentication and Authorization
 - **On-device IPC**: Frontend/backend over Unix domain socket; no user login flow on the device itself
-- **Remote Control Scope**: Remote control is allowed only from the local network (LAN) and is not exposed to the public internet
-- **Remote Access Control**: Any LAN-exposed control endpoint must require authentication (token or mTLS) and authorization checks
-- **OTA Updates** (planned, not implemented): Signed packages with GPG verification
-- **Network Security**: gRPC over local socket for IPC; firewall defaults deny WAN ingress; SSH access is LAN/VPN-restricted
+- **Socket access**: the socket `/run/carnine/carnine.sock` has mode `0600` and lies in a directory only the user `carnine` can enter (`RuntimeDirectoryMode=0700`); only the backend's user can talk to it. The TCP listener (`tcp_fallback`, for development) has no authentication and is off by default
+- **Exit password**: "Beenden" and the expert page ask for a password; the backend keeps only its Argon2id hash
+- **Network endpoints**: the backend opens no network endpoint of its own today. A rule for remote control from the LAN (authentication, only from the local network) is a goal, not built
+- **Network Security, as the image ships**: there is no firewall; SSH is on with password login for the user `pi` (the image warns about the default password); avahi announces the device in the LAN. Hardening is an open risk (11)
+- **Outgoing**: the only connection to the internet is the optional traffic feed of the Autobahn GmbH, off by default
+- **OTA Updates** (planned, not implemented): Signed packages
 - **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections on (not `only`, #327); services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
 ### Data Protection
@@ -46,12 +54,12 @@ This section describes architectural principles, patterns, and technologies that
 
 ### Resource Constraints
 - **Memory**: <200MB RAM usage target; no memory leaks (Rust guarantees)
-- **CPU**: <20% average load; real-time CAN processing prioritized
+- **CPU**: <20% average load; the speech synthesis runs on its own core (`[voice] cpu`, default 3) so the map and the audio are not held up
 - **Storage**: <1GB app data; compressed logs and media cache
 
 ### Optimization Patterns
 - **Async Processing**: Tokio runtime for non-blocking I/O
-- **Caching**: In-memory caches for map tiles; SQLite for the media library, playlists, resume state and UI/navigation state. Settings live in TOML (§8.6)
+- **Caching**: the map library caches rendered tiles on disk (`vector_map_tiles` in `/tmp/.vector_map`, §8.11); the spoken texts are cached as WAV files in `/run/carnine/voice`. SQLite holds the media library, playlists, resume state and the driver settings; installation values live in TOML (§8.6)
 - **Lazy Loading**: UI components loaded on-demand to reduce startup time
 
 ## 8.5 Communication Protocols
@@ -71,22 +79,31 @@ This section describes architectural principles, patterns, and technologies that
 
 ### Configuration Sources
 - **Static Config**: Compiled-in defaults for hardware-specific settings
-- **Runtime Config**: TOML file at `/etc/carnine/config.toml` for deployment and user preferences, followed by the drop-ins in `/etc/carnine/config.d/*.toml` in name order
+- **Runtime Config**: TOML file at `/etc/carnine/config.toml` for the installation values (set once per car), followed by the drop-ins in `/etc/carnine/config.d/*.toml` in name order. `99-ui.toml` (expert page) and `30-exit-password.toml` are written by the backend
+- **Driver settings**: kept in SQLite, not in TOML: camera (`camera_settings`), switches and sliders (`control_state`), Bluetooth on/off (`bluetooth_state`), voice and lane display (`navigation_state`), page and language (`ui_state`). The volume has its own state file
 - **Repository Template**: `resources/config/carnine.toml` and `resources/config/config.d/` are the versioned examples and image-install source
 - **Environment Variables**: Only for deployment-specific overrides: `CARNINE_CONFIG`, `CARNINE_LOG_DIRECTORY`, `CARNINE_DATABASE_PATH`, `CARNINE_SOCKET_PATH`, `CARNINE_SOCKET_MODE`, `CARNINE_TCP_ADDRESS` (`carnine-backend --help` lists them)
 
-### Hot Reloading (planned)
-- **Settings**: Changes applied without restart via gRPC config endpoint. Today there is no way to save the configuration over gRPC (`UpdateConfiguration` was removed on 2026-11-20, #192): changes go into a drop-in in `config.d` and need a restart of the backend
+### When a change takes effect
+- **Installation values**: only when the backend starts. There is no hot reload of the TOML files
+- **Driver settings**: at once; each service saves its own and applies it
 - **Feature Flags**: Runtime toggles for experimental features (none exist yet)
 
 ### UI Configuration Changes
 - The Flutter UI never writes `/etc/carnine/config.toml` directly.
-- A dedicated, typed `ConfigService` exposes read and update RPCs.
-- The backend validates every update, rejects unsupported or unsafe values, and
-	persists accepted changes atomically.
-- Runtime changes are applied immediately when the affected subsystem supports
-	reconfiguration; startup-only settings are reported as requiring a restart.
-- Secrets are not stored in the repository configuration template.
+- The expert page reads the installation values with
+	`ConfigService.GetInstallSettings` (schema, value, source, "waits for a
+	restart") and saves them with `SaveInstallSettings` (#138).
+- `SaveInstallSettings` needs the exit password, checks the whole configuration
+	with the new values and writes nothing when it would not start
+	(`INVALID_ARGUMENT`). Otherwise it writes `config.d/99-ui.toml` and keeps the
+	previous file as `99-ui.toml.bak`. The values take effect when the backend
+	starts again.
+- `SystemService.SetExitPassword` writes `config.d/30-exit-password.toml` and
+	applies at once.
+- `UpdateConfiguration` was removed on 2026-11-20 (#192).
+- Secrets are not stored in the repository configuration template, and
+	`GetInstallSettings` never returns one.
 
 ## 8.7 Testing and Quality Assurance
 
@@ -121,7 +138,7 @@ Today updates are Debian packages installed by `deploy_pi.sh` or a new SD-card i
 
 ### Language Support
 - **Primary**: German (de) with English (en) fallback
-- **Implementation**: The frontend has its own lookup in `lib/l10n/` with 15 languages (`lib/l10n/translations/`). The backend sends codes and event types, not display text
+- **Implementation**: The frontend has its own lookup in `lib/l10n/` with 15 languages (`lib/l10n/translations/`). The backend sends codes and event types for most things; some texts come from the backend in the requested language: the labels of the expert page (#217) and the spoken lane hints (German and English, docs/26)
 - **Date/Number Formats**: Locale-aware formatting for vehicle data display
 
 ## 8.10 UI/UX Design Workflow
