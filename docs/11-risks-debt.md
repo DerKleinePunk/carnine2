@@ -29,7 +29,7 @@ interface). There are no teams.
 | **Impact** | Medium — Project cannot deploy to target hardware |
 | **Likelihood** | Medium — Some crates may need custom compilation or alternatives |
 | **Mitigation** | • Test all dependencies on ARM64 early<br>• Use `cargo audit` + `cargo tree` to check for ARM-only crates<br>• Maintain compatibility matrix of known-good versions<br>• Have fallback crates if primary ones fail |
-| **Status** | Mitigated — CI builds the backend natively for arm64; the frontend is built for arm64 with emb in `build_pi.sh`, not in CI. Both run on Pi 4 and Pi 3 |
+| **Status** | Mitigated — CI builds the backend natively for arm64; it analyzes and tests the frontend and builds it as a Linux x86_64 release (`run-linux.yml`); the arm64 bundle for the Pi is built with emb in `build_pi.sh` only. Both run on Pi 4 and Pi 3 |
 | **Owner** | DerKleinePunk |
 
 ### 3. Resource Constraints on Raspberry Pi 4
@@ -85,7 +85,7 @@ interface). There are no teams.
 | **Likelihood** | Medium — Flutter and ivi-homescreen move fast |
 | **Mitigation** | • Pins in `pubspec.yaml` and the emb workspace, raised on purpose<br>• Long runs on the Pi after an update (`freeze-watch`)<br>• The Linux desktop (`run_linux.sh`) as a second place where the frontend runs |
 | **Status** | Open — accepted with ADR-020 |
-| **Owner** | DerKleinePunk, Daoniyella |
+| **Owner** | DerKleinePunk |
 
 ### 8. Hard Power Loss and the SD Card
 
@@ -127,7 +127,7 @@ interface). There are no teams.
 | **Risk** | On a hotspot or WLAN the device can be reached: SSH is on with password login and the image's default password; there is no firewall; avahi announces the device |
 | **Impact** | High — Anyone on the same network can log in while the default password is set |
 | **Likelihood** | Medium — Depends on the owner changing the password |
-| **Mitigation** | • A warning on every login while the default password is set<br>• The Waveshare image needs an SSH key at build time<br>• The backend opens no network port of its own |
+| **Mitigation** | • A warning on every login while the default password is set<br>• The Waveshare image needs an SSH key at build time (password login still works)<br>• The backend opens no network port of its own |
 | **Status** | Open — no firewall, no forced password change |
 | **Owner** | DerKleinePunk |
 

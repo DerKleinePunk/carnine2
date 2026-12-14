@@ -41,7 +41,7 @@ List the quality attributes (performance, security, maintainability, etc.) and h
 ### Scenario 5: Reversing Camera
 - **Trigger:** Reverse gear in
 - **Expected Response:** The camera page shows the picture
-- **Success Criterion:** Measured, no target set yet: 57–71 ms from the scene to the display output with the supported grabber and an MJPEG camera (see below)
+- **Success Criterion:** Measured, no target set yet: 57–60 ms from the scene to the display through CarNine with an MJPEG camera; the STK1160 grabber alone 68–71 ms (to the Pi, without CarNine; see below)
 
 ### Scenario 6: Unauthorized Access
 - **Trigger:** Someone in a car park or on the same hotspot tries to pair a phone or reach the device
