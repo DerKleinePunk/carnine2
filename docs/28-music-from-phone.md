@@ -138,7 +138,13 @@ Reason: Authentication requirements (0x03)`); the kernel log shows
 `unexpected SMP command 0x08/0x09/0x0a`, and the Pi drops the phone about
 7 s later. Phones paired before reconnected without trouble. With `on`
 the pairing goes through (btmon, carnine-pc-843d, 2026-12-11); pairing
-still needs the code comparison. The backend cannot tell this case: over
+still needs the code comparison. A counter-test with a Samsung Galaxy A55
+on carnine-pc-4cc9 (2026-12-12) showed both sides with one phone: with `only`
+the same `Pairing Failed (0x03)`, the three SMP lines in the kernel log and
+the drop after about 6 s; with `on` the same exchange without the failure,
+keys in both directions, the phone paired, bonded, trusted and connected.
+The link key was "Authenticated Combination key from P-256" both times,
+so `on` costs no security. The backend cannot tell this case: over
 the D-Bus nothing arrives (the pairing came from the phone, the agent was
 already released, `Paired` stays true), so there is no
 `BLUETOOTH_PAIRING_FAILED` for it.
