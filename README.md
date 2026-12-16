@@ -37,8 +37,9 @@ and never drain the battery. CarNine is built around that:
 
 - **Offline if you want.** Map tiles, routing, place search and the voice all
   run on the device: no account, no API key, no data leaving the car.
-  Live traffic is built in and off by default; the switch in the options
-  comes with the next UI update (#179).
+  Live traffic is off by default. Switched on in the map settings, it is the
+  only part of CarNine that sends requests out of the car, apart from the
+  system's clock sync (NTP).
 - **It is made for the car, not for the desk.** It starts and shuts down with
   the ignition, protects the battery, survives a cold start in the middle of
   a drive and comes back on the same page, with the music where it left off.
@@ -49,18 +50,18 @@ and never drain the battery. CarNine is built around that:
 
 | | |
 |---|---|
-| 🗺️ **Navigation** | offline vector map with contour lines, routes by [Valhalla](https://github.com/valhalla/valhalla) on the Pi, routing data one country at a time with routes kept inside the installed countries, place search that forgives typos, follow mode |
-| 🗣️ **Spoken directions** | turn-by-turn announcements made on the device (sherpa-onnx, Piper voice); the music goes down while a sentence plays (German for now) |
-| 🎵 **Music** | your library on the device, import from a USB stick, playlists, queue |
+| 🗺️ **Navigation** | offline vector map with contour lines, routes by [Valhalla](https://github.com/valhalla/valhalla) on the Pi, routing data one country at a time with routes kept inside the installed countries, place search that forgives typos, follow mode, lanes before exits and junctions (small or large), jams and closures on German motorways (needs the internet, off by default) |
+| 🗣️ **Spoken directions** | turn-by-turn announcements made on the device (sherpa-onnx, Piper voice), with hints which lanes to take; the music goes down while a sentence plays (German for now) |
+| 🎵 **Music** | your library on the device, import from a USB stick, playlists, queue; music from the phone over Bluetooth, paired by comparing a code ([docs/28](docs/28-music-from-phone.md)) |
 | 📷 **Reversing camera** | analog camera through a USB grabber or a USB webcam, measured delay about 0.06–0.08 s; the camera page comes up by itself while the reverse gear is in (GPIO input) |
 | 🔌 **Power supply** | ignition-controlled start and clean shutdown, battery protection, amplifier relay, watchdog ([docs/23](docs/23-power-supply.md)) |
 | 🔊 **Sound** | headphone jack or four speakers front and rear through a 5.1 decoder; the output is chosen on the expert page |
 | 🛠️ **Installation** | expert page for the values set once per car (reverse gear, sound output, power supply), checked before they are saved, behind a password |
 | 🌍 **Languages** | UI in 15 languages, on-screen keyboard |
 
-Coming: lane guidance (the backend already delivers the lanes), music and
-phone calls from the phone over Bluetooth, OTA updates from GitHub releases. Ideas and plans:
-[docs/17](docs/17-ideas-roadmap.md).
+Coming: updates from GitHub releases, a switch for the MapLibre map in the
+settings (until then for trying out, [docs/07](docs/07-deployment.md)), later
+phone calls over Bluetooth. Ideas and plans: [docs/17](docs/17-ideas-roadmap.md).
 
 ## Hardware
 
@@ -80,6 +81,8 @@ phone calls from the phone over Bluetooth, OTA updates from GitHub releases. Ide
 
 No Pi at hand? `./run_wsl.sh` runs backend and frontend on a PC under WSL2,
 the same way as on the Pi ([docs/07 §3.4](docs/07-deployment.md)).
+`./run_linux.sh` does it on a Debian 13 desktop
+([user guide, chapter 14](docs/bedienung/linux-pc.md)).
 
 ## Documentation
 
