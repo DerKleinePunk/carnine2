@@ -7,7 +7,7 @@ the audio media player. It sums up the confirmed functional decisions and
 the planned order of work. It does not replace the architecture decisions in
 `09-architecture-decisions.md` or the task list in `17-ideas-roadmap.md`.
 
-**As of December 2026 (after 0.23.0):** The first version is implemented, and
+**As of December 2026 (0.24.0):** The first version is implemented, and
 so is the audio output rewrite (phases 1 to 6). Phase 6 came with the
 turn announcements (ADR-025, [26](26-turn-announcements.md)): announcements run
 as their own source over the music, and the music gets quieter meanwhile. The

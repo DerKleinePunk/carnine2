@@ -123,6 +123,8 @@ erreichbar“ (Backend weg, rot).
     sich die Spuren stattdessen **groß über der Karte** zeigen, mittig unter
     dem Suchfeld, und der Abstand auf 500 m oder 1 km verkürzen (#305), siehe
     [Optionen](optionen.md#karteneinstellungen).
+
+    ![Große Spuranzeige auf der A 5, 1,2 km vor „Auf A 661 Richtung Oberursel/Bad Homburg“: fünf Spuren mittig unter dem Suchfeld, die vierte von links hell mit Pfeil nach rechts, die Abbiegekarte oben links ohne Spuren](bilder/karte-spuren-gross.png)
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
   „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten
@@ -211,10 +213,10 @@ im Gerät selbst, Internet braucht es dafür nicht.
   es eindeutig weiß, sonst kommt die Ansage ohne den Satz. Möglich sind „Die
   rechte/linke Spur“, „Die rechten/linken zwei Spuren“, „Die mittlere Spur“,
   „Die mittleren Spuren“ und „Die zweite Spur von links“ (oder von rechts).
-  Ab Werk sind sie an. Der Schalter in den Optionen kommt mit #256; bis dahin
-  schaltet man sie nur über die Kommandozeile ab
-  ([26 – Spoken Turn Announcements, „Lane hints“](../26-turn-announcements.md#lane-hints)).
-  Ein- oder Ausschalten gilt ab der nächsten Route.
+  Ab Werk sind sie an. Abschalten kann man sie unter **Optionen →
+  Karteneinstellungen → Ansagen** mit
+  [Spurhinweise ansagen](optionen.md#karteneinstellungen). Ein- oder Ausschalten gilt ab der
+  nächsten Route.
 - **Neu berechnen:** Kommt das Auto von der Route ab, sagt CarNine einmal „Die
   Route wird neu berechnet.“
 - Im Stand und neben der Route gibt es keine Ansagen. Jede Ansage kommt

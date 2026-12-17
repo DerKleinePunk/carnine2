@@ -11,13 +11,13 @@ dem Inhalt können Hinweisbanner erscheinen, siehe [Banner](#banner).
 Links Cover, Titelangaben, Zeitleiste, Tasten und Lautstärke; rechts die
 Warteschlange.
 
-![Player: Cover, Titel „Crazy“, Titel 2 von 5, Zeitleiste, Tasten (Wiederholung an), Lautstärke 8 %, rechts NÄCHSTE TITEL und die Kacheln BIBLIOTHEK und SAMMLUNGEN](bilder/medien-player.png)
+![Player: Cover, Titel „Crazy“, Titel 2 von 5, Zeitleiste, Tasten (Zufall und Wiederholung an), Lautstärke 8 %, rechts NÄCHSTE TITEL und die Kacheln BIBLIOTHEK und SAMMLUNGEN](bilder/medien-player.png)
 
 - **Cover:** ohne Cover ein Equalizer-Symbol.
 - **Titelangaben:** Titel, Interpret, darunter „Titel 3 von 19“,
   „Einzeltitel“ oder „Keine Wiedergabe“. Titel, Interpret und Playlist-Namen
   stehen so da, wie sie in der Datei oder auf dem Handy geschrieben sind
-  (#326; die Bilder zeigen noch Großbuchstaben). Lange Titel werden kleiner
+  (#326). Lange Titel werden kleiner
   geschrieben statt abgeschnitten.
 - **Zeitleiste:** Position und Dauer (mm:ss, „--:--“ wenn unbekannt).
   Springen durch Antippen oder Ziehen geht noch nicht, dafür gibt es −30 s und
@@ -104,14 +104,16 @@ spielt CarNine seine Musik, sobald das Handy Ton schickt (#284). Die eigene
 Musik pausiert dabei und läuft danach nicht von selbst weiter. Der Player zeigt
 dann das Handy:
 
+![Player mit Musik vom Handy: Bluetooth-Symbol statt Cover, Titel „Sunshine Of My Life“, darunter „Handy (…)“ und das Album, nur die Tasten Zurück, Pause und Weiter, Lautstärke 8 %, in der Warteschlange nur die Zeile „Handy (…)“ (Handyname unkenntlich gemacht)](bilder/medien-handy.png)
+
 - statt des Covers ein **Bluetooth-Symbol**
-- Titel und Interpret vom Handy, darunter „Handy (<Name>)“ und das Album, wenn
+- Titel und Interpret vom Handy, darunter „Handy (&lt;Name&gt;)“ und das Album, wenn
   das Handy es meldet
 - den Fortschritt, wenn das Handy die Länge meldet (nur Anzeige)
 - nur **Vorheriger Titel**, **Wiedergabe/Pause** und **Nächster Titel**; sie
   steuern das Handy. Zufall, Wiederholen und ±30 s gibt es dafür nicht. Die
   **Lautstärke** bleibt wie gewohnt.
-- in der Warteschlange nur die Zeile „Handy (<Name>)“; die Liste des Handys
+- in der Warteschlange nur die Zeile „Handy (&lt;Name&gt;)“; die Liste des Handys
   wird nicht gelesen. **BIBLIOTHEK** und **SAMMLUNGEN** bleiben: ein eigener
   Titel pausiert das Handy.
 
