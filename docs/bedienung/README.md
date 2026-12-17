@@ -1,6 +1,6 @@
 # Bedienungsanleitung carnine2
 
-**Diese Anleitung gilt ab CarNine 0.23.0.**
+**Diese Anleitung gilt ab CarNine 0.24.0.**
 
 Für alle, die carnine2 bedienen, testen oder einrichten. Beschreibt, was man
 auf dem Bildschirm sieht und was jedes Bedienelement tut. Die hinteren
