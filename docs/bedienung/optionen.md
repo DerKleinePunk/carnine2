@@ -86,7 +86,7 @@ springt die Wahl zurück und kurz steht „Befehl fehlgeschlagen“.
 
 **Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
 eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade
-passiert: „Schreibt in <Datei>“ oder „Es wird nichts geschrieben.“ Nur eine
+passiert: „Schreibt in &lt;Datei&gt;“ oder „Es wird nichts geschrieben.“ Nur eine
 GPS-Maus schreibt; im Replay oder ohne Position entsteht keine Datei, auch wenn
 der Schalter an ist. Im Replay steht dann „Im Replay wird nichts aufgezeichnet,
 nur mit GPS-Empfänger.“ Ohne Aufzeichnungsordner im Backend
@@ -193,11 +193,15 @@ CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
   mit „Kein Bluetooth-Adapter gefunden.“
 - **Handy koppeln** öffnet ein Fenster von **2 Minuten** (Countdown im
   Dialog). Am Handy in den Bluetooth-Einstellungen das Gerät wählen, dessen
-  Name mit „carnine“ beginnt.
+  Name mit „carnine“ beginnt (ab Werk genau „carnine“). Stehen zwei CarNine
+  nebeneinander, bekommt eines einen eigenen Namen, siehe
+  [Bluetooth-Name](nach-der-installation.md#bluetooth-name).
 - Dann steht ein **sechsstelliger Code** groß im Dialog, z. B. „530 525“.
   Zeigt das Handy denselben, **Code stimmt** antippen und am Handy ebenfalls
-  bestätigen; danach steht „Gekoppelt: <Name>“. **Abbrechen** lehnt den Code
+  bestätigen; danach steht „Gekoppelt: &lt;Name&gt;“. **Abbrechen** lehnt den Code
   ab.
+
+  ![Dialog „Handy koppeln“ über der Bluetooth-Seite: oben der Name des Handys (unkenntlich gemacht), groß der Code 023 829, „Zeigt das Handy denselben Code?“, noch 1:18, Abbrechen und Code stimmt](bilder/optionen-bluetooth-code.png)
 - Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
   mit dem Grund und **Noch einmal**. Lief die Zeit ab, ohne dass ein Code kam,
   steht darunter: „War das Handy schon einmal gekoppelt? Dann entkoppeln Sie
