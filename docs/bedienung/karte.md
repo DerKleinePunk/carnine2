@@ -123,6 +123,8 @@ erreichbar“ (Backend weg, rot).
     sich die Spuren stattdessen **groß über der Karte** zeigen, mittig unter
     dem Suchfeld, und der Abstand auf 500 m oder 1 km verkürzen (#305), siehe
     [Optionen](optionen.md#karteneinstellungen).
+
+    ![Große Spuranzeige auf der A 5, 1,2 km vor „Auf A 661 Richtung Oberursel/Bad Homburg“: fünf Spuren mittig unter dem Suchfeld, die vierte von links hell mit Pfeil nach rechts, die Abbiegekarte oben links ohne Spuren](bilder/karte-spuren-gross.png)
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
   „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten

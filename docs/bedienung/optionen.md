@@ -8,8 +8,7 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 ![Optionen: vier Kacheln Karteneinstellungen, Darstellung & Sprache, Geräte, System](bilder/optionen.png)
 
 Alle vier Kacheln und die Köpfe ihrer Seiten stehen im Blau (Cyan) der übrigen
-Oberfläche (#310). (Das Bild zeigt noch die früheren Farben: Karteneinstellungen
-blau-violett, Darstellung & Sprache magenta.)
+Oberfläche (#310).
 
 | Kachel | Inhalt |
 |---|---|
@@ -22,7 +21,7 @@ blau-violett, Darstellung & Sprache magenta.)
 
 Oben zwei Reiter: **Ansagen** und **Karte**. Die Seite öffnet auf **Ansagen**.
 
-![Karteneinstellungen, Reiter Ansagen: Schalter Sprachansagen an, Ansage testen, Regler Lautstärke der Ansagen 100 % und Musik während einer Ansage 30 % mit Hinweis](bilder/optionen-ansagen.png)
+![Karteneinstellungen, Reiter Ansagen: Schalter Sprachansagen und Spurhinweise ansagen an, Ansage testen, Regler Lautstärke der Ansagen 100 % und Musik während einer Ansage 30 % mit Hinweis](bilder/optionen-ansagen.png)
 
 **Ansagen** stellt die gesprochenen Abbiegehinweise der Navigation ein
 ([Karten, Sprachansagen](karte.md#sprachansagen)). Jede Änderung gilt sofort und
@@ -34,7 +33,7 @@ bleibt über Neustarts erhalten, das Backend speichert sie.
   z. B. „Die rechten zwei Spuren benutzen.“ Die ganze Karte antippen schaltet
   um, ab Werk an. Gilt ab der nächsten Routenberechnung (die Route des
   Replays folgt sofort). Ausgegraut bei ausgeschalteten Ansagen; die Wahl bleibt
-  dabei erhalten. (Das Bild oben zeigt noch den Stand ohne diesen Schalter.)
+  dabei erhalten.
 - **Lautstärke der Ansagen** (0 bis 100 %): Den Griff ziehen, gesendet wird beim
   Loslassen. Die Stufen sind 5 %.
 - **Musik während einer Ansage** (0 bis 100 %): Wie laut die Musik bleibt,
@@ -54,11 +53,10 @@ bleibt über Neustarts erhalten, das Backend speichert sie.
 Die Ansagen gibt es nur, wenn die Oberfläche auf Deutsch steht, die Einstellungen
 selbst sind in jeder Sprache bedienbar.
 
-![Karteneinstellungen, Reiter Karte: Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
+![Karteneinstellungen, Reiter Karte, oberer Teil: Schalter Verkehrsmeldungen (Internet) aus, darunter Spuranzeige mit den Knöpfen Klein in der Abbiegekarte (gewählt) und Groß über der Karte](bilder/optionen-karte.png)
 
 **Karte** hat vier Blöcke untereinander; passen sie nicht auf den Schirm,
-lässt sich die Seite schieben. (Das Bild zeigt noch den Stand mit dem Zoom
-allein.)
+lässt sich die Seite schieben.
 
 **Verkehrsmeldungen (Internet)** (#179): ein Schalter, ab Werk **aus**. Ist er
 an und gibt es eine Route, holt CarNine alle 5 Minuten Staus, Sperrungen und
@@ -84,9 +82,11 @@ Jede Wahl gilt sofort auf der Karte, auch mitten in einer Route, und das
 Backend merkt sie sich über Neustarts hinweg. Schlägt das Speichern fehl,
 springt die Wahl zurück und kurz steht „Befehl fehlgeschlagen“.
 
+![Karteneinstellungen, Reiter Karte, nach unten geschoben: Schalter Fahrt aufzeichnen grau mit „Kein Aufzeichnungsordner eingerichtet.“, darunter Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
+
 **Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
 eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade
-passiert: „Schreibt in <Datei>“ oder „Es wird nichts geschrieben.“ Nur eine
+passiert: „Schreibt in &lt;Datei&gt;“ oder „Es wird nichts geschrieben.“ Nur eine
 GPS-Maus schreibt; im Replay oder ohne Position entsteht keine Datei, auch wenn
 der Schalter an ist. Im Replay steht dann „Im Replay wird nichts aufgezeichnet,
 nur mit GPS-Empfänger.“ Ohne Aufzeichnungsordner im Backend
@@ -127,13 +127,13 @@ Wer die Seite verlässt und wieder öffnet, landet wieder auf **Sprache**.
 
 ## Geräte
 
-![Geräte: Zeilen Kamera (mit Pfeil), Display mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang, Handy-App und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
+![Geräte: Zeilen Kamera (mit Pfeil), Display (ausgegraut, ohne Pfeil) mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang (ausgegraut), Bluetooth (mit Pfeil) und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
 
 Die Seite zeigt fünf Geräte-Bereiche. Jede Zeile hat ein Symbol, einen Namen
 und eine Kurzbeschreibung. **Kamera**, **Display** und **Bluetooth** haben
-eine Seite; sie haben einen Pfeil und lassen sich antippen. Die anderen zwei
-sind eine **Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**. (Das Bild
-zeigt noch die frühere Zeile „Handy-App“.)
+eine Seite; sie haben einen Pfeil und lassen sich antippen, Display nur, wenn
+das Display eine Helligkeitsregelung hat (siehe [Display](#display)). Die anderen zwei
+sind eine **Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**.
 
 | Zeile | Inhalt |
 |---|---|
@@ -186,16 +186,22 @@ Der Pfeil oben links führt zurück zu **Geräte**. Die Seite hat zwei Spalten:
 **Geräte → Bluetooth** (#284) koppelt ein Handy, dessen Musik dann über
 CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
 
+![Bluetooth: Schalter Bluetooth an, darunter der Knopf Handy koppeln und unter „Gekoppelte Handys (1/5)“ ein Handy mit Entfernen](bilder/optionen-bluetooth.png)
+
 - **Bluetooth** oben schaltet es ein oder aus; ab Werk **aus**. Die Wahl
   bleibt über Neustarts erhalten. Ohne Bluetooth-Adapter ist der Schalter grau
   mit „Kein Bluetooth-Adapter gefunden.“
 - **Handy koppeln** öffnet ein Fenster von **2 Minuten** (Countdown im
   Dialog). Am Handy in den Bluetooth-Einstellungen das Gerät wählen, dessen
-  Name mit „carnine“ beginnt.
+  Name mit „carnine“ beginnt (ab Werk genau „carnine“). Stehen zwei CarNine
+  nebeneinander, bekommt eines einen eigenen Namen, siehe
+  [Bluetooth-Name](nach-der-installation.md#bluetooth-name).
 - Dann steht ein **sechsstelliger Code** groß im Dialog, z. B. „530 525“.
   Zeigt das Handy denselben, **Code stimmt** antippen und am Handy ebenfalls
-  bestätigen; danach steht „Gekoppelt: <Name>“. **Abbrechen** lehnt den Code
+  bestätigen; danach steht „Gekoppelt: &lt;Name&gt;“. **Abbrechen** lehnt den Code
   ab.
+
+  ![Dialog „Handy koppeln“ über der Bluetooth-Seite: oben der Name des Handys (unkenntlich gemacht), groß der Code 023 829, „Zeigt das Handy denselben Code?“, noch 1:18, Abbrechen und Code stimmt](bilder/optionen-bluetooth-code.png)
 - Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
   mit dem Grund und **Noch einmal**. Lief die Zeit ab, ohne dass ein Code kam,
   steht darunter: „War das Handy schon einmal gekoppelt? Dann entkoppeln Sie
@@ -233,11 +239,10 @@ ausgegraut und sagt „Dieses Display hat keine Helligkeitsregelung“.
 
 ## System
 
-![System: Wartung mit vier Kacheln (Logansicht, Updates, Passwort ändern, Experten) und Oberfläche mit drei (Neustart, Beenden, Version 0.23.0 vom 2026-11-27)](bilder/optionen-system.png)
+![System: Wartung mit vier Kacheln (Logansicht, Updates, Passwort ändern, Experten) und Oberfläche mit vier (Neustart, Beenden, Lizenzen, Version 0.24.0)](bilder/optionen-system.png)
 
 Die Seite hat acht große Kacheln in zwei Gruppen, je vier unter **Wartung**
-und unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut. (Das
-Bild zeigt noch den Stand vor der Kachel **Lizenzen**.)
+und unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
 
 **Wartung**
 
