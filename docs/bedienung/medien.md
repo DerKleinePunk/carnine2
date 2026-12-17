@@ -11,13 +11,13 @@ dem Inhalt können Hinweisbanner erscheinen, siehe [Banner](#banner).
 Links Cover, Titelangaben, Zeitleiste, Tasten und Lautstärke; rechts die
 Warteschlange.
 
-![Player: Cover, Titel „Crazy“, Titel 2 von 5, Zeitleiste, Tasten (Wiederholung an), Lautstärke 8 %, rechts NÄCHSTE TITEL und die Kacheln BIBLIOTHEK und SAMMLUNGEN](bilder/medien-player.png)
+![Player: Cover, Titel „Crazy“, Titel 2 von 5, Zeitleiste, Tasten (Zufall und Wiederholung an), Lautstärke 8 %, rechts NÄCHSTE TITEL und die Kacheln BIBLIOTHEK und SAMMLUNGEN](bilder/medien-player.png)
 
 - **Cover:** ohne Cover ein Equalizer-Symbol.
 - **Titelangaben:** Titel, Interpret, darunter „Titel 3 von 19“,
   „Einzeltitel“ oder „Keine Wiedergabe“. Titel, Interpret und Playlist-Namen
   stehen so da, wie sie in der Datei oder auf dem Handy geschrieben sind
-  (#326; die Bilder zeigen noch Großbuchstaben). Lange Titel werden kleiner
+  (#326). Lange Titel werden kleiner
   geschrieben statt abgeschnitten.
 - **Zeitleiste:** Position und Dauer (mm:ss, „--:--“ wenn unbekannt).
   Springen durch Antippen oder Ziehen geht noch nicht, dafür gibt es −30 s und
