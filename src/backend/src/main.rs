@@ -2604,11 +2604,20 @@ async fn run() -> Result<()> {
         ),
         (None, None) => {}
     }
+    let resume_mode = configuration.media.effective_resume_mode().to_owned();
+    if resume_mode != configuration.media.resume_mode {
+        warn!(
+            configured = %configuration.media.resume_mode,
+            used = %resume_mode,
+            known = config::RESUME_MODES.join(", "),
+            "media.resume_mode unknown, the start goes on with the default"
+        );
+    }
     let media_service = MediaServiceImpl::new_runtime(
         configuration.media.database_path.clone(),
         configuration.media.folders.clone(),
         configuration.media.supported_formats.clone(),
-        configuration.media.resume_mode.clone(),
+        resume_mode,
         configuration.media.cover_cache_dir.clone(),
         &configuration.audio,
     )?;

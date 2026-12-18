@@ -608,7 +608,7 @@ impl ServerConfig {
 }
 
 /// The values of `media.resume_mode` the player knows (see its
-/// `play_playlist` and `restore_path`). Checked at start (#355).
+/// `play_playlist` and `restore_path`); the first is the fallback (#355).
 pub const RESUME_MODES: [&str; 3] = ["restore_paused", "auto-play", "start-last-title"];
 
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
@@ -619,6 +619,20 @@ pub struct MediaConfig {
     pub rescan_on_start: bool,
     pub resume_mode: String,
     pub cover_cache_dir: PathBuf,
+}
+
+impl MediaConfig {
+    /// `resume_mode` if the player knows it, else `restore_paused` (#355).
+    /// Not refused in `validate`: in the car a refused start is a restart
+    /// loop until the power supply's watchdog cuts the Pi; `run()` logs the
+    /// fallback instead.
+    pub fn effective_resume_mode(&self) -> &str {
+        if RESUME_MODES.contains(&self.resume_mode.as_str()) {
+            &self.resume_mode
+        } else {
+            RESUME_MODES[0]
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
@@ -1157,13 +1171,6 @@ impl Config {
             "trace" | "debug" | "info" | "warn" | "error"
         ) {
             anyhow::bail!("invalid log level: {}", self.logging.level);
-        }
-        if !RESUME_MODES.contains(&self.media.resume_mode.as_str()) {
-            anyhow::bail!(
-                "media.resume_mode must be one of {}, not {:?}",
-                RESUME_MODES.join(", "),
-                self.media.resume_mode
-            );
         }
         self.server.socket_permissions()?;
         if let Some(channels) = self.audio.channels {
@@ -1854,29 +1861,26 @@ mod tests {
     }
 
     // #355: a typo here passed the start and failed every restore of a
-    // resume state later, in a restart loop. Now it is refused at the start
-    // with a message saying which values there are.
+    // resume state later, in a restart loop. Refusing it at the start would
+    // be a restart loop too (until the supply's watchdog cuts the Pi), so an
+    // unknown value starts with restore_paused (Michael, 2026-12-18).
     #[test]
-    fn checks_the_resume_mode() {
-        for (mode, valid) in [
-            ("restore_paused", true),
-            ("auto-play", true),
-            ("start-last-title", true),
-            ("autoplay", false),
-            ("restore-paused", false),
-            ("", false),
+    fn an_unknown_resume_mode_falls_back_to_restore_paused() {
+        for (mode, used) in [
+            ("restore_paused", "restore_paused"),
+            ("auto-play", "auto-play"),
+            ("start-last-title", "start-last-title"),
+            ("autoplay", "restore_paused"),
+            ("restore-paused", "restore_paused"),
+            ("", "restore_paused"),
         ] {
             let (mut config, _) =
                 Config::load_with_env(|_| None).expect("repository config should load");
             config.media.resume_mode = mode.to_string();
-            match config.validate() {
-                Ok(()) => assert!(valid, "{mode:?} should be refused"),
-                Err(error) => {
-                    assert!(!valid, "{mode:?} should pass: {error:#}");
-                    assert!(error.to_string().contains("media.resume_mode"));
-                    assert!(error.to_string().contains("restore_paused"));
-                }
-            }
+            config
+                .validate()
+                .unwrap_or_else(|error| panic!("{mode:?} must not stop the start: {error:#}"));
+            assert_eq!(config.media.effective_resume_mode(), used, "{mode:?}");
         }
     }
 
