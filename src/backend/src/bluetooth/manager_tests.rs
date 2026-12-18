@@ -26,6 +26,8 @@ struct FakeState {
     /// The next this many calls to power the adapter fail "Busy", as right
     /// after bluetoothd started (seen on carnine-pc).
     busy: u32,
+    /// A call whose name starts with the prefix fails this many times.
+    fail_times: Option<(&'static str, u32)>,
     /// RegisterAgent goes through but RequestDefaultAgent fails (#367).
     half_register: bool,
 }
@@ -74,6 +76,14 @@ impl FakeBluez {
             if busy {
                 state.busy -= 1;
             }
+            let failing = match &mut state.fail_times {
+                Some((prefix, times)) if *times > 0 && call.starts_with(*prefix) => {
+                    *times -= 1;
+                    true
+                }
+                _ => false,
+            };
+            let busy = busy || failing;
             (
                 state.hang.is_some_and(|prefix| call.starts_with(prefix)),
                 busy || state.fail.is_some_and(|prefix| call.starts_with(prefix)),
@@ -985,6 +995,185 @@ async fn a_refused_window_unregisters_the_agent_again() {
     ));
     assert!(!rig.fake.state().agent);
     assert_eq!(rig.handle.status().await.unwrap().pairing_seconds_left, 0);
+}
+
+impl Rig {
+    fn trusted(&self, address: &str) -> bool {
+        self.fake
+            .state()
+            .devices
+            .iter()
+            .any(|device| device.address == address && device.trusted)
+    }
+
+    fn known(&self, address: &str) -> bool {
+        self.fake
+            .state()
+            .devices
+            .iter()
+            .any(|device| device.address == address)
+    }
+}
+
+/// #366: confirmed on the screen shortly before the end, the phone
+/// confirms after it; the pairing still counts.
+#[tokio::test(start_paused = true)]
+async fn a_pairing_confirmed_just_before_the_end_still_completes() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(115)).await;
+    rig.fake.add_device(PHONE, "A55", false);
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert!(rig.handle.status().await.unwrap().pairing_seconds_left > 0);
+    rig.drain();
+
+    rig.fake.state().devices[0].paired = true;
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+    assert!(rig.trusted(PHONE));
+    assert_eq!(
+        rig.saved
+            .lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .last_device
+            .as_deref(),
+        Some(PHONE)
+    );
+    let events = rig.drain();
+    assert!(
+        events.contains(&BluetoothEvent::Paired {
+            device: "A55".into()
+        }),
+        "{events:?}"
+    );
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, BluetoothEvent::PairingFailed { .. })));
+    assert!(!rig.fake.state().agent);
+}
+
+/// #366: a pairing confirmed on the screen that never completes fails
+/// with a timeout instead of ending silently.
+#[tokio::test(start_paused = true)]
+async fn a_confirmed_pairing_that_never_completes_times_out() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    tokio::time::sleep(Duration::from_secs(115)).await;
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.drain();
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    rig.handle.status().await.unwrap();
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingFailed {
+                reason: FailReason::Timeout
+            },
+            BluetoothEvent::PairingWindowClosed
+        ]
+    );
+    assert!(!rig.fake.state().agent);
+}
+
+/// #366: only the phone confirmed on the screen is trusted; anything else
+/// that reports Paired meanwhile is removed.
+#[tokio::test(start_paused = true)]
+async fn only_the_phone_confirmed_on_the_screen_is_trusted() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.fake.add_device(PHONE, "A55", false);
+    rig.fake.add_device(OTHER, "Fremd", true);
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.drain();
+
+    rig.signal(BluezSignal::Paired {
+        address: OTHER.into(),
+    })
+    .await;
+    assert!(!rig.known(OTHER), "removed");
+    assert!(rig.drain().is_empty());
+    assert!(rig.handle.status().await.unwrap().pairing_seconds_left > 0);
+
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+    assert!(rig.trusted(PHONE));
+}
+
+/// #366: a second phone asking after the first was confirmed is refused.
+#[tokio::test(start_paused = true)]
+async fn a_second_phone_after_a_confirmation_is_refused() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.drain();
+    let started = tokio::time::Instant::now();
+    let second = rig.confirm_request(OTHER, 654_321).await;
+    assert!(!answered(second).await);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "refused at once"
+    );
+    assert!(rig.drain().is_empty(), "no code on the screen for it");
+}
+
+/// #366: trusting is tried again; for good failing it removes the phone
+/// and says so, rather than leaving it paired but untrusted.
+#[tokio::test(start_paused = true)]
+async fn trusting_the_new_phone_is_retried_and_a_failure_is_not_silent() {
+    let mut rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.fake.add_device(PHONE, "A55", false);
+    let answer = rig.confirm_request(PHONE, 123_456).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.fake.state().fail_times = Some(("trusted", 2));
+    rig.signal(BluezSignal::Paired {
+        address: PHONE.into(),
+    })
+    .await;
+    // The tries wait a second each.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    rig.handle.status().await.unwrap();
+    assert!(rig.trusted(PHONE), "third try");
+
+    rig.handle.start_pairing().await.unwrap();
+    rig.fake.add_device(OTHER, "Pixel", false);
+    let answer = rig.confirm_request(OTHER, 111_111).await;
+    rig.handle.confirm_pairing(true).await.unwrap();
+    assert!(answered(answer).await);
+    rig.fake.state().fail_times = Some(("trusted", 10));
+    rig.drain();
+    rig.signal(BluezSignal::Paired {
+        address: OTHER.into(),
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    rig.handle.status().await.unwrap();
+    assert!(!rig.known(OTHER), "removed again");
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::PairingFailed {
+                reason: FailReason::Cancelled
+            },
+            BluetoothEvent::PairingWindowClosed
+        ]
+    );
 }
 
 #[tokio::test(start_paused = true)]

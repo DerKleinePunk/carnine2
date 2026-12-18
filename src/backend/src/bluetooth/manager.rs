@@ -239,6 +239,7 @@ pub fn spawn<B: Bluez>(
         available: false,
         window: None,
         pending: None,
+        accepted: None,
         connected: None,
         saved,
         save,
@@ -250,7 +251,17 @@ pub fn spawn<B: Bluez>(
 
 struct Window {
     deadline: Instant,
+    /// Held past its end for a pairing confirmed on the screen (#366).
+    held: bool,
 }
+
+/// How long the window stays open past its end for a pairing confirmed on
+/// the screen that BlueZ has not finished yet: the phone's user may confirm
+/// a little later than the driver (#366).
+const CONFIRMED_GRACE: Duration = Duration::from_secs(30);
+
+/// Tries to trust a newly paired phone; untrusted, it gets no audio.
+const TRUST_TRIES: u32 = 3;
 
 struct Pending {
     address: String,
@@ -264,6 +275,9 @@ struct Manager<B> {
     available: bool,
     window: Option<Window>,
     pending: Option<Pending>,
+    /// The phone confirmed on the screen whose pairing BlueZ has not
+    /// finished yet; the only one that is trusted (#366).
+    accepted: Option<String>,
     /// Address of the phone connected now.
     connected: Option<String>,
     saved: Saved,
@@ -272,6 +286,25 @@ struct Manager<B> {
 }
 
 impl<B: Bluez> Manager<B> {
+    /// Trusts a newly paired phone, trying [`TRUST_TRIES`] times.
+    async fn trust(&self, address: &str) -> bool {
+        for attempt in 1..=TRUST_TRIES {
+            match self
+                .call("trusting the device", self.bluez.set_trusted(address, true))
+                .await
+            {
+                Ok(()) => return true,
+                Err(error) => {
+                    warn!(%address, attempt, error = %format!("{error:#}"), "bluetooth: trusting the new phone failed");
+                    if attempt < TRUST_TRIES {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
+                }
+            }
+        }
+        false
+    }
+
     async fn run(
         mut self,
         mut commands: mpsc::Receiver<Command>,
@@ -289,15 +322,29 @@ impl<B: Bluez> Manager<B> {
                 Some(request) = agent.recv() => self.agent(request).await,
                 Some(signal) = signals.recv() => self.signal(signal).await,
                 () = sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
-                    info!("bluetooth: pairing window ran out");
-                    let reason = self.pending.is_some().then_some(FailReason::Timeout);
-                    self.close_window(reason).await;
+                    self.window_ran_out().await;
                 }
             }
         }
         if self.window.is_some() {
             self.close_window(None).await;
         }
+    }
+
+    /// The window's end: held once for a pairing confirmed on the screen,
+    /// else closed; a request or confirmed pairing still open is a timeout.
+    async fn window_ran_out(&mut self) {
+        if let Some(window) = self.window.as_mut() {
+            if self.accepted.is_some() && !window.held {
+                window.deadline = Instant::now() + CONFIRMED_GRACE;
+                window.held = true;
+                info!("bluetooth: pairing window held for the phone confirmed on the screen");
+                return;
+            }
+        }
+        info!("bluetooth: pairing window ran out");
+        let open = self.pending.is_some() || self.accepted.is_some();
+        self.close_window(open.then_some(FailReason::Timeout)).await;
     }
 
     fn emit(&self, event: BluetoothEvent) {
@@ -577,6 +624,7 @@ impl<B: Bluez> Manager<B> {
         }
         self.window = Some(Window {
             deadline: Instant::now() + self.settings.pairing_window,
+            held: false,
         });
         info!(seconds, "bluetooth: pairing window open");
         self.emit(BluetoothEvent::PairingWindowOpened { seconds });
@@ -589,6 +637,7 @@ impl<B: Bluez> Manager<B> {
             let _ = pending.reply.send(false);
         }
         self.window = None;
+        self.accepted = None;
         if self.available {
             if let Err(error) = self
                 .call("closing pairing", self.bluez.set_pairing_window(false, 0))
@@ -618,6 +667,7 @@ impl<B: Bluez> Manager<B> {
         let _ = pending.reply.send(accept);
         if accept {
             info!(address = %pending.address, "bluetooth: passkey confirmed on the screen");
+            self.accepted = Some(pending.address);
         } else {
             info!(address = %pending.address, "bluetooth: passkey rejected on the screen");
             self.close_window(Some(FailReason::Rejected)).await;
@@ -655,7 +705,7 @@ impl<B: Bluez> Manager<B> {
                     let _ = reply.send(false);
                     return;
                 }
-                if self.pending.is_some() {
+                if self.pending.is_some() || self.accepted.is_some() {
                     warn!(%address, "bluetooth: second pairing at the same time refused");
                     let _ = reply.send(false);
                     return;
@@ -690,11 +740,15 @@ impl<B: Bluez> Manager<B> {
                 let _ = reply.send(accept);
             }
             AgentRequest::Cancel => {
-                if self.pending.take().is_some() {
+                if self.pending.take().is_some() || self.accepted.take().is_some() {
                     info!("bluetooth: the phone cancelled the pairing");
                     self.emit(BluetoothEvent::PairingFailed {
                         reason: FailReason::Cancelled,
                     });
+                    // Held past its end only for that pairing.
+                    if self.window.as_ref().is_some_and(|window| window.held) {
+                        self.close_window(None).await;
+                    }
                 }
             }
         }
@@ -731,14 +785,31 @@ impl<B: Bluez> Manager<B> {
                     warn!(%address, "bluetooth: a device paired outside the window");
                     return;
                 }
-                if let Err(error) = self
-                    .call(
-                        "trusting the device",
-                        self.bluez.set_trusted(&address, true),
-                    )
-                    .await
-                {
-                    warn!(%address, error = %format!("{error:#}"), "bluetooth: trusting the new phone failed");
+                // Only the phone confirmed on the screen; BlueZ should route
+                // every pairing through the agent, this does not rely on it.
+                if self.accepted.as_deref() != Some(address.as_str()) {
+                    warn!(%address, "bluetooth: a device paired that was not confirmed on the screen, removed");
+                    if let Err(error) = self
+                        .call("removing the device", self.bluez.remove_device(&address))
+                        .await
+                    {
+                        warn!(%address, error = %format!("{error:#}"), "bluetooth: removing it failed");
+                    }
+                    return;
+                }
+                self.accepted = None;
+                if !self.trust(&address).await {
+                    // Paired but untrusted, music would never work and the
+                    // phone would count against the limit: away with it, the
+                    // driver pairs again.
+                    if let Err(error) = self
+                        .call("removing the device", self.bluez.remove_device(&address))
+                        .await
+                    {
+                        warn!(%address, error = %format!("{error:#}"), "bluetooth: removing it failed");
+                    }
+                    self.close_window(Some(FailReason::Cancelled)).await;
+                    return;
                 }
                 let device = self.name_of(&address).await;
                 info!(%address, %device, "bluetooth: paired");
