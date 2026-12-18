@@ -44,7 +44,7 @@ What the backend does when a part fails, as built:
 - **Network Security, as the image ships**: there is no firewall; SSH is on with password login for the user `pi` (the image warns about the default password); avahi announces the device in the LAN. Hardening is an open risk (11)
 - **Outgoing**: the clock sync (systemd-timesyncd, NTP) when a network is there, and the optional traffic feed of the Autobahn GmbH (off by default, fetched by the frontend)
 - **MQTT broker** (#134, ADR-040, only if configured): plain MQTT 3.1.1 without TLS, user and password optional and sent in clear text; the password is not given out: the expert page does not know the `[mqtt]` keys, and the configuration's debug output shows it as `<hidden>`. With `publish_controls` commands from the broker switch the controls like a touch; retained commands are ignored. Who may send them is decided by the broker's access control alone
-- **OTA Updates** (planned, not implemented): Signed packages
+- **Updates on request** (#148, ADR-027): outgoing to the GitHub API and release downloads over TLS, only at start and on request; installed only when `SHA256SUMS` carries a valid minisign signature of the main or emergency key; the root helper is reachable for `carnine` only through one polkit rule (§8.8)
 - **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections on (not `only`, #327); services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
 ### Data Protection
@@ -76,7 +76,7 @@ What the backend does when a part fails, as built:
 - **Routing**: Valhalla, running locally on the device
 - **Bluetooth** (#225): BlueZ and bluez-alsa over D-Bus (zbus); the phone's music is captured from bluealsa's ALSA PCM into the backend's mixer, its buttons go over AVRCP ([28](28-music-from-phone.md))
 - **MQTT** (#134): `rumqttc` to one broker in the LAN for controls with `chip = "mqtt"` and Home Assistant discovery (ADR-040)
-- **HTTP/REST** (planned): OTA updates
+- **HTTPS**: GitHub's REST API and release downloads for the update on request (#148, ADR-027)
 
 ## 8.6 Configuration Management
 
