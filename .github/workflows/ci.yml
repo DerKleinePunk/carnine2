@@ -243,6 +243,8 @@ jobs:
         run: sh resources/config/messe/tests/messe-einrichten-test.sh
       - name: Power supply firmware tests (host)
         run: make -C firmware/powersupply test
+      - name: Power supply build.sh (container path, stand-ins)
+        run: shellcheck firmware/powersupply/build.sh firmware/powersupply/tests/build-sh-test.sh && sh firmware/powersupply/tests/build-sh-test.sh
       # Both boards cross-compiled: AuPrV1_1 (ATmega88P) and the motherboard
       # (ATmega168); the .bin files are what the Windows flashing tool takes.
       - name: Power supply firmware build (both boards)

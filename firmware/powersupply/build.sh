@@ -40,9 +40,15 @@ if [[ -z "$tool" ]]; then
 fi
 
 echo "avr-gcc not installed, building in $IMAGE with $tool"
-"$tool" run --rm -v "$DIR:/src" -w /src "$IMAGE" sh -c "
+# The arguments go to make as they are; make's exit status is the script's,
+# and build/ goes back to the user either way (#373).
+# shellcheck disable=SC2016 # expanded in the container, not here
+"$tool" run --rm -v "$DIR:/src" -w /src -e "OWNER=$(id -u):$(id -g)" "$IMAGE" sh -c '
   set -e
   apt-get update -qq >/dev/null
   apt-get install -y -qq --no-install-recommends gcc-avr avr-libc binutils-avr make >/dev/null
-  make $* && chown -R $(id -u):$(id -g) build 2>/dev/null || true
-"
+  status=0
+  make "$@" || status=$?
+  chown -R "$OWNER" build 2>/dev/null || true
+  exit "$status"
+' sh "$@"
