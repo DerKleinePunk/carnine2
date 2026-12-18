@@ -2,147 +2,208 @@
 
 ## Overview
 
-The CarPC system is deployed on an embedded Linux device (Raspberry Pi 4) with two main service components:
-- **Rust backend service** (headless) – handles business logic, media playback, navigation, the power supply link and data operations (CAN is planned)
-- **Flutter frontend application** – runs in a windowed GUI environment with touchscreen input
+CarNine runs on one **Raspberry Pi 4** in the car. Everything it needs while
+driving is on the device: user interface, backend, maps, routing and voice.
+The network is optional and only used outbound.
 
-The deployment architecture emphasizes reliability and minimal resource consumption. Updates are Debian packages (`deploy_pi.sh`) or a new SD-card image; from 0.25.0 the device can also install signed GitHub releases on request ("Updates on request from GitHub releases" below, #148).
+```mermaid
+flowchart LR
+  subgraph PI["Raspberry Pi 4 (Debian trixie, arm64)"]
+    FE["carnine-frontend.service<br/>Flutter under ivi-homescreen"]
+    BE["carnine-backend.service<br/>Rust, gRPC"]
+    VH["valhalla.service<br/>127.0.0.1:8002"]
+    AC3["carnine-ac3.service<br/>(image variant hdmi-ac3)"]
+    FE -- "gRPC, /run/carnine/carnine.sock" --> BE
+    BE -- HTTP --> VH
+    BE -. "4 ch via ALSA loopback" .-> AC3
+  end
+  BE --- HW["Display, sound, GPS, camera,<br/>IO board, power supply, CAN"]
+  PH["Phone"] -- "Bluetooth A2DP/AVRCP" --> BE
+  BE -. "MQTT, optional" .-> MQ["Broker in the car's LAN"]
+  BE -. "HTTPS, on request" .-> GH["GitHub releases"]
+  WS["Workstation<br/>build_pi.sh, deploy_pi.sh,<br/>deploy_maps.sh"] -. "SSH" .-> PI
+```
+
+| Node | What runs there | Described in |
+|---|---|---|
+| Raspberry Pi 4 | the image with the CarNine packages, the map data | 7.1, 7.2, 3.1 |
+| Workstation (x86_64 Linux, WSL2 works) | cross builds, packaging, image build, deployment over SSH | 7.2 "Workstation", 3.2–3.5 |
+| Phone | music over Bluetooth; its hotspot gives the device a network | [28](28-music-from-phone.md) |
+| MQTT broker (optional) | switches of other devices, Home Assistant | [Switches over MQTT](#switches-over-mqtt) |
+| GitHub | signed releases for the update on request | [Updates on request from GitHub releases](#updates-on-request-from-github-releases) |
+
+New versions reach a device as Debian packages (`deploy_pi.sh`), as a new
+SD-card image, or from 0.25.0 as a signed GitHub release that the device
+installs on request ("Updates on request from GitHub releases" below, #148).
+Measurements, history and longer background for the sections of this
+chapter are collected in [29 – Deployment Notes](29-deployment-notes.md).
 
 ---
 
 ## 7.1 Hardware Environment
 
 ### Target Platform
-- **Hardware**: Raspberry Pi 4 Model B (4GB or 8GB RAM recommended)
-- **Processor**: ARM Cortex-A72 (4x 1.5 GHz cores)
-- **Storage**:
-  - Root filesystem: microSD card (64 GB minimum; consider industrial‑grade cards for embedded reliability)
-  - Optional: SSD via USB 3.0 for extended logging and media cache
-- **RAM**: 4GB minimum (8GB recommended to avoid swap pressure)
-- **Other boards**: the Raspberry Pi 4 is the only target we release and test.
-  CarNine also runs on a BIGTREETECH Pi2 from the arm64 packages on Armbian,
-  set up by hand and not tested regularly: see
+- **Hardware**: Raspberry Pi 4 Model B, 4 GB or 8 GB RAM. It is the only
+  board we release and test.
+- **Boot medium**: a fast microSD card, 64 GB recommended (a slow 32 GB card
+  held carnine-pc up), or an SSD in a USB 3 enclosure. Put the SSD
+  **straight on a USB 3 port of the Pi**, not behind a hub: on jeep-pi the
+  SSD dropped out repeatedly through the hub ([29](29-deployment-notes.md#ssd-behind-a-usb-hub)).
+- **Storage for maps**: Hessen needs about 7.5 GB, DACH about 31 GB
+  (["Where the map data comes from"](#where-the-map-data-comes-from)).
+- **Other boards**: CarNine also runs on a BIGTREETECH Pi2 from the arm64
+  packages on Armbian, set up by hand and not tested regularly: see
   [27 – BIGTREETECH Pi2](27-bigtreetech-pi2.md).
 
 ### Peripherals and Interfaces
-- **Display**: Waveshare 7" HDMI LCD (H) touchscreen ([product page](https://www.waveshare.com/7inch-hdmi-lcd-h.htm))
-  - Connection: HDMI video + USB for touch input
-  - Resolution: 1024×600 (native)
-   - Audio: HDMI audio with separate headphone and speaker outputs; each speaker channel has a 2.6 W PA amplifier
-  - The panel ships a cloned EDID whose timings the vc4 driver rejects; an
-    EDID override keeps it on full KMS at its native mode, see
-    [22 – Waveshare 1024x600 Display under Full KMS](22-waveshare-display-1024x600.md)
-- **CAN Interface** (optional; the backend reads only the reverse gear from
-  one CAN message so far, #137, see [Reversing camera](#reversing-camera);
-  no telemetry yet):
-  • Adapter: MCP2515 (SPI) or isolated CAN HAT (e.g. PiCAN 2, Kvaser)
-  • Protocol: CAN 2.0B, 500 kbps or 1 Mbps (vehicle‑specific)
-  • Connection: SPI bus or USB
-  • Prepared, not planned yet: MCP2515 on SPI0 with its interrupt on
-    GPIO 25, see [24 – CAN Adapter (MCP2515 on SPI0)](24-can-adapter-mcp2515.md)
-- **GPS receiver** (optional, `position_source = "serial"`): any NMEA 0183
-  receiver on USB or a UART, see [GPS receiver](#gps-receiver) below
-- **Reversing camera** (optional, Kamera page since 0.10.0): an analogue camera
-  on a USB grabber with the STK1160 chip, or a USB camera with `uvcvideo`
-  (MJPEG or YUYV); not a `gspca` camera, not on a hub that also carries the
-  SSD, see
-  [Reversing camera](#reversing-camera) below
-- **Vehicle power supply** (optional): the AuPrV1_1 board switches the Pi
-  with the ignition and gives it time to shut down; serial line on uart5
-  (`/dev/powersupply`). Its relay Rel3 turns the amplifier's remote input
-  (REM) on once the user interface is ready and off before the audio output
-  closes (`[power_supply] amplifier_relay`, default `true`), see
-  [23 – Vehicle Power Supply](23-power-supply.md)
-- **Case fan and display backlight** (optional): two hardware PWM channels,
-  GPIO 18 (pin 12) and GPIO 19 (pin 35). The image always enables both
-  (`dtoverlay=pwm-2chan,pin=18,func=2,pin2=19,func2=2`), and the backend
-  package's udev rule `61-carnine-pwm.rules` gives the `gpio` group the sysfs
-  files. The backend drives them with `chip = "pwm"` in `[[controls]]` and
-  with `[display.backlight]`; examples in `resources/config/carnine.toml`.
-  - Channel 0 drives the case fans: two 5 V fans with two wires each, in
-    parallel on JP10 of Michael's IO board, whose fan stage switches the 5 V
-    with the signal "Sig" from GPIO 18. In the enclosure draft (air in at the
-    front, out at the back, 2026-10-15) one sits behind the front and blows
-    over the Pi, the other sits inside the rear wall and blows out; both run
-    at the same speed. Together they draw about 0.36 A (2 × 0.9 W at 5 V
-    from the datasheet, not measured). The board's developer says its
-    transistor T2 and diode D1 carry that (2026-10-15); the schematic does
-    not name their parts. The duty cycle sets the speed (100 Hz by default, because the
-    stage switches slowly); `min_level` is where the fan still turns,
-    `kick_ms` gives full duty when it starts from off. The channel shows up
-    as one slider on the Technik page and stops when the backend exits. With
-    `boost_on_overheat = true` they run at 100 % while the CPU overheat
-    warning is on and go back to the set value once it clears (see
-    [06 – Runtime View](06-runtime.md)). Mind the
-    polarity at JP10: pin 1 is +5 V (red wires), pin 2 ground. The 405 FH has
-    reverse polarity protection, so plugged in the wrong way round it simply
-    does not turn (seen on carnine-pc on 2026-10-06).
-    Tried on carnine-pc with the ebm-papst 405 FH at 100 Hz (2026-10-06),
-    in duty cycle: below 30 % its noise is not bearable, at 30 % it starts
-    from standstill by itself, and 50 % is fine. Hence `min_level = 30`, no
-    `kick_ms` needed, and 50 % duty as the everyday value. That was one fan;
-    whether both of a pair start at 30 % is not tried yet, otherwise
-    `min_level` goes up. The slider's
-    levels 1–100 spread over `min_level`..100 % duty (0 is off), so with
-    `min_level = 30` the slider shows about 29 for 50 % duty and cannot go
-    below the bearable 30 %.
-  - Channel 1 is for the backlight of a display modified for it (Waveshare
-    7H: a resistor out, its pad to GPIO 19); no test unit has that yet. The
-    settings set it (SystemService `GetDisplayBrightness` /
-    `SetDisplayBrightness`), it never goes below `min_percent` (10 %), and it
-    stays on when the backend exits. Until the backend runs, such a display
-    stays dark.
-- **Devices at an MQTT broker** (optional, #134): switches and sliders of
-  Tasmota, Shelly, ESPHome, Home Assistant and the like, over a broker in
-  the car's LAN, see [Switches over MQTT](#switches-over-mqtt) below
-- **Clock module** (optional): a DS3231 module (ZS-042) on the I2C bus,
-  pins 1 (3.3 V; at 5 V its pull-ups would put 5 V on the Pi's SDA/SCL and
-  its charging circuit would charge the CR2032), 3, 5 and 9, at 0x68 (and
-  its EEPROM at 0x57), beside the IO board at 0x20; the IO board's I2C can
-  loop through the module's second header. It keeps the time without network, see
-  [Clock without network](#clock-without-network). Pins 17 and 20 stay
-  free for the CAN adapter.
-- **Power Supply**:
-  • USB‑C: 5 V/3 A minimum (ensure quality supply to avoid voltage sag)
-  • Optional: battery backup (UPS HAT) for graceful shutdown on power loss
-- **Networking**:
-  • Ethernet: recommended for reliable initial deployment and updates
-  • Wi‑Fi: built‑in 802.11ac for remote diagnostics/OTA updates
+
+All of them are optional; without one the backend runs on and reports the
+part as unavailable (§8.2).
+
+| Part | Interface on the Pi | Configured in | Details |
+|---|---|---|---|
+| Display Waveshare 7" HDMI (H), 1024 × 600 | HDMI0 (port next to USB-C), touch over USB | image switch `display`, EDID override | [22](22-waveshare-display-1024x600.md) |
+| Sound | HDMI0, 3.5 mm jack, or 4 channels as AC-3 | image switch `audio_output`, `[audio]` | [Audio output](#audio-output) |
+| GPS receiver (NMEA 0183) | USB or UART, `/dev/gps` | `[navigation]` | [GPS receiver](#gps-receiver) |
+| Reversing camera: USB grabber STK1160 or `uvcvideo` camera | USB 2, straight on the Pi | `[camera]`, settings page | [Reversing camera](#reversing-camera) |
+| Reverse gear | GPIO 26 (pin 37) or a CAN message | `[reverse_gear]` | [Reversing camera](#reversing-camera), [24](24-can-adapter-mcp2515.md) |
+| Vehicle power supply AuPrV1_1 / motherboard | uart5, `/dev/powersupply`; `gpio-poweroff` on GPIO 5 | image switch `power_supply`, `[power_supply]` | [23](23-power-supply.md) |
+| IO board (relays) | I²C, MCP23017 at 0x20 | `[[controls]]` | [06 – Scenario 5](06-runtime.md) |
+| Case fans, display backlight | hardware PWM GPIO 18 (pin 12) / GPIO 19 (pin 35) | `[[controls]] chip = "pwm"`, `[display.backlight]` | [29](29-deployment-notes.md#case-fan-and-display-backlight-pwm) |
+| Clock module DS3231 | I²C at 0x68 (EEPROM 0x57), 3.3 V on pin 1 | image (`dtoverlay=i2c-rtc,ds3231`) | [Clock without network](#clock-without-network) |
+| CAN adapter MCP2515 | SPI0, interrupt GPIO 25 | `[reverse_gear] source = "can"` | [24](24-can-adapter-mcp2515.md) |
+| Bluetooth (built in) | | `[bluetooth]` | [Music from the phone](#music-from-the-phone-bluetooth) |
+| WLAN (built in, or a USB stick for 5 GHz) | | `carnine-wlan` | "Operating System" below |
+| Devices at an MQTT broker | network | `[mqtt]`, `[[controls]] chip = "mqtt"` | [Switches over MQTT](#switches-over-mqtt) |
+
+The pins in use and the ones kept free are listed in
+[24 – CAN Adapter, "Pins on the Pi 4"](24-can-adapter-mcp2515.md#pins-on-the-pi-4).
+The image enables both PWM channels (`dtoverlay=pwm-2chan,pin=18,func=2,pin2=19,func2=2`),
+and the backend package's udev rule gives the `gpio` group their sysfs files.
 
 ### System Integration
-- **Cooling**: Active cooling (fan) required for automotive environment; passive heatsink insufficient for sustained operation in vehicle.
-  Both test units, carnine-pc and jeep-pi, have a CPU fan fed from header pins 4 (5 V) and 6 (GND). It runs
-  whenever the Pi has power; carnine2 does not switch it. The enclosure adds two case fans
-  (ebm-papst 405 FH, air in at the front, out at the back) on the IO board, speed set over PWM (see the hardware list above). Keep those two pins free for other wiring
-  (pin list in [24 – CAN Adapter](24-can-adapter-mcp2515.md#pins-on-the-pi-4)).
-- **Mounting**: DIN‑rail or vehicle‑specific enclosure with vibration damping
-- **Environmental**: automotive temp range (0 °C–50 °C); mitigate electrical noise with shielded CAN harnesses
+- **Cooling**: a CPU fan is needed in the car; both test units have one on
+  header pins 4 (5 V) and 6 (GND), always on. The enclosure adds two case
+  fans on the IO board, speed set over PWM; with `boost_on_overheat = true`
+  they run at full while the CPU overheat warning is on (06, Scenario 6).
+- **Power**: in the car the power supply feeds the Pi and switches it with
+  the ignition; on the bench a USB-C supply with at least 5 V / 3 A.
+- **Network**: none needed while driving. Ethernet or WLAN for setup,
+  updates and maintenance over SSH.
+- **Enclosure**: an own enclosure for the motherboard is being fitted; the
+  mechanical details are out of scope here (03).
 
 ---
 
-## 7.2 Software Prerequisites
+## 7.2 Software on the Device
 
 ### Raspberry Pi (Runtime Only)
 
+#### Packages
+
+| Package | Built by | Installs | Depends on (besides libraries) |
+|---|---|---|---|
+| `carnine-backend` | `build_pi.sh` (cargo-deb, `src/backend/Cargo.toml`) | `/usr/bin/carnine-backend`; units `carnine-backend.service` (enabled and started on install) and `carnine-update@.service`; udev rules `60-carnine-gps`, `60-carnine-gpio`, `61-carnine-powersupply`, `61-carnine-pwm`; polkit rules `60-carnine-backend-power`, `60-carnine-update`; the update keys in `/usr/share/carnine/update-keys/`; licence texts | `ffmpeg`, `alsa-utils`, `udisks2` |
+| `carnine-frontend` | `build_pi.sh` (emb_cli, `src/frontend/package-deb.sh`) | the bundle in `/opt/carnine/frontend/`, the starter `/usr/bin/carnine-frontend`, `carnine-frontend.service`, a Plymouth drop-in | `seatd`, `fontconfig`, `fonts-liberation`, `libjpeg62-turbo`, `libglib2.0-0t64` and the DRM/EGL/input libraries (`src/frontend/debian/control`) |
+| `carnine-valhalla` | `resources/valhalla/package-deb.sh` (Valhalla 3.9.0 built on a Pi) | `/opt/valhalla/`, `/etc/valhalla/valhalla.json`, `valhalla.service` | |
+| `carnine-voice` | `resources/voice/package-deb.sh` | sherpa-onnx and the German voices | |
+
+The image installs all four. `deploy_pi.sh` installs only backend and
+frontend; Valhalla and voice change rarely and are installed by hand with
+`sudo apt install ./carnine-valhalla_<version>.deb` (or `-voice`).
+Every package carries `DEBIAN/md5sums`, so `dpkg -V <package>` shows a
+changed file (see 3.2).
+
+#### systemd units
+
+| Unit | From | Type, user | Notes |
+|---|---|---|---|
+| `carnine-backend.service` | backend package | `Type=notify`, user `carnine`, groups `audio dialout`, `CAP_SYS_TIME` | `RuntimeDirectory=carnine` (0700, the socket), `LogsDirectory=carnine`, `CacheDirectory=carnine`; `Restart=on-failure` after 1 s, `TimeoutStopSec=10s`; ordered after sound, ALSA restore, Bluetooth and D-Bus; wants `bluetooth.service` but runs without it |
+| `carnine-frontend.service` | frontend package | `Type=notify`, user `carnine`, groups `render video input` | wants `seatd` and the backend, deliberately **not** ordered after the backend (both start side by side, ADR-026); conflicts with `getty@tty1`, which comes back 5 s after the frontend stops; exit code 75 (the restart in the settings) starts it again |
+| `valhalla.service` | Valhalla package | `Type=simple`, `DynamicUser=yes` | only if `/var/lib/valhalla/valhalla_tiles.tar` exists; stops with SIGINT, `TimeoutStopSec=3` |
+| `carnine-update@<version>.service` | backend package | oneshot, root | installs a downloaded release; the backend may start it through polkit, nothing else ([Updates on request](#updates-on-request-from-github-releases)) |
+| `carnine-ac3.service` | image, variant `hdmi-ac3` | user `carnine`, group `audio` | AC-3 encoder behind the ALSA loopback ([Four speakers over AC-3](#four-speakers-over-ac-3-hdmi-ac3)) |
+| `carnine-hostname`, `carnine-ssh-hostkeys`, `expand-rootfs` | image | oneshot, first boot | host name with serial number, own SSH host keys, root file system to the card's size |
+| `carnine-password-check.path/.service` | image | | the login warning while the password of `pi` is still the default |
+
+The journal is volatile in the image (`journald.conf.d/volatile.conf`,
+`Storage=volatile`); the backend's own log in `/var/log/carnine/` survives a
+restart.
+
 #### Carnine Runtime User
 
-The backend and the frontend run as the dedicated system user `carnine`. The
-user has no interactive login. The image adds it to the groups `audio`,
-`render`, `video` and `input`; the backend unit adds `dialout` (serial lines
-for GPS and power supply) and the capability `CAP_SYS_TIME` (clock from GPS).
-Debos creates the following runtime directories:
+The backend and the frontend run as the dedicated system user `carnine`
+(no login shell). The image adds it to the groups `audio`, `render`, `video`,
+`input` and `i2c`; the backend package adds it to `gpio` (creating that
+group if needed) and to `i2c` if the group exists. The backend unit adds
+`dialout` (serial lines for GPS and power supply) and the capability
+`CAP_SYS_TIME` (clock from GPS).
 
-- `/etc/carnine`: owned by `root:carnine`, mode `0770`
-- `/var/lib/carnine`: owned by `carnine:carnine`, mode `0750`
-- `/var/log/carnine`: owned by `carnine:carnine`, mode `0750`. The backend
-  writes `backend.log` there, capped at 50 MB: past that it moves to
-  `backend.log.1`, replacing an older one, so at most about 100 MB lie on the
-  card (#59)
+What the user may do beyond its files is fixed by rules:
 
-The runtime configuration `/etc/carnine/config.toml` is owned by
-`root:carnine` with mode `0660`. The directory permission is required because
-the backend persists configuration updates atomically by replacing a temporary
-file with `rename`.
+| Rule | Allows |
+|---|---|
+| udev `60-carnine-gpio`, `61-carnine-pwm` (backend package) | group `gpio`: GPIO chips (reverse gear) and the sysfs PWM channels (fans, backlight) |
+| udev `60-carnine-i2c`, `60-carnine-videocore` (image) | group `i2c`: `/dev/i2c-*` (IO board, clock); group `video`: `vcio`, `vchiq` (`vcgencmd`) |
+| udev `60-carnine-gps`, `61-carnine-powersupply` (backend package) | the names `/dev/gps` and `/dev/powersupply` |
+| polkit `60-carnine-backend-power` (backend package) | user `carnine` may power the Pi off through logind (ignition off, docs/23) |
+| polkit `60-carnine-update` (backend package) | user `carnine` may `start` `carnine-update@X.Y.Z.service`, nothing else |
+| polkit `50-carnine-udisks` (image) | user `carnine` may mount USB sticks (media library) |
+
+Directories (the image creates them, systemd the ones of the unit):
+
+- `/etc/carnine`: `root:carnine`, `0770`; `config.toml` `0660`,
+  `config.d/` `0770` (the backend writes its own drop-ins there; the backend
+  package's `postinst` fixes an older `0750`)
+- `/var/lib/carnine`: `carnine:carnine`, `0750`, with `maps/`, `media/` and
+  the media database
+- `/var/log/carnine`: `carnine:carnine`, `0750` (also `LogsDirectory=` of the
+  backend unit). The backend writes `backend.log` there, capped at 50 MB:
+  past that it moves to `backend.log.1`, replacing an older one, so at most
+  about 100 MB lie on the card (#59). The frontend writes `frontend.log`
+  there **without a cap** (#378).
+- `/var/cache/carnine` (`CacheDirectory=`, update downloads) and
+  `/var/cache/carnine-frontend` (the frontend's `HOME`)
+- `/run/carnine` (`RuntimeDirectory=`, `0700`): the gRPC socket
+
+#### Paths, sockets and ports
+
+| What | Where | Notes |
+|---|---|---|
+| gRPC between frontend and backend | `/run/carnine/carnine.sock`, `0600` | the only production transport (ADR-002, 7.4) |
+| gRPC over TCP | `[server] tcp_address` | off by default, for development only (7.4) |
+| Valhalla | `127.0.0.1:8002` | local only |
+| Configuration | `/etc/carnine/config.toml` and `config.d/*.toml` | next section |
+| Media database | `/var/lib/carnine/media.sqlite3` | library, playlists, resume, settings; schema below |
+| Volume | `/var/lib/carnine/audio-volume` | `[audio] volume_state_path` |
+| Map data | `/var/lib/carnine/maps/`, `/var/lib/valhalla/` | [Where the map data comes from](#where-the-map-data-comes-from) |
+| Recorded drives | `/var/lib/carnine/tracks/` | [Recording drives](#recording-drives) |
+| Spoken texts | `/run/carnine/voice` | cache of WAV files |
+| Update cache | `/var/cache/carnine/update/` | [Updates on request](#updates-on-request-from-github-releases) |
+| Logs | `/var/log/carnine/backend.log`, `frontend.log`; `journalctl -u <unit>` | |
+| Inbound network | SSH (22), avahi (mDNS) | 7.5; CarNine itself listens on no network port |
+
+#### Configuration and drop-ins
+
+The backend reads `/etc/carnine/config.toml` (from
+`resources/config/carnine.toml`) and lays the drop-ins of `config.d/` over
+it. Which drop-ins exist:
+
+| Drop-in | Written by | Holds |
+|---|---|---|
+| `10-navigation.toml` | image (`resources/config/config.d/`) | position source, replay tour, map region, names database, Valhalla |
+| `20-audio-ac3.toml` | image, variant `hdmi-ac3` | `[audio] channels = 4` |
+| `30-update.toml` | image (`resources/config/config.d/`) | `[update] enabled = true` |
+| `30-exit-password.toml` | backend (`SetExitPassword`) | hash of the exit password |
+| `90-messe.toml` | `resources/config/messe/messe-einrichten.sh` | the demo setup for trade fairs ([25](25-demo-and-touch-tools.md)) |
+| `99-ui.toml` | backend (expert page) | installation values; always applied last |
+| any other, e.g. `20-power-supply.toml`, `30-camera.toml`, `40-controls.toml`, `40-reverse-gear.toml`, `50-audio-output.toml` | by hand, per device | whatever belongs to that device |
+
+The installation values are read only at start, so a change needs
+`sudo systemctl restart carnine-backend` (§8.6). The backend never writes
+`config.toml` itself; it writes only `30-exit-password.toml` and
+`99-ui.toml`, each in one step (temporary file, then `rename`), which is why
+the group needs write access to `config.d/`.
 
 `deploy_pi.sh` overwrites `/etc/carnine/config.toml` with
 `resources/config/carnine.toml` on every deployment. It stops both services,
@@ -179,10 +240,9 @@ its values, use the page or the CLI below, and by hand only delete the file.
   `audio.output_card` (choices from `/proc/asound/cards`),
   `audio.mixer_control`, `audio.channels`, `audio.rear_percent` and
   `power_supply.enabled` / `amplifier_relay` / `shutdown_on_poweroff`. Other
-  keys and secrets are refused. With the `hdmi-ac3` image variant leave
-  `audio.output_card` empty: since #214 the sound still goes through the
-  AC-3 encoder, but the volume would be set on the named card and the slider
-  would do nothing (see
+  keys and secrets are refused. Since 0.24.0 `audio.output_card` works with
+  the `hdmi-ac3` image variant too: a named card then plays instead of the
+  AC-3 chain (see
   [Choosing the output in the configuration](#choosing-the-output-in-the-configuration)).
 - **Saving** (`ConfigService.SaveInstallSettings`) needs the exit password
   (otherwise `PERMISSION_DENIED`). Before writing, the backend checks the whole
@@ -215,14 +275,6 @@ media_grpc_client <endpoint> install-settings [<language>]     # values, origin,
 media_grpc_client <endpoint> save-install-settings <password> [--language=<code>] audio.rear_percent=30 reverse_gear.source
                                                                # key=value sets, a bare key resets
 ```
-
-Tested in WSL against the real backend, and on carnine-pc (Pi 4) on
-2026-11-23 through the CLI: `install-settings` in German, English and
-Japanese, and saving `audio.output_card=Headphones`, then resetting it, each
-with a backend restart (the jack's card opened, then HDMI again; checked
-through the ALSA state, not by ear). The frontend's
-expert page is **Settings → System → Experts**, behind the exit password
-(#207, user guide [Experten](bedienung/optionen.md#experten)).
 
 The map setup of a device is the typical case. The image installs it from
 `resources/config/config.d/10-navigation.toml`; the map data itself comes
@@ -293,69 +345,26 @@ change it.
 If the backend cannot be reached, the frontend does **not** close: the dialog
 stays open with a hint and a second **Confirm** tries again.
 
-#### Volume state on test setups
+#### Media database schema
 
-The backend keeps the volume across restarts in the file named by
-`[audio] volume_state_path`, by default `/var/lib/carnine/audio-volume`
-(`resources/config/carnine.toml`). The directory must exist and be writable
-by the backend's user; the image (debos) creates `/var/lib/carnine`, the backend package does not. On a test
-setup where it is missing, such as jeep-pi, either create that directory or
-point the key at a writable one in a drop-in, for example
-`config.d/20-audio.toml`.
-
-Without a saved value the volume starts at 50 % and the log notes the
-missing file (#47). Up to 0.8.0 the path was fixed in the code, and a missing
-directory brought the volume back at 0 % after every restart.
-
-#### Media database schema 6 (0.9.0)
-
-0.9.0 raises the schema of the media database (`[media] database_path`, by
-default `/var/lib/carnine/media.sqlite3`) from 5 to 6. The two new columns
-hold each file's size and modification time, so that a rescan skips
-unchanged files (#43). The backend migrates the file on its first start;
-there is nothing to do by hand.
-
-There is no way back with the migrated file: 0.8.0 refuses it with "database
-schema version 6 is newer than supported version 5". Before updating a
-device whose library, playlists or resume state matter, stop the services
-and keep a copy (the database has no WAL files, the one file is enough):
+The media database (`[media] database_path`, by default
+`/var/lib/carnine/media.sqlite3`) has schema **18** (0.24.0). A newer backend
+migrates an older file on its first start; nothing is to be done by hand.
+There is no way back: an older backend refuses a newer file ("database schema
+version … is newer than supported version …"), 0.23.0 for example refuses
+the file 0.24.0 has migrated. Before an update of a device whose library,
+playlists or settings matter, stop the services and keep a copy (no WAL
+files, the one file is enough):
 
 ```bash
 sudo systemctl stop carnine-frontend carnine-backend
-sudo cp -a /var/lib/carnine/media.sqlite3 /var/lib/carnine/media.sqlite3.0.8.0
+sudo cp -a /var/lib/carnine/media.sqlite3 /var/lib/carnine/media.sqlite3.<old version>
 ```
 
-To go back, stop the services, put the copy back and install 0.8.0.
-
-The first rescan after the update reads every file once, since no row has a
-size and time yet; with about 3600 tracks that took around an hour on a Pi 4
-before #43. Later rescans only read new and changed files.
-
-#### Media database schema 7 and 8 (0.9.4)
-
-0.9.4 raises the schema twice, and the backend migrates on its first start:
-
-- **7** adds the table `playlist_resume`: every playlist keeps its own place,
-  so a single track from the search no longer wipes it (#68). The migration
-  takes over the place saved so far.
-- **8** adds `ui_state.language`, the display language chosen last (#30).
-
-A device on 0.9.0 to 0.9.3 goes from 6 straight to 8. As with schema 6 there
-is no way back: 0.9.3 refuses the file with "database schema version 8 is
-newer than supported version 6". Keep a copy before the update, as above:
-
-```bash
-sudo systemctl stop carnine-frontend carnine-backend
-sudo cp -a /var/lib/carnine/media.sqlite3 /var/lib/carnine/media.sqlite3.0.9.3
-```
-
-#### Media database schema 9 and 10 (0.10.0)
-
-- **9** adds the table `camera_settings` for the reversing camera.
-- **10** adds its column `width`.
-
-Both only add; nothing existing changes. As before, an older backend refuses
-the newer file, so keep a copy before the update as shown above.
+To go back, stop the services, put the copy back and install the old
+version. What each schema added, from 0.9.0 on:
+[29 – Deployment Notes](29-deployment-notes.md#media-database-schema-history-090-to-0100)
+and the comments in `src/backend/src/database.rs`.
 
 #### Where the map data comes from
 
@@ -363,7 +372,7 @@ carnine2 does not build any map data. Tiles, names database, routing tiles
 and the demo tour are made with the scripts in the map project
 [DerKleinePunk/flutter_local_map](https://github.com/DerKleinePunk/flutter_local_map),
 directory `scripts/`. Use the tag that `src/frontend/pubspec.yaml` pins for
-`local_map` (currently `local_map-v0.12.0`), so the data matches the library
+`local_map` (currently `local_map-v0.14.2`), so the data matches the library
 that draws it. The map project's `README.md` and
 `docs/valhalla-offline-setup.md` describe the tools and prerequisites
 (Docker, Python packages).
@@ -394,11 +403,7 @@ their umlauts in any case. A fresh index is loaded at start; a missing one, or
 one older than the database by modification or change time (installing a
 package counts as a change), is built 60 s after the start on a thread of low
 priority and saved in the maps folder, which belongs to `carnine`. Until then
-the search works as without it. Measured on the PC on 2026-11-10: Hessen
-190 000 words, 1.3 MB, built in 0.3 s; Germany 840 000 words, 5.8 MB, 2.2 s;
-a search with typos takes 2-24 ms, one spelled right as long as without the
-index. A Pi 4 took about four times as long for the build (probe of
-2026-10-25).
+the search works as without it.
 
 The Valhalla program itself is not part of the data: it is built natively on
 a Pi with `scripts/valhalla/build_valhalla_on_pi.sh` from the map project
@@ -411,12 +416,9 @@ patch for country packages built on a Pi on 2026-11-20, see
 [Where the map data comes from](#where-the-map-data-comes-from)).
 The package brings carnine2's own unit and configuration,
 `resources/valhalla/debian/valhalla.service` and `resources/valhalla/valhalla.json`
-(listening on `127.0.0.1:8002`). The unit stops Valhalla with SIGINT and a
-3 s timeout: after SIGTERM `valhalla_service` lingers about 29 s (measured
-on the test Pi, 2026-09-25), longer than the 15 s the vehicle power supply
-allows for the shutdown; on SIGINT it ends at once. The package 3.9.0 in the
-images 0.13.0 to 0.15.0 lacks this; a device with such an image gets it by
-installing the current package with `sudo apt install ./carnine-valhalla_<version>.deb`.
+(listening on `127.0.0.1:8002`). The unit stops Valhalla with SIGINT and a 3 s timeout, so it ends within
+the 15 s the vehicle power supply allows for the shutdown
+([29](29-deployment-notes.md#valhalla-why-sigint)).
 
 After building new data:
 
@@ -483,17 +485,6 @@ area; only Valhalla's tiles are split.
   frontend keep running. A whole-area map package installed later replaces
   the countries: their records go, and the tar put aside for them is then out
   of date.
-- **Measured on jeep-pi, 2026-11-16** (Germany and Switzerland from the DACH
-  graph of 2026-11-02, Valhalla 3.9.0, 9 routes): from start to the first
-  route 1.5 s, warm 4.24 s, cold 12.0 s, against 1.5 s, 4.26 s and 12.3 s
-  with the DACH tar; routes across the border are the same to the metre as
-  with the whole graph. **Waiting time** while the installer works (routing
-  only; map and music keep running): Germany in 156 s, then Switzerland in
-  73 s (the tar is rewritten), removing Switzerland 47 s (rewritten again),
-  removing Germany as the last country 1 s (the tar is just deleted and the
-  DACH tar comes back). Why one tar with index and not loose tiles (the first
-  version was slower once warm, one tar without index slow to start): the
-  README in `resources/tools/valhalla-pakete/`.
 - **Routes stay inside the installed countries** (since
   0.22.0, #194, #197). Valhalla's large tiles (motorways and main roads)
   carry the main roads of the neighbouring countries too, so with Germany
@@ -525,29 +516,15 @@ area; only Valhalla's tiles are split.
     3.9.0-5 carries the fix and raises the `exclude_polygons` limits in
     `valhalla.json` (`max_exclude_polygons_length` 50 000 km,
     `max_exclude_polygons_vertices` 20 000).
-  - **Measured on jeep-pi, 2026-11-20** (Germany and Austria): Berlin–Vienna
-    868.8 km over Bavaria, 8.5 s fully cold, 1.4 s for a new route to the
-    same destination (also from Dresden). Munich–Salzburg and Passau–Linz
-    needed no second request.
 - Loading and removing countries from the user interface is not built.
 
-**Our own test devices run with DACH** (Germany, Austria, Switzerland):
+**DACH** (Germany, Austria, Switzerland) instead of Hessen:
 `./deploy_maps.sh pi@<device> --dach` takes `dach.mbtiles` (22.1 GB),
 `dach_names.db` (2.3 GB) and their own `valhalla_tiles.tar` (6.6 GB) from
-`~/develop/carnine-maps/dach` (`CARNINE_DACH_DIR`), a copy of the map
-project's build with its `SHA256SUMS`; the demo tour is the same as for
-Hessen. Replacing Germany with DACH needs about 29 GB free on the device (7 GB more
-data plus the rsync copy of the tiles). jeep-pi and carnine-pc run with
-DACH; on carnine-pc (Pi 3, 100 Mbit/s Ethernet) the 31 GB took 74 minutes
-on 2026-10-01, at 8 to 10 MB/s.
-
-Before that, **carnine-pc showed all of Germany** from 2026-09-26 to 2026-10-01:
-`germany.mbtiles` (17.2 GB) and its `germany_names.db` (1.8 GB, 3.95 million
-names) from `~/develop/carnine-maps/germany/`, deployed with
-`CARNINE_MAP_TILES` and `CARNINE_NAMES_DATABASE` and `map_region =
-"Deutschland"`. The Hessen tiles (2.3 GB) remain the default for testers and
-smaller cards, with `germany/hessen_names.db`, as in the package for
-`carnine-install-maps`.
+`~/develop/carnine-maps/dach` (`CARNINE_DACH_DIR`). It needs about 29 GB free
+on the device (7 GB more data plus the rsync copy of the tiles). The Hessen
+tiles remain the default for testers and smaller cards. What runs on our test
+devices: [29](29-deployment-notes.md#map-data-on-our-test-devices).
 
 #### GPS receiver
 
@@ -671,47 +648,23 @@ the frontend with a drop-in such as
 which is why `carnine-frontend` depends on `libjpeg62-turbo`); a cut-off or
 broken frame is dropped, the log names the first error and counts the rest
 when the device is closed. The decoder came with video_grabber a6bc71f
-(carnine2 27d4373). Proven so far with one camera for a short run: the
-LifeCam on carnine-pc gave 12 frames/s, 118 decoded, 0 broken, 7.8 ms per
-frame. On 2026-10-23 the USB camera on jeep-pi (Jieli 1224:2a25) ran
-30 min in MJPEG on the camera page: 30 frames/s, one broken frame right
-after opening and none after, the frontend at about 17 % of one core, its
-memory not growing; the picture arrived after 57–60 ms instead of 154 ms in
-YUYV, also with 5ce03e5 and no drop-in (docs/10, "Rear camera latency").
+(carnine2 27d4373); measurements in [29](29-deployment-notes.md#reversing-camera-measured).
 
-**Do not use `gspca` cameras.** On 2026-10-13 the LifeCam VX-3000 froze
-carnine-pc (Pi 4, kernel 6.18.50) three times after one and a half to two and
-a half minutes of streaming, with and without the app, on the external hub
-and directly on the Pi; no oops, no throttling, only `Not enough bandwidth`
-from `sonixj` when the device was opened. Short runs of ten seconds worked,
-so a quick look does not show it. For a reversing camera take a USB camera
-that `uvcvideo` drives.
-
-At width 720 the STK1160 fills USB 2: on jeep-pi about two thirds of the
-frames came incomplete and the page showed about 10 per second; at 360, the
-default, all 30 arrive. At 720 on a hub shared with the boot SSD the grabber
-stalled the USB controller, so put grabber and camera straight on the Pi.
-
-Plug the camera in only while the Pi is off. On jeep-pi (2026-11-27) a USB
-camera plugged into a Pi port while running (with the USB power meter in
-between) made the supply on that port
-dip (a USB power meter on the same port restarted), and the Pi's whole USB
-side hung: touch dead, SSH dropped at once while ping still answered (the root
-file system is on the USB SSD). Only switching the power off and on
-brought it back. The likely cause is the camera's inrush current; there is
-no log, the journal on jeep-pi is not persistent.
-Measured current of the grabber, not the camera that hung (FNB58,
-2026-11-27, on the powered hub): the STK1160 grabber draws about
-0.21 A at rest and 0.22 A while it delivers NTSC at 30 frames/s (it
-announces 500 mA), the camera behind it has its own supply.
+**Do not use `gspca` cameras** (the LifeCam VX-3000 froze a Pi 4 after
+about two minutes). Keep the STK1160 at width 360: at 720 it fills USB 2.
+Put grabber and camera **straight on the Pi**, not on a hub with the boot
+SSD, and **plug them in only while the Pi is off**: a camera plugged in while
+running hung the whole USB side of jeep-pi. Background:
+[29](29-deployment-notes.md#reversing-camera-gspca-width-720-hot-plugging).
 
 **Settings.** The backend keeps them (`CameraService`); the frontend reads
 the settings in effect when it opens the page. Defaults come from `[camera]`
 in the configuration (template in `resources/config/carnine.toml`, best set
 in a drop-in such as `/etc/carnine/config.d/30-camera.toml`, then restart the
 backend). What `SaveCameraSettings` stores goes into the database and wins
-over the configuration, field by field. There is no settings page yet (#79);
-until then the example client does it:
+over the configuration, field by field. The settings page is **Settings →
+Devices → Camera** (user guide [Kamera](bedienung/optionen.md#kamera));
+the example client does the same:
 
 ```bash
 media_grpc_client <endpoint> camera-devices    # /dev/video0 <name> driver=stk1160
@@ -895,13 +848,7 @@ kernel writes the NTP time back into the module every 11 minutes
 (`RTC_SYSTOHC`). A new module is set once, when the system time is right
 (network, GPS fix or SSH from a laptop): `sudo hwclock -w`; `sudo hwclock -r`
 reads it. Without the module the driver should find nothing at 0x68 and
-create no `rtc0` (not tried yet). Tried on carnine-pc
-(2026-10-10): system time set to 2025 by hand, NTP off, reboot, and the time
-came from the module. Tried without network (2026-10-11): jeep-pi 3.5
-minutes without power and LAN, the kernel set the clock from the module and
-every log line had the right time; the first NTP sync later moved it by at
-most a second (the module counts whole seconds). Whether the cell keeps the
-time over hours without power is not tried yet. `i2cdetect -y 1` (i2c-tools,
+create no `rtc0` (not tried yet). Tests: [29](29-deployment-notes.md#clock-module-tried). `i2cdetect -y 1` (i2c-tools,
 in the image) shows the module at 0x68 and 0x57.
 
 The module keeps its time on a CR2032 coin cell. Without the cell and
@@ -930,10 +877,6 @@ carries on. The replay source never sets the clock.
 The image sets the time zone to `Europe/Berlin`, which is what the clock in
 the UI shows; logs stay in UTC. Another zone:
 `sudo timedatectl set-timezone <Zone>`, then restart `carnine-frontend`.
-
-A settings change through `ConfigService` rewrites `config.toml` with the
-merged values. The drop-ins are applied after it on the next start and still
-win.
 
 #### Audio output
 
@@ -980,9 +923,8 @@ by reserving the card slots per driver in the ALSA core module `snd`:
 options snd slots=vc4,vc4,snd_bcm2835
 ```
 
-The two vc4 cards take 0 and 1, the jack stays available as card 2. Tried on
-jeep-pi, where the jack loads first: the line moved HDMI0 from card 1 to card
-0. Check after a reboot:
+The two vc4 cards take 0 and 1, the jack stays available as card 2. Check
+after a reboot:
 
 ```bash
 cat /proc/asound/cards                  # 0 [vc4hdmi0 ], 1 [vc4hdmi1 ], 2 [Headphones]
@@ -1001,24 +943,8 @@ install_items+=" /etc/modprobe.d/carnine-audio.conf "
 
 and the later `dracut --regenerate-all` builds it in. Check with
 `sudo lsinitrd -f etc/modprobe.d/carnine-audio.conf /boot/initrd.img-$(uname -r)`.
-On jeep-pi the file worked without this.
-
-On a device set up before this step, write both files by hand, keep a copy
-of the old initramfs, rebuild it for the running kernel and reboot:
-
-```bash
-sudo cp /boot/initrd.img-$(uname -r) /root/initrd.img-$(uname -r).bak
-sudo dracut --force /boot/initrd.img-$(uname -r) $(uname -r)
-sudo systemctl reboot
-```
-
-dracut copies the result to `/boot/firmware/initramfs8` itself, the file the
-firmware loads.
-On carnine-pc this gave `vc4,vc4,snd_bcm2835` in
-`/sys/module/snd/parameters/slots` and HDMI0 as card 0.
-`options snd_bcm2835 index=2` does **not** work: the driver has no `index`
-parameter (only `enable_hdmi`, `enable_headphones`, `force_bulk`,
-`num_channels`), and modprobe ignores the line without a word.
+A device set up before this step needs both files and a new initramfs:
+[29](29-deployment-notes.md#audio-fixing-card-0-by-hand-on-an-older-device).
 
 **Using the jack instead** (a panel without speakers, or a car without
 speakers on HDMI): build the image with `-t audio_output:jack` (#64), or on a
@@ -1028,12 +954,8 @@ running device swap the order in the same file,
 options snd slots=snd_bcm2835,vc4,vc4
 ```
 
-so the jack becomes card 0, and rebuild the initramfs as above. Tried on
-carnine-pc, where `vc4` loads from the initramfs: 0 Headphones,
-1 vc4hdmi0, 2 vc4hdmi1, the backend played on the jack and used amixer.
-Again on 29.09.2026 on the Pi 3 by the steps in the user guide: 0 Headphones,
-1 vc4hdmi, `audio volume restored percent=65` (-33.24 dB on the jack), playback
-ran on card 0; dracut takes one to two minutes there.
+so the jack becomes card 0, and rebuild the initramfs
+([29](29-deployment-notes.md#audio-fixing-card-0-by-hand-on-an-older-device)).
 Two things differ from HDMI:
 
 - The jack's `PCM` is a mono hardware control with another range
@@ -1041,16 +963,8 @@ Two things differ from HDMI:
   percent linearly onto that raw range, and the same percentage was far
   quieter on the jack (65 %: -33.24 dB against -17.80 dB). Since #65 the
   backend uses `-M`, which follows the dB curve, so the outputs sound alike.
-  Measured on the Pi 3: 42 % is -18.00 dB on HDMI and -18.61 dB on the jack,
-  50 % is -14.60 dB on HDMI, 25 % is -32.12 dB on the jack.
 - The stored volume applies to both outputs, so after switching the backend
   starts at the same percentage.
-
-The state file holds `42 mapped` since #65. A bare number from an older
-version is on the old linear scale: at the next start the backend sets it
-the old way once, reads the mapped percent back and keeps that, so the level
-does not change with the update (on carnine-pc 65 became 42, -17.80 dB then
--18.00 dB).
 
 Since 0.23.0 the output can be chosen in the UI, on the
 expert page (**Settings → System → Experts**, `audio.output_card`, #207);
@@ -1120,10 +1034,6 @@ output_card = "Headphones"   # ALSA card id from /proc/asound/cards
   by name, playing on default` with the names it saw, and plays on
   `default` as before. Up to v0.23.0 it opened ALSA's `default` and relied
   on `ALSA_PCM_CARD` alone.
-- **In 0.22.0 the choice did not take effect:** the backend looked for a
-  device named `default:CARD=<id>`, which cpal does not list, so playback
-  stayed on card 0 while the volume went to the configured card. Fixed with
-  #214, since 0.23.0. No device had `output_card` set.
 - A card that is not in `/proc/asound/cards` gives the warning
   `configured audio output not found, playing and setting the volume on card 0`;
   playback and volume then both stay on card 0, as without the setting.
@@ -1134,18 +1044,10 @@ output_card = "Headphones"   # ALSA card id from /proc/asound/cards
   - **Since v0.24.0** `output_card` works there too, because the backend
     opens the named card directly. `default:CARD=<id>` is then missing from
     the list (the `pcm.!default` overrides it), so it takes
-    `sysdefault:CARD=<id>`, as intended. Tested on jeep-pi on 2026-11-27
-    with `output_card = "Headphones"`: the loopback (card 3) closed, the
-    jack (card 2) open with 2 channels at 48 kHz, sound from the jack.
-    Without the drop-in it went back to AC-3 with 4 channels.
-  - **Up to v0.23.0** `ALSA_PCM_CARD` had no effect there. The sound kept
-    going through the AC-3 encoder, while the volume went to the named card
-    and the slider did nothing. On those versions leave `output_card` unset
-    with this variant.
+    `sysdefault:CARD=<id>`, as intended.
 - **One volume for all cards:** the backend keeps a single volume in
   `volume_state_path`, whichever card plays. After a switch of the card the
-  new card starts at the volume last set on the old one (jeep-pi
-  2026-11-27: back on AC-3 at 18 % instead of 32 % after the jack test).
+  new card starts at the volume last set on the old one.
   Check the volume after changing `output_card`, above all before the
   amplifier plays.
 
@@ -1155,13 +1057,6 @@ it is present, and the card and control the volume is set on:
 ```bash
 media_grpc_client <endpoint> audio-outputs   # "*" marks the configured card
 ```
-
-Tested on jeep-pi on 20.11. with #214, through a test binary: with
-`output_card = "Headphones"` the stream ran on the jack's card (2) and
-`set-volume` changed only that card; with a missing card the warning came and
-playback and volume stayed on card 0, and `audio-outputs` showed
-`present=false`. The jack was checked through the ALSA state
-(`/proc/asound/card2/pcm0p` RUNNING), not by ear: nothing is connected there.
 
 #### Four speakers over AC-3 (`hdmi-ac3`)
 
@@ -1190,8 +1085,8 @@ by ear; the template `resources/config/carnine.toml` carries it as an
 example. Without `channels` (or with 2) everything is stereo as before and
 `rear_percent` does nothing. The configuration check refuses `channels` other
 than 2, 4 or 6 and `rear_percent` above 100. Both are read at start, so a
-change needs `sudo systemctl restart carnine-backend`; the UI does not
-touch them.
+change needs a restart of the backend; since 0.23.0 the expert page sets
+them too (`audio.channels`, `audio.rear_percent`).
 
 **The chain.** The encoding runs in a service of its own, behind the ALSA
 loopback (`snd-aloop`), not inside ALSA's `default` device (037837a):
@@ -1230,18 +1125,6 @@ hw:CARD=Loopback,DEV=1 → carnine-ac3: ffmpeg (AC-3 quad, 448 kbit/s, IEC 61937
 `channels = 6` would need `channels 6` in `pcm.carnine_loop`, `-channels 6`
 and the layout `5.1` in the encoder.
 
-**Why not the `a52` plugin.** The first chain (fdc3b66, 3dd494d) put the
-`a52` plugin of `libasound2-plugins` straight into `default`. It played, but
-cost about one core all the time: on jeep-pi the backend took 66–101 % of a
-core instead of 9–22 % with stereo, the whole system 32–42 % of four cores.
-Almost all of it was system time in the audio thread `cpal_alsa`. `a52`
-passes the device's "ready" on although it cannot take data yet, so the
-writer spins (about 19,000 `SYNC_PTR` calls in 5 s, with silence too); its
-periods are fixed at 1536 frames (alsa-plugins 1.2.12). A `dmix` in between
-would calm it, but `dmix` cannot feed vc4 HDMI, which takes only IEC958
-subframes. Behind the loopback the backend writes into a plain hardware
-buffer and the encoder blocks properly.
-
 **Switching it on.** Build the image with `-t audio_output:hdmi-ac3`: HDMI0
 stays card 0 as with `hdmi`, and `carnine-audio-output.sh` writes
 `/etc/asound.conf`, the two `snd-aloop` files, the encoder script, the
@@ -1257,9 +1140,8 @@ saves the reboot, a new initramfs is not needed.
 encoder script and the two `snd-aloop` files, and restart the backend: it is
 stereo PCM on HDMI0 again, exactly as before. Building with `hdmi` or `jack`
 removes all of them too.
-There is no switch in the UI on purpose: without an AC-3 decoder in front of
-it, a panel or TV that takes only PCM stays silent. A switch would belong on
-the expert page (#138).
+There is no switch for the chain itself in the UI on purpose: without an
+AC-3 decoder in front of it, a panel or TV that takes only PCM stays silent.
 
 **Checks.** The backend log names the channels when the stream starts:
 
@@ -1274,40 +1156,13 @@ behaves as without an
 output device: it reports `AUDIO_OUTPUT_UNAVAILABLE`, the UI shows its hint,
 and the player retries (#55, #56).
 
-On carnine-pc (13.10.2026, the chain into the ALSA loopback instead of HDMI,
-nothing audible) the encoder kept four discrete channels (`quad(side)`), the
-volume control lowered all four alike, and the backend at `channels = 4` put
-music on front and rear at −22 dB, during an announcement front −32 dB plus
-speech and rear −22 dB without speech. On jeep-pi Michael heard it through
-the splitter (switch set to 5.1) on four speakers.
-
 `journalctl -u carnine-ac3` shows underruns of `aplay`. One right after the
 start of backend and frontend is harmless; regular ones would mean that the
 clocks of loopback and HDMI drift apart.
 
-**CPU.** The stream runs all the time, also while the music is paused
-(silence in the bitstream, so the decoder keeps its lock). On jeep-pi with
-music and replay announcements (13.10.2026, 3 × 60 s):
-
-| | Backend (% of one core) | ffmpeg | aplay | System (% of four cores) |
-|---|---|---|---|---|
-| Stereo, HDMI | 9–22 | – | – | 18–23 |
-| `a52` plugin, 44.1 kHz | 66–101 | – | – | 32–42 |
-| Loopback + `carnine-ac3` | 10–23 | 6.8 | 0.7 | 17–22 |
-
-So AC-3 now costs little more than the encoder. In a run of almost ten hours
-(13.10.2026, 08:23–18:07, music and replay announcements all the time, 1381
-announcements) there was one underrun of 0.02 ms (12:28:23, without an
-announcement or any other event in the journal), no pattern, and no restart
-of `carnine-ac3` or the backend. The backend averaged 2.5 % of a core (peaks
-up to 31 % are the speech synthesis), ffmpeg 6.9 % (5.7–8.6 %), 31–39 °C,
-`throttled` 0x0 throughout, nobody heard a crackle.
-
-**No pop.** The splitter does not pop when playback stops: the carrier never
-breaks off, because pause is silence inside the running AC-3 stream. That
-fits the finding that the pop comes from the Waveshare panel losing the HDMI
-carrier, not from the Pi
-([20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
+The stream runs all the time, also while the music is paused (silence in
+the bitstream, so the decoder keeps its lock); it costs about 7 % of one core
+for ffmpeg ([29](29-deployment-notes.md#ac-3-cpu-long-run-no-pop)).
 
 On jeep-pi the panel runs with an EDID override that joins the 1024×600
 timings of the 7H to the audio block of the splitter
@@ -1414,7 +1269,8 @@ backend's check; the root helper below always reads the fixed
    counts as failed. On ignition off the backend waits up to 11 s for a
    running install to finish and only then shuts down (the power supply cuts
    the power hard 15 s after ignition off, also in service mode). The
-   install takes about 10 s (measured 2026-12-01 on carnine-pc). One that takes longer is cut off, and dpkg can
+   install takes about 9–10 s (measured 2026-12-01 and 2026-12-18 on
+   carnine-pc). One that takes longer is cut off, and dpkg can
    stay half done; the next start does not repair that by itself, it needs
    `sudo dpkg --configure -a` by hand (known limit).
 4. **Going back:** `InstallUpdate` with a version from `cached_versions`
@@ -1466,44 +1322,17 @@ was "installed" and `dpkg --audit` empty.
   (`resources/debos/raspbian.yaml`, see 3.1)
   • `systemd` for service management, `systemd-networkd` for the network
     (DHCP on every wired and wireless interface). Wi-Fi is off by default;
-    since the release after 0.9.5 `sudo carnine-wlan` unblocks it, scans,
+    since 0.10.0 `sudo carnine-wlan` unblocks it, scans,
     and stores the network for `wpa_supplicant@wlan0`
     (`/etc/wpa_supplicant/wpa_supplicant-wlan0.conf`, root only); `--off` and
     `--on` switch it off and back on across reboots.
-    **Band** (since 0.23.0, #227): the scan list shows the
-    band each network was seen on (2,4 / 5 / 2,4+5 GHz), `--status` also the
-    frequency. `--band 5` stores the network with a `freq_list` of every
-    5 GHz channel (36–177; wpa_supplicant drops what the country or the
-    adapter does not allow); `--band any` stores it as before. Without the
-    option the default comes from `BAND=` in `/etc/carnine/wlan.conf` (only
-    that line is read, the file is not sourced), else `any`. The band is
-    fixed when a network is stored; to change it, set the network up again.
-    With `BAND=5`, a network seen only on 2.4 GHz is refused before the
-    password question, with the hint to set the phone's hotspot to 5 GHz;
-    nothing is stored. Since #230 this holds for a name typed in or given
-    with `--ssid` too: with `BAND=5` the script scans first; a network not
-    seen at all is stored as a hidden network for 5 GHz, with a line saying
-    so. The scan no longer waits a fixed 4 s: it reads the results every
-    second until they are stable, scans once more and stops after 15 s at
-    the latest (`CARNINE_SCAN_STEP`/`CARNINE_SCAN_MAX`; 4 s was too short
-    for the USB stick right after wpa_supplicant started).
-    Why: in the car the phone's hotspot runs on 5 GHz, away from Bluetooth,
-    which shares 2.4 GHz (music from the phone, #225). On 2026-11-23 the
-    USB stick RTL8822BU moved no traffic on two 2.4 GHz home networks, but
-    the Pi's built-in WLAN failed there too, so it was probably those
-    networks. On the phone's hotspot at 2.4 GHz (2026-11-27, jeep-pi, stick
-    on the powered hub, channel 6) it uploaded at 28 Mbit/s, the limit of
-    the mobile network; on 5 GHz it downloaded at 77–93 Mbit/s.
-    *Tested* (jeep-pi, 2026-11-23, #227 at 4b626f0, stick on the powered
-    hub, `--interface wlan1 --band 5`): the phone's hotspot on 2.4 GHz was
-    refused with the hint, no password asked, nothing stored; on 5 GHz it
-    connected on channel 149 (`freq=5745`). The changes of #230 are covered
-    by the script's tests, not tested on the device again.
-    The image does **not** ship `BAND=5` yet; that comes with the stick in
-    #225. `--interface <name>` picks a WLAN device other than the first
-    `wl*` one, e.g. a USB stick next to the built-in WLAN; the files and the
-    service then carry that name (`wpa_supplicant-<name>.conf`,
-    `wpa_supplicant@<name>`)
+    **Band** (since 0.23.0, #227): `--band 5` stores a network for 5 GHz only
+    (the phone's hotspot, away from Bluetooth on 2.4 GHz), `--band any` as
+    before; the default comes from `BAND=` in `/etc/carnine/wlan.conf`, else
+    `any`. The image sets no `BAND=` (decided with #225); user guide:
+    [nach-der-installation.md](bedienung/nach-der-installation.md).
+    `--interface <name>` picks another WLAN device, e.g. the
+    stick. Details: [29](29-deployment-notes.md#wlan-band-tests-and-background)
   • **Updates.** The image build pulls Debian trixie fresh, adds the
     Raspberry Pi archive, `trixie-security` and `trixie-updates`, and runs
     `apt-get dist-upgrade`, so every Debian and Raspberry Pi package is at the
@@ -1525,12 +1354,8 @@ was "installed" and `dpkg --audit` empty.
     available version (also `vcgencmd bootloader_version`),
     `sudo rpi-eeprom-update -a` and a reboot install it. `rpi-eeprom-update`
     ends by suggesting `sudo raspi-config`; the image has no `raspi-config`,
-    `-a` is the way. On carnine-pc with the 0.18.0 image (2026-10-14) the
-    service logged „Skipping automatic bootloader upgrade. current … >= min …“
-    and staged nothing (bootloader 2026-05-17, 2026-09-23 available by
-    hand). New bootloader files
-    only arrive with a new image or `apt full-upgrade`. The package adds 28
-    packages, about 78 MB.
+    `-a` is the way. New bootloader files only arrive with a new image or
+    `apt full-upgrade`.
 
 #### Runtime Dependencies (on Pi)
 The Debian packages pull in everything they need; the image installs them:
@@ -1543,6 +1368,10 @@ The Debian packages pull in everything they need; the image installs them:
   (since #269, for the GObject layer of MapLibre Native). The frontend unit
   wants `seatd.service`; `drm-kms-egl` hangs silently on `libseat` without it
 - **Map and routing**: `carnine-valhalla.deb` (`resources/valhalla/`)
+- **Voice**: `carnine-voice.deb` (`resources/voice/`)
+- **Bluetooth** (image, #225): `bluez`, `bluez-firmware`, `bluez-alsa-utils`,
+  `libasound2-plugin-bluez`, `firmware-realtek`
+- `deploy_pi.sh` installs only backend and frontend (see "Packages")
 
 ### Workstation (x86_64 Linux)
 
@@ -1634,8 +1463,11 @@ directories and the configuration; there is no manual OS setup with
 `raspi-config`. `resources/debos/README.md` describes the build (podman with
 `godebos/debos`) and its switches:
 
-- `-t display:waveshare-1024x600`: Waveshare panel with its EDID (docs/22);
-  default `auto`
+- `-t display:waveshare-1024x600`: Waveshare panel; default `auto`. Such a
+  build needs `-t "ssh_public_key:…"` and is called
+  `raspbian-1024x600.img.gz`
+- `-t edid:7h` (default) or `-t edid:none`: the EDID forced for the panel;
+  `none` for the Waveshare 7C, which brings a usable one (docs/22)
 - `-t audio_output:jack`: headphone jack as card 0 instead of HDMI (see
   [Audio output](#audio-output))
 - `-t audio_output:hdmi-ac3`: HDMI0 as card 0, four channels as AC-3 for a
@@ -1647,10 +1479,13 @@ directories and the configuration; there is no manual OS setup with
   right after installing such a frontend (see MCP under
   [3.3](#33-build-frontend-flutter-via-emb_cli--ivi-homescreen))
 - `-t target_hostname:<name>`, `-t "ssh_public_key:…"`; on the device the
-  name changes with `sudo carnine-rename <name>` (since the release after
-  0.9.5)
+  name changes with `sudo carnine-rename <name>` (since 0.10.0)
+- `-t version:<X.Y.Z>` (written into the image) and `-t image:<name>`
+  (another file name); `-t update_release:<folder>` puts the signed release
+  of the image's version into the update cache
+  ([Updates on request](#updates-on-request-from-github-releases))
 - `-t rootpassword:<password>`: password of the user `pi`, default
-  `raspberry`. SSH accepts it; since the release after 0.9.5 every
+  `raspberry`. SSH accepts it; since 0.10.0 every
   interactive login warns while it is still the default
   (`carnine-password-check`, `/etc/profile.d/carnine-password.sh`). Changing
   it and the hostname on the device: `docs/bedienung/nach-der-installation.md`
@@ -1673,18 +1508,12 @@ build, and neither is left in the image:
   With pipelining, every apt run stalled about 30 s on a package from
   archive.raspberrypi.com.
 
-Measured on 2026-11-16 (hdmi image, same machine, v0.20.1 tree): 1272 s before,
-1119 s without pipelining (−12 %), 1064 s with the cache as well (−16 %);
-all three images had the same 513 packages in the same versions. The script
-is tested by `resources/debos/tests/apt-cache-arg-test.sh` in the
-image-scripts CI job.
-
 The result is `raspbian.img.gz` with the block map `raspbian.img.bmap` and
 the build log below `build-logs/`. Write it to the card with `bmaptool copy`,
 or from Windows with an imaging tool, after checking which card is selected.
 
-CAN is not set up in the image yet: there is no CAN code in the backend, and
-the adapter depends on the vehicle.
+CAN is not set up in the image: the adapter depends on the vehicle
+([24](24-can-adapter-mcp2515.md)).
 
 ### 3.2 Build Backend (Rust)
 
@@ -1765,8 +1594,13 @@ Every package carries `DEBIAN/md5sums` (`resources/tools/deb/md5sums.sh`;
 the backend is repacked after `cargo deb`, which writes none; conffiles stay
 out), so `dpkg -V <package>` on a device shows a changed file.
 
-`./deploy_pi.sh` installs the staged packages on a device, and the debos
-recipe takes them into a new image.
+`./deploy_pi.sh [user@host]` (default `pi@carnine-pc`) installs the staged
+backend and frontend packages on a device, and the debos recipe takes them
+into a new image. `build_pi.sh` reads `CARNINE_EMB_TARGET` (default
+`rpi4-trixie`) and `CARNINE_FRONTEND_BUILD_MODE` (`release`, `profile` or
+`debug`, default `release`). For an x86_64 machine, `./build_linux.sh
+[--release]` builds the backend natively with its package and the frontend
+for Linux; `run_linux.sh` (3.5) is the simpler way to try it.
 
 ### 3.3 Build Frontend (Flutter via emb_cli / ivi-homescreen)
 
@@ -1860,9 +1694,9 @@ the steps are listed for provisioning a new build host.
      customer build without it. Without `BUILD_MCP` the flag does nothing
      but still logs `MCP Surface: … true`.
 
-   **MapLibre map** (#269, merge 833b004): `local_map` 0.13 can draw the map
-   with MapLibre Native through the platform view of the package
-   `ihs_maplibre_view` (v0.1.0). Like `video_grabber`, emb leaves that
+   **MapLibre map** (#269, merge 833b004): `local_map` (since 0.13) can draw
+   the map with MapLibre Native through the platform view of the package
+   `ihs_maplibre_view`, which `local_map` pins. Like `video_grabber`, emb leaves that
    plugin out of the bundle, so `build_pi.sh` stages it with
    `src/frontend/maplibre/stage-maplibre.sh`, **only when the frontend's
    dependencies contain `ihs_maplibre_view`**; otherwise it builds as before
@@ -1986,7 +1820,7 @@ Overrides, each an environment variable:
 |---|---|---|
 | `CARNINE_EMB_WORKSPACE` | `~/develop/emb-workspace` | emb workspace from 3.3 |
 | `CARNINE_FRONTEND_BUILD_MODE` | `debug` | `debug`, `profile` or `release` |
-| `CARNINE_MAPS_DIR` | `~/develop/carnine-maps` | Folder with `hessen.mbtiles` and `germany_names.db` |
+| `CARNINE_MAPS_DIR` | `~/develop/carnine-maps` | Folder with `hessen.mbtiles` and `germany_names.db`; `deploy_maps.sh` keeps the names as `germany/hessen_names.db`, so link that file or set `CARNINE_NAMES_DATABASE` |
 | `CARNINE_MAP_TILES`, `CARNINE_NAMES_DATABASE` | from `CARNINE_MAPS_DIR` | Individual map files |
 | `CARNINE_REPLAY_FILE` | the tour shipped with the resolved `local_map` revision | NMEA replay for the own position |
 | `CARNINE_WSL_MEDIA` | `build/wsl-dev/media` | Music folder; for example `/mnt/c/Users/<user>/Music` |
@@ -2190,6 +2024,20 @@ grpcurl -plaintext -import-path src/proto -proto carnine.proto \
   -unix /tmp/carnine-debug.sock carnine.MediaService/GetServiceVersion
 ```
 
+**`media_grpc_client` against a device.** The example client
+(`<endpoint>` in the commands of this chapter) speaks only TCP, the device
+only the Unix socket. OpenSSH forwards a local TCP port to the remote socket:
+
+```bash
+ssh -N -L 50051:/run/carnine/carnine.sock pi@<pi-ip>
+cargo run --example media_grpc_client -- http://127.0.0.1:50051 version
+```
+
+On the Pi the forward runs as `pi`, who cannot open a socket of mode `0600`.
+It needs the test-device drop-in above (`CARNINE_SOCKET_MODE=0660`,
+`RuntimeDirectoryMode=0750`) and `pi` in the group `carnine`; on a customer
+device leave both away and use `sudo -u carnine grpcurl` on the Pi instead.
+
 ### Local development (WSL2/desktop): TCP loopback fallback
 
 `media_grpc_client` (`cargo run --example media_grpc_client`) only speaks
@@ -2210,7 +2058,8 @@ service which gets it from `RuntimeDirectory=carnine`.) Then:
 cargo run --example media_grpc_client -- http://127.0.0.1:50051 version
 ```
 
-Use `127.0.0.1`, not `[::1]`, for this fallback: WSL2's localhost port
+Use `127.0.0.1`, not `[::1]`, for this fallback (the commented example in
+`resources/config/carnine.toml` still shows `[::1]:50051`): WSL2's localhost port
 forwarding between Windows and the WSL2 VM has historically been unreliable
 for IPv6-only loopback listeners, which is what caused the frontend's
 original "not connected" symptom when both were mismatched. This TCP
@@ -2229,57 +2078,46 @@ must stay unset there, as a purely local, opt-in development convenience.
 
 ## 7.5 Network Exposure and Firewall Policy
 
-Remote control must be reachable only from the local network (LAN). Public internet exposure is not allowed.
+**As the image ships** (risk 11 in [11](11-risks-debt.md)):
 
-### Inbound Policy (default deny)
-- Block all unsolicited inbound traffic from WAN interfaces.
-- Allow only explicit LAN inbound rules required for operations.
-- Prefer binding control endpoints to LAN interface addresses, not `0.0.0.0`.
+- CarNine itself listens on **no network port**: the gRPC socket is local,
+  Valhalla binds `127.0.0.1:8002`, the TCP fallback of 7.4 is off. Outgoing
+  only: NTP (systemd-timesyncd), the update check at GitHub (#148, off without
+  `[update]`), an MQTT broker if one is configured (ADR-040).
+- **SSH is on** (`ssh.service`) and accepts the password of `pi`; every login
+  warns while it is still the default. A Waveshare image also carries the
+  SSH key given at build time.
+- **avahi** announces the device in the LAN (`<hostname>.local`).
+- There is **no firewall** (no nftables rules in the image).
 
-### Example `nftables` baseline
+Before a device joins a network you do not trust, change the password of
+`pi` (`docs/bedienung/nach-der-installation.md`), or better log in with a key
+only (`PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`).
+
+**If a firewall is wanted**, a minimal `nftables` set that keeps SSH for the
+local network and drops the rest:
 
 ```bash
+sudo apt install nftables
 sudo tee /etc/nftables.conf > /dev/null <<'EOF'
 #!/usr/sbin/nft -f
-
 flush ruleset
-
 table inet filter {
    chain input {
-      type filter hook input priority 0;
-      policy drop;
-
+      type filter hook input priority 0; policy drop;
       iif "lo" accept
       ct state established,related accept
-
-      # Optional: SSH from LAN only
-      ip saddr 192.168.0.0/16 tcp dport 22 accept
-
-      # Optional: Remote control API from LAN only
-      ip saddr 192.168.0.0/16 tcp dport 50051 accept
-
-      # ICMP for diagnostics
+      ip saddr 192.168.0.0/16 tcp dport 22 accept     # SSH from the LAN only
+      udp dport 5353 accept                            # mDNS (avahi)
       ip protocol icmp accept
       ip6 nexthdr ipv6-icmp accept
    }
-
-   chain forward {
-      type filter hook forward priority 0;
-      policy drop;
-   }
-
-   chain output {
-      type filter hook output priority 0;
-      policy accept;
-   }
+   chain forward { type filter hook forward priority 0; policy drop; }
+   chain output { type filter hook output priority 0; policy accept; }
 }
 EOF
-
-sudo systemctl enable nftables
-sudo systemctl restart nftables
+sudo systemctl enable --now nftables
 ```
 
-### Operational Notes
-- If remote control is not yet implemented, keep the remote control port closed.
-- If remote control is enabled, require TLS and application-level authentication.
-- Keep SSH disabled by default unless required for maintenance windows.
+Not tested on a device. Remote control from the LAN (a companion app) is an
+idea, not built (03); when it comes, it needs authentication and TLS.

@@ -327,7 +327,7 @@ address stay. The script turns nothing up: the music starts at the volume it
 had.
 
 **The drop-in** `resources/config/messe/90-messe.toml` overrides
-`10-navigation.toml` (drop-ins: [07 – Deployment, "Carnine Runtime User"](07-deployment.md#carnine-runtime-user)):
+`10-navigation.toml` (drop-ins: [07 – Deployment, "Configuration and drop-ins"](07-deployment.md#configuration-and-drop-ins)):
 
 | Key | Value | Effect |
 |---|---|---|
