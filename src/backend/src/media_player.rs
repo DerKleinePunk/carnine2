@@ -67,6 +67,20 @@ pub struct MediaPlayer {
     /// The phone this player paused for an announcement; only that pause
     /// is taken back when the announcement ends.
     phone_held: Mutex<Option<String>>,
+    /// Tracks in a row that could not be played (#358). At one full round
+    /// of the queue (one track with repeat-track) the player stops instead
+    /// of starting ffmpeg again and again. Back to 0 when a track plays to
+    /// its end and on every command.
+    failed_in_a_row: Mutex<usize>,
+}
+
+/// How the active track ended on its own (#358).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TrackEnd {
+    /// Played to its end.
+    Finished,
+    /// Could not be played, with the reason.
+    Failed(String),
 }
 
 struct PhonePlayback {
@@ -99,6 +113,14 @@ pub enum AnnouncementPriority {
 struct ActiveAnnouncement {
     playback: Box<dyn Playback>,
     priority: AnnouncementPriority,
+}
+
+impl ActiveAnnouncement {
+    /// Spoken to its end, or its file could not be played (#358): either
+    /// way the music comes back up.
+    fn ended(&self) -> bool {
+        self.playback.is_finished() || self.playback.failure().is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -152,6 +174,7 @@ impl MediaPlayer {
             phone: Mutex::new(None),
             phone_remote: Mutex::new(None),
             phone_held: Mutex::new(None),
+            failed_in_a_row: Mutex::new(0),
         }
     }
 
@@ -332,7 +355,7 @@ impl MediaPlayer {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if active
             .as_ref()
-            .is_some_and(|current| !current.playback.is_finished() && current.priority > priority)
+            .is_some_and(|current| !current.ended() && current.priority > priority)
         {
             return Ok(false);
         }
@@ -430,7 +453,7 @@ impl MediaPlayer {
         };
         // A lost output takes the announcement with it; it would never
         // report finished and the music would stay down.
-        if current.playback.is_finished() || !self.engine.output_available() {
+        if current.ended() || !self.engine.output_available() {
             if let Some(finished) = active.take() {
                 let _ = finished.playback.stop();
             }
@@ -593,6 +616,7 @@ impl MediaPlayer {
     }
 
     pub fn execute(&self, command: &str, parameters: &str) -> Result<String> {
+        self.reset_failures();
         let result = match command.trim().to_ascii_lowercase().as_str() {
             "play" | "resume" => self.play(parameters),
             "pause" => self.pause(),
@@ -851,6 +875,7 @@ impl MediaPlayer {
         if entries.is_empty() {
             bail!("playlist has no playable entries");
         }
+        self.reset_failures();
         self.stop_active_playback()?;
         let selected_index = match resume_mode {
             "auto-play" | "start-last-title" | "restore_paused" => resume_entry_id
@@ -1131,6 +1156,7 @@ impl MediaPlayer {
         ) {
             bail!("unsupported resume mode: {resume_mode}");
         }
+        self.reset_failures();
         if !Path::new(input_path).is_file() {
             tracing::warn!(input_path, "last track is gone, nothing to restore");
             return Ok("last track is gone".to_string());
@@ -1562,7 +1588,9 @@ impl MediaPlayer {
         order.get(*position).copied()
     }
 
-    fn is_active_track_finished(&self) -> bool {
+    /// How the active track ended on its own, if it did, while the player
+    /// plays: played to its end, or could not be played (#358).
+    fn active_track_end(&self) -> Option<TrackEnd> {
         let playing = matches!(
             *self
                 .state
@@ -1571,16 +1599,73 @@ impl MediaPlayer {
             PlaybackState::Playing
         );
         if !playing {
-            return false;
+            return None;
         }
-        self.playback
+        let playback = self
+            .playback
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let playback = playback.as_ref()?;
+        if let Some(reason) = playback.failure() {
+            return Some(TrackEnd::Failed(reason));
+        }
+        playback.is_finished().then_some(TrackEnd::Finished)
+    }
+
+    fn reset_failures(&self) {
+        *self
+            .failed_in_a_row
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = 0;
+    }
+
+    /// The active track could not be played (#358): reported as an error,
+    /// then the player goes on like after a track's end - unless that would
+    /// only try the same failing tracks again: after one full round of
+    /// failures in a row (one track with repeat-track) it stops.
+    fn handle_track_failed(&self, reason: &str) {
+        let path = self.media_path();
+        let active_playback = self
+            .playback
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .as_ref()
-            .is_some_and(|playback| playback.is_finished())
+            .take();
+        if let Some(active_playback) = active_playback {
+            let _ = active_playback.stop();
+        }
+        tracing::warn!(path, reason, "track could not be played");
+        self.publish(PlayerEventType::PlayerError, format!("{path}: {reason}"));
+        let failed = {
+            let mut failed = self
+                .failed_in_a_row
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            *failed += 1;
+            *failed
+        };
+        let round = if self.repeat_mode() == RepeatMode::RepeatTrack {
+            1
+        } else {
+            self.queue
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .len()
+                .max(1)
+        };
+        if failed >= round {
+            self.reset_failures();
+            tracing::warn!(
+                failed,
+                "no track of the queue could be played, the player stops"
+            );
+            let _ = self.stop_playback(true);
+            return;
+        }
+        self.go_on_after_track();
     }
 
     fn handle_track_finished(&self) {
+        self.reset_failures();
         let active_playback = self
             .playback
             .lock()
@@ -1592,6 +1677,12 @@ impl MediaPlayer {
                 return;
             }
         }
+        self.go_on_after_track();
+    }
+
+    /// After a track ended (played or failed): the next one by repeat and
+    /// shuffle, or the end of the queue.
+    fn go_on_after_track(&self) {
         match self.resolve_next_index(1) {
             Some(next_index) => {
                 if let Err(error) = self.start_at_index(next_index) {
@@ -1690,10 +1781,13 @@ impl MediaPlayer {
                 player.handle_output_lost();
                 player.report_output_availability();
                 player.follow_announcement();
-                if player.is_active_track_finished() {
+                if let Some(end) = player.active_track_end() {
                     let player = Arc::clone(&player);
-                    let _ =
-                        tokio::task::spawn_blocking(move || player.handle_track_finished()).await;
+                    let _ = tokio::task::spawn_blocking(move || match end {
+                        TrackEnd::Finished => player.handle_track_finished(),
+                        TrackEnd::Failed(reason) => player.handle_track_failed(&reason),
+                    })
+                    .await;
                 }
             }
         });
@@ -1719,7 +1813,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use super::MediaPlayer;
+    use super::{MediaPlayer, TrackEnd};
     use crate::audio_engine::{AudioEngine, Playback};
     use crate::carnine::{PlayerEvent, PlayerEventType, RepeatMode};
     use anyhow::Result;
@@ -1815,6 +1909,7 @@ mod tests {
     struct LevelPlayback {
         path: String,
         finished: Arc<AtomicBool>,
+        failed: Arc<Mutex<std::collections::HashSet<String>>>,
         gains: Arc<Mutex<Vec<(String, f32)>>>,
         speaker_levels: Arc<Mutex<Vec<(String, f32, f32)>>>,
         /// How long stopping takes, like the cpal engine's fade.
@@ -1849,12 +1944,21 @@ mod tests {
         fn is_finished(&self) -> bool {
             self.finished.load(Ordering::Acquire)
         }
+        fn failure(&self) -> Option<String> {
+            self.failed
+                .lock()
+                .unwrap()
+                .contains(&self.path)
+                .then(|| "ffmpeg could not decode the file".to_owned())
+        }
     }
 
     /// Each started path gets its own "finished" flag.
     #[derive(Default)]
     struct LevelEngine {
         finished: Arc<Mutex<std::collections::HashMap<String, Arc<AtomicBool>>>>,
+        /// Paths whose playback reports that it could not be decoded (#358).
+        failed: Arc<Mutex<std::collections::HashSet<String>>>,
         gains: Arc<Mutex<Vec<(String, f32)>>>,
         speaker_levels: Arc<Mutex<Vec<(String, f32, f32)>>>,
         rear_speakers: bool,
@@ -1871,6 +1975,7 @@ mod tests {
             Ok(Box::new(LevelPlayback {
                 path: input_path.to_string(),
                 finished,
+                failed: Arc::clone(&self.failed),
                 gains: Arc::clone(&self.gains),
                 speaker_levels: Arc::clone(&self.speaker_levels),
                 stop_delay: self.stop_delay,
@@ -1891,6 +1996,7 @@ mod tests {
             Ok(Box::new(LevelPlayback {
                 path: "phone".to_string(),
                 finished: Arc::new(AtomicBool::new(false)),
+                failed: Arc::clone(&self.failed),
                 gains: Arc::clone(&self.gains),
                 speaker_levels: Arc::clone(&self.speaker_levels),
                 stop_delay: self.stop_delay,
@@ -1901,6 +2007,7 @@ mod tests {
     struct Levels {
         player: MediaPlayer,
         finished: Arc<Mutex<std::collections::HashMap<String, Arc<AtomicBool>>>>,
+        failed: Arc<Mutex<std::collections::HashSet<String>>>,
         gains: Arc<Mutex<Vec<(String, f32)>>>,
         speaker_levels: Arc<Mutex<Vec<(String, f32, f32)>>>,
         track: String,
@@ -1921,6 +2028,7 @@ mod tests {
 
         fn with_engine(engine: LevelEngine) -> Self {
             let finished = Arc::clone(&engine.finished);
+            let failed = Arc::clone(&engine.failed);
             let gains = Arc::clone(&engine.gains);
             let speaker_levels = Arc::clone(&engine.speaker_levels);
             let player = MediaPlayer::with_engine(Box::new(engine));
@@ -1937,6 +2045,7 @@ mod tests {
             Self {
                 player,
                 finished,
+                failed,
                 gains,
                 speaker_levels,
                 track,
@@ -1950,6 +2059,11 @@ mod tests {
 
         fn finish(&self, path: &str) {
             self.finished.lock().unwrap()[path].store(true, Ordering::Release);
+        }
+
+        /// `path` could not be decoded (#358).
+        fn fail(&self, path: &str) {
+            self.failed.lock().unwrap().insert(path.to_string());
         }
 
         /// Gains set since the last call, up to the moment `path` has been
@@ -2335,6 +2449,42 @@ mod tests {
         assert!(levels.take().is_empty(), "nothing left to follow");
     }
 
+    // #358: an announcement file that cannot be decoded no longer counts as
+    // finished; it must still end the announcement, or the music would stay
+    // down for good.
+    #[test]
+    fn an_announcement_that_cannot_be_played_brings_the_music_back() {
+        let levels = Levels::new();
+        levels.player.set_announcement_levels(AnnouncementLevels {
+            volume: 0.8,
+            music_under: 0.25,
+        });
+        levels.take();
+        assert!(levels
+            .player
+            .play_announcement("/run/broken.wav", AnnouncementPriority::Maneuver)
+            .unwrap());
+        levels.take();
+
+        levels.fail("/run/broken.wav");
+        levels.player.follow_announcement();
+
+        assert_eq!(
+            levels.take(),
+            [
+                ("/run/broken.wav".to_string(), -1.0),
+                (levels.track.clone(), 1.0)
+            ]
+        );
+        assert!(
+            levels
+                .player
+                .play_announcement("/run/next.wav", AnnouncementPriority::Info)
+                .unwrap(),
+            "a broken announcement does not hold off the next one"
+        );
+    }
+
     /// The cpal engine fades a stopped source out for 250 ms. The new
     /// announcement must not wait for that (07.10.2026: ~¼ s late whenever
     /// two overlapped).
@@ -2608,6 +2758,164 @@ mod tests {
                 finished: Arc::clone(&self.finished),
             }))
         }
+    }
+
+    /// Plays every path except those in `broken`, whose playbacks report at
+    /// once that they could not be decoded (#358). Counts the starts.
+    struct BrokenFilesEngine {
+        broken: Vec<String>,
+        starts: StartLog,
+    }
+
+    struct BrokenPlayback;
+
+    impl Playback for BrokenPlayback {
+        fn pause(&self) -> Result<()> {
+            Ok(())
+        }
+        fn resume(&self) -> Result<()> {
+            Ok(())
+        }
+        fn stop(self: Box<Self>) -> Result<()> {
+            Ok(())
+        }
+        fn failure(&self) -> Option<String> {
+            Some("ffmpeg could not decode the file (exit status: 1)".to_owned())
+        }
+    }
+
+    impl AudioEngine for BrokenFilesEngine {
+        fn start(&self, input_path: &str) -> Result<Box<dyn Playback>> {
+            self.starts
+                .lock()
+                .unwrap()
+                .push((input_path.to_string(), 0));
+            if self.broken.iter().any(|path| path == input_path) {
+                return Ok(Box::new(BrokenPlayback));
+            }
+            Ok(Box::new(FakePlayback {
+                finished: Arc::new(AtomicBool::new(false)),
+            }))
+        }
+    }
+
+    /// A player with `paths` as a playlist under `repeat`, started.
+    fn playing_with_broken(
+        paths: &[&str],
+        broken: &[&str],
+        repeat: RepeatMode,
+    ) -> (MediaPlayer, StartLog) {
+        let starts = StartLog::default();
+        let player = MediaPlayer::with_engine(Box::new(BrokenFilesEngine {
+            broken: broken.iter().map(|path| path.to_string()).collect(),
+            starts: Arc::clone(&starts),
+        }));
+        player.set_repeat_mode(repeat);
+        let entries = paths
+            .iter()
+            .enumerate()
+            .map(|(index, path)| (index as i64 + 1, path.to_string()))
+            .collect();
+        player
+            .play_playlist(9, entries, Some(1), 0, "auto-play")
+            .expect("playlist should start");
+        (player, starts)
+    }
+
+    /// What the completion watcher does, until the player rests; at most
+    /// `rounds` times, so a player that never rests fails the test.
+    fn run_watcher(player: &MediaPlayer, rounds: usize) -> usize {
+        for round in 0..rounds {
+            match player.active_track_end() {
+                Some(TrackEnd::Finished) => player.handle_track_finished(),
+                Some(TrackEnd::Failed(reason)) => player.handle_track_failed(&reason),
+                None => return round,
+            }
+        }
+        rounds
+    }
+
+    // #358: a file that cannot be decoded "finished" after zero samples and
+    // was skipped without a word.
+    #[test]
+    fn a_track_that_cannot_be_played_is_reported_and_skipped() {
+        let (player, _) = playing_with_broken(
+            &["/music/gone.mp3", "/music/fine.mp3"],
+            &["/music/gone.mp3"],
+            RepeatMode::RepeatOff,
+        );
+        let mut events = player.subscribe_events();
+
+        assert!(matches!(
+            player.active_track_end(),
+            Some(TrackEnd::Failed(_))
+        ));
+        run_watcher(&player, 5);
+
+        let error = std::iter::from_fn(|| events.try_recv().ok())
+            .find(|event| event.event == PlayerEventType::PlayerError as i32)
+            .expect("the failure is reported");
+        assert!(
+            error.message.contains("/music/gone.mp3"),
+            "{}",
+            error.message
+        );
+        assert_eq!(player.media_path(), "/music/fine.mp3");
+        assert_eq!(player.state(), "playing");
+    }
+
+    // #358: repeat-track on a broken file started ffmpeg again and again.
+    #[test]
+    fn repeat_track_on_a_broken_file_stops_after_one_try() {
+        let (player, starts) = playing_with_broken(
+            &["/music/gone.mp3"],
+            &["/music/gone.mp3"],
+            RepeatMode::RepeatTrack,
+        );
+
+        let rounds = run_watcher(&player, 20);
+
+        assert!(rounds < 20, "the player must come to rest");
+        assert_eq!(starts.lock().unwrap().len(), 1);
+        assert_eq!(player.state(), "stopped");
+    }
+
+    // #358: repeat-queue over a playlist of only broken files (auto-play at
+    // boot with the folder not mounted) looped for good.
+    #[test]
+    fn repeat_queue_of_broken_files_stops_after_one_round() {
+        let paths = ["/music/a.mp3", "/music/b.mp3", "/music/c.mp3"];
+        let (player, starts) = playing_with_broken(&paths, &paths, RepeatMode::RepeatQueue);
+
+        let rounds = run_watcher(&player, 20);
+
+        assert!(rounds < 20, "the player must come to rest");
+        assert_eq!(starts.lock().unwrap().len(), 3, "each file tried once");
+        assert_eq!(player.state(), "stopped");
+        // A command starts counting anew: play tries again.
+        player.execute("play", "").expect("play starts again");
+        assert_eq!(player.state(), "playing");
+    }
+
+    // #358: one good track among broken ones keeps the queue going.
+    #[test]
+    fn a_track_that_plays_resets_the_count_of_failures() {
+        let paths = ["/music/a.mp3", "/music/good.mp3", "/music/c.mp3"];
+        let (player, starts) = playing_with_broken(
+            &paths,
+            &["/music/a.mp3", "/music/c.mp3"],
+            RepeatMode::RepeatQueue,
+        );
+
+        run_watcher(&player, 5);
+        assert_eq!(player.media_path(), "/music/good.mp3");
+        // The good track plays to its end; the next round goes on.
+        player.handle_track_finished();
+        run_watcher(&player, 5);
+
+        assert_eq!(player.media_path(), "/music/good.mp3");
+        assert_eq!(player.state(), "playing");
+        assert_eq!(starts.lock().unwrap().len(), 5);
     }
 
     /// A player whose active track's "finished" state can be toggled from

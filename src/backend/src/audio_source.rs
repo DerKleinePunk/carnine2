@@ -27,6 +27,8 @@ const RING_FULL_WAIT: Duration = Duration::from_millis(5);
 pub struct ExternalPcmSource {
     stop_requested: Arc<AtomicBool>,
     finished: Arc<AtomicBool>,
+    /// Why the input was not played to its end (#358), see [`Self::failure`].
+    failure: Arc<Mutex<Option<String>>>,
     child: Arc<Mutex<Option<Child>>>,
     decoder_thread: Option<JoinHandle<Result<u64>>>,
 }
@@ -77,10 +79,12 @@ impl ExternalPcmSource {
         let child_control = Arc::new(Mutex::new(Some(child)));
         let stop_requested = Arc::new(AtomicBool::new(false));
         let finished = Arc::new(AtomicBool::new(false));
+        let failure = Arc::new(Mutex::new(None));
         let ring = HeapRb::<f32>::new(capacity_frames * SOURCE_CHANNELS);
         let (mut producer, consumer) = ring.split();
         let thread_stop = Arc::clone(&stop_requested);
         let thread_finished = Arc::clone(&finished);
+        let thread_failure = Arc::clone(&failure);
         let thread_child = Arc::clone(&child_control);
         let decoder_thread = thread::spawn(move || {
             let result = decode_into_ring(
@@ -89,21 +93,33 @@ impl ExternalPcmSource {
                 &thread_stop,
                 SOURCE_CHANNELS,
             );
-            // FFmpeg is done long before the output is: the ring still holds
-            // up to its whole capacity. The track only ends once that has
-            // been played, or the player moves on and cuts it off (#2).
-            if result.is_ok()
-                && !thread_stop.load(Ordering::Acquire)
-                && wait_until_drained(&producer, &thread_stop)
-            {
-                thread_finished.store(true, Ordering::Release);
-            }
-            if let Some(mut child) = thread_child
+            // FFmpeg has written all it will (or a stop cut it off); reap it
+            // now to learn whether it could decode the file. On a stop it
+            // may still be blocked on the full pipe, so it is killed first:
+            // a plain wait() would hang (#358, #388).
+            let status = thread_child
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .take()
-            {
-                let _ = child.wait();
+                .and_then(|mut child| {
+                    if thread_stop.load(Ordering::Acquire) || result.is_err() {
+                        let _ = child.kill();
+                    }
+                    child.wait().ok()
+                });
+            let failure = decode_failure(&result, status);
+            // FFmpeg is done long before the output is: the ring still holds
+            // up to its whole capacity. The track only ends once that has
+            // been played, or the player moves on and cuts it off (#2).
+            if !thread_stop.load(Ordering::Acquire) && wait_until_drained(&producer, &thread_stop) {
+                match failure {
+                    Some(failure) => {
+                        *thread_failure
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(failure);
+                    }
+                    None => thread_finished.store(true, Ordering::Release),
+                }
             }
             result
         });
@@ -111,6 +127,7 @@ impl ExternalPcmSource {
             Self {
                 stop_requested,
                 finished,
+                failure,
                 child: child_control,
                 decoder_thread: Some(decoder_thread),
             },
@@ -122,6 +139,16 @@ impl ExternalPcmSource {
     /// the output, never after an explicit stop.
     pub fn is_finished(&self) -> bool {
         self.finished.load(Ordering::Acquire)
+    }
+
+    /// Set instead of [`Self::is_finished`] when FFmpeg could not decode the
+    /// input (missing or broken file, folder gone): it exited with an error
+    /// or gave no sample at all (#358). Never after an explicit stop.
+    pub fn failure(&self) -> Option<String> {
+        self.failure
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     pub fn stop(mut self) -> Result<u64> {
@@ -208,6 +235,22 @@ fn decode_into_ring(
     Ok(sample_count)
 }
 
+/// Why a decode that ran to its end did not play the input (#358): reading
+/// the pipe failed, FFmpeg exited with an error, or it gave no sample.
+fn decode_failure(
+    result: &Result<u64>,
+    status: Option<std::process::ExitStatus>,
+) -> Option<String> {
+    match (result, status) {
+        (Err(error), _) => Some(format!("reading the decoder failed: {error:#}")),
+        (Ok(_), Some(status)) if !status.success() => {
+            Some(format!("ffmpeg could not decode the file ({status})"))
+        }
+        (Ok(0), _) => Some("ffmpeg decoded nothing".to_owned()),
+        _ => None,
+    }
+}
+
 /// Waits, sleeping, until the output took every sample out of the ring.
 /// False if a stop came first.
 fn wait_until_drained(producer: &HeapProd<f32>, stop_requested: &AtomicBool) -> bool {
@@ -256,6 +299,7 @@ mod tests {
             source.is_finished(),
             "the last seconds should decode quickly"
         );
+        assert_eq!(source.failure(), None, "a real track is no failure");
 
         let seconds =
             source.stop().expect("decoder should stop") as f64 / (SAMPLE_RATE as f64 * 2.0);
@@ -263,6 +307,30 @@ mod tests {
             (4.0..6.0).contains(&seconds),
             "decoded {seconds:.2} s instead of the last ~4.9 s"
         );
+    }
+
+    // #358: a file FFmpeg cannot decode "finished" after zero samples and
+    // the player skipped it without a word, or with repeat restarted it for
+    // good. Now it is a failure, never a finish.
+    #[test]
+    fn a_file_ffmpeg_cannot_decode_is_a_failure_not_a_finish() {
+        let broken =
+            std::env::temp_dir().join(format!("carnine-broken-{}.mp3", std::process::id()));
+        std::fs::write(&broken, b"this is not audio at all").unwrap();
+        let missing = std::env::temp_dir().join("carnine-missing-358/gone.mp3");
+        for path in [&broken, &missing] {
+            let (source, _consumer) =
+                ExternalPcmSource::start_at(path, 44_100, 44_100, 0).expect("ffmpeg should start");
+            let deadline = std::time::Instant::now() + Duration::from_secs(10);
+            while source.failure().is_none() && std::time::Instant::now() < deadline {
+                thread::sleep(Duration::from_millis(20));
+            }
+            let failure = source.failure();
+            assert!(failure.is_some(), "{} must fail", path.display());
+            assert!(!source.is_finished(), "{} must not finish", path.display());
+            source.stop().expect("decoder should stop");
+        }
+        let _ = std::fs::remove_file(&broken);
     }
 
     #[test]

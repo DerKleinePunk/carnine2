@@ -454,6 +454,10 @@ impl StreamSource for ExternalPcmSource {
         ExternalPcmSource::is_finished(self)
     }
 
+    fn failure(&self) -> Option<String> {
+        ExternalPcmSource::failure(self)
+    }
+
     fn stop(self: Box<Self>) -> Result<()> {
         let decoded_samples = ExternalPcmSource::stop(*self)?;
         info!(decoded_samples, "audio decoder stopped");
@@ -541,6 +545,10 @@ impl Playback for CpalPlayback {
             .as_ref()
             .map(|source| source.is_finished())
             .unwrap_or(false)
+    }
+
+    fn failure(&self) -> Option<String> {
+        self.source.as_ref().and_then(|source| source.failure())
     }
 }
 

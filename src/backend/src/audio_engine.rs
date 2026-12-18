@@ -11,6 +11,12 @@ pub trait StreamSource: Send {
     fn is_finished(&self) -> bool {
         false
     }
+    /// Why the source ended without playing its input to the end, e.g. a
+    /// file the decoder could not read (#358); `None` while it plays, after
+    /// a normal end and after a stop. Set instead of `is_finished`.
+    fn failure(&self) -> Option<String> {
+        None
+    }
     fn stop(self: Box<Self>) -> Result<()>;
 }
 
@@ -72,6 +78,12 @@ pub trait Playback: Send {
     // polls this to tell "track ended" apart from "user stopped it".
     fn is_finished(&self) -> bool {
         false
+    }
+
+    /// Why the track ended without being played to its end (#358), see
+    /// [`StreamSource::failure`]. The watcher reports it and goes on.
+    fn failure(&self) -> Option<String> {
+        None
     }
 }
 
