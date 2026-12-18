@@ -832,6 +832,12 @@ fn print_install_settings(settings: &InstallSettings) {
     if !settings.ui_drop_in_error.is_empty() {
         println!("LEFT OUT AT START (invalid): {}", settings.ui_drop_in_error);
     }
+    if settings.safe_mode {
+        println!("SAFE MODE: config.toml unusable, built-in defaults active (#410)");
+    }
+    for problem in &settings.config_problems {
+        println!("LEFT OUT: {} - {}", problem.file, problem.error);
+    }
 }
 
 /// `save-language <code>`, e.g. `save-language en`; without a code it clears

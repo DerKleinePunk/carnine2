@@ -7145,12 +7145,16 @@ class InstallSettings extends $pb.GeneratedMessage {
     $core.bool? restartRequired,
     $core.String? uiDropInError,
     $core.String? uiDropInPath,
+    $core.Iterable<ConfigProblem>? configProblems,
+    $core.bool? safeMode,
   }) {
     final result = create();
     if (settings != null) result.settings.addAll(settings);
     if (restartRequired != null) result.restartRequired = restartRequired;
     if (uiDropInError != null) result.uiDropInError = uiDropInError;
     if (uiDropInPath != null) result.uiDropInPath = uiDropInPath;
+    if (configProblems != null) result.configProblems.addAll(configProblems);
+    if (safeMode != null) result.safeMode = safeMode;
     return result;
   }
 
@@ -7172,6 +7176,9 @@ class InstallSettings extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'restartRequired')
     ..aOS(3, _omitFieldNames ? '' : 'uiDropInError')
     ..aOS(4, _omitFieldNames ? '' : 'uiDropInPath')
+    ..pPM<ConfigProblem>(5, _omitFieldNames ? '' : 'configProblems',
+        subBuilder: ConfigProblem.create)
+    ..aOB(6, _omitFieldNames ? '' : 'safeMode')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7226,6 +7233,90 @@ class InstallSettings extends $pb.GeneratedMessage {
   $core.bool hasUiDropInPath() => $_has(3);
   @$pb.TagNumber(4)
   void clearUiDropInPath() => $_clearField(4);
+
+  /// Every configuration file the backend left out at start because it could
+  /// not be read or made the configuration invalid (#410), 99-ui.toml
+  /// included. Empty when all were used.
+  @$pb.TagNumber(5)
+  $pb.PbList<ConfigProblem> get configProblems => $_getList(4);
+
+  /// config.toml itself could not be used: the backend runs on its built-in
+  /// defaults with the drop-ins over them (#410).
+  @$pb.TagNumber(6)
+  $core.bool get safeMode => $_getBF(5);
+  @$pb.TagNumber(6)
+  set safeMode($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSafeMode() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSafeMode() => $_clearField(6);
+}
+
+/// A configuration file left out at start, and why (#410).
+class ConfigProblem extends $pb.GeneratedMessage {
+  factory ConfigProblem({
+    $core.String? file,
+    $core.String? error,
+  }) {
+    final result = create();
+    if (file != null) result.file = file;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  ConfigProblem._();
+
+  factory ConfigProblem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory ConfigProblem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ConfigProblem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'carnine'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'file')
+    ..aOS(2, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfigProblem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ConfigProblem copyWith(void Function(ConfigProblem) updates) =>
+      super.copyWith((message) => updates(message as ConfigProblem))
+          as ConfigProblem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static ConfigProblem create() => ConfigProblem._();
+  @$core.override
+  ConfigProblem createEmptyInstance() => create();
+  @$core.pragma('dart2js:noInline')
+  static ConfigProblem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ConfigProblem>(create);
+  static ConfigProblem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get file => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set file($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFile() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get error => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set error($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasError() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearError() => $_clearField(2);
 }
 
 enum InstallSettingChange_Change { value, reset, notSet }

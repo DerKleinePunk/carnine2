@@ -62,7 +62,26 @@ pub struct Config {
     /// start; `None` when it was used or is not there. Never in a file.
     #[serde(skip)]
     pub ui_drop_in_error: Option<String>,
+    /// Files of the configuration left out at start because they could not
+    /// be read or made it invalid, in file order (#410). Never in a file.
+    #[serde(skip)]
+    pub left_out: Vec<LeftOut>,
+    /// `config.toml` itself could not be used: the backend runs on the
+    /// built-in defaults, with the drop-ins over them (#410).
+    #[serde(skip)]
+    pub safe_mode: bool,
 }
+
+/// A configuration file left out at start, and why (#410).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeftOut {
+    pub file: PathBuf,
+    pub error: String,
+}
+
+/// The configuration the image installs, for when `config.toml` cannot be
+/// used (#410): the backend starts on it instead of not at all.
+const BUILT_IN: &str = include_str!("../../../resources/config/carnine.toml");
 
 /// The drop-in the expert page writes (#138). It is laid over everything
 /// else, last, and left out when the configuration is invalid with it but
@@ -1317,42 +1336,144 @@ impl Config {
                 system_path.is_file().then(|| system_path.to_path_buf())
             })
             .unwrap_or_else(|| PathBuf::from("../../resources/config/carnine.toml"));
-        let (table, ui) = Self::merged_without_ui(&path)?;
-        let Some(ui) = ui else {
-            return Ok((Self::finish(table, &path, &lookup)?, path));
-        };
-        let mut with_ui = table.clone();
-        let attempt = read_table(&ui).and_then(|overlay| {
-            merge_tables(&mut with_ui, overlay);
-            Self::finish(with_ui, &path, &lookup)
-        });
-        match attempt {
-            Ok(config) => Ok((config, path)),
-            Err(error) => match Self::finish(table, &path, &lookup) {
-                // Never locked out by the expert page: without its file the
-                // backend starts and says why the file was left out.
-                Ok(mut config) => {
-                    config.ui_drop_in_error = Some(format!("{error:#}"));
-                    Ok((config, path))
-                }
-                Err(_) => Err(error),
-            },
-        }
-    }
-
-    /// The main file with every drop-in but [`UI_DROP_IN`] laid over it,
-    /// and that drop-in's path when it is there.
-    fn merged_without_ui(path: &Path) -> Result<(toml::Table, Option<PathBuf>)> {
-        let mut table = read_table(path)?;
+        let mut drop_ins = Vec::new();
         let mut ui = None;
-        for drop_in in Self::drop_in_files(path)? {
+        for drop_in in Self::drop_in_files(&path)? {
             if drop_in.file_name().is_some_and(|name| name == UI_DROP_IN) {
                 ui = Some(drop_in);
-                continue;
+            } else {
+                drop_ins.push(drop_in);
             }
-            merge_tables(&mut table, read_table(&drop_in)?);
         }
-        Ok((table, ui))
+        // The expert page's file is laid over everything else, last.
+        drop_ins.extend(ui);
+        let resolved = Self::resolve(&path, &drop_ins, &lookup)?;
+        let mut config = resolved.config;
+        config.ui_drop_in_error = resolved
+            .left_out
+            .iter()
+            .find(|left| left.file.file_name().is_some_and(|name| name == UI_DROP_IN))
+            .map(|left| left.error.clone());
+        config.left_out = resolved.left_out;
+        config.safe_mode = resolved.safe_mode;
+        Ok((config, path))
+    }
+
+    /// The configuration from `path` and `drop_ins` (in that order), never
+    /// stopped by one bad file (#410):
+    ///
+    /// - all of them valid together: used as they are;
+    /// - else each drop-in is taken in order as long as the configuration
+    ///   stays valid with it, and those left out get another try once the
+    ///   others are in (one may need a later one);
+    /// - `path` itself unreadable, or invalid with whatever drop-ins: the
+    ///   built-in defaults take its place, the drop-ins go over them the same
+    ///   way ([`Resolved::safe_mode`]).
+    ///
+    /// Fails only when not even the built-in defaults give a valid
+    /// configuration (e.g. a broken `CARNINE_*` override).
+    fn resolve(
+        path: &Path,
+        drop_ins: &[PathBuf],
+        lookup: &impl Fn(&str) -> Option<OsString>,
+    ) -> Result<Resolved> {
+        let mut unreadable = Vec::new();
+        let mut layers = Vec::new();
+        for drop_in in drop_ins {
+            match read_table(drop_in) {
+                Ok(table) => layers.push((drop_in.clone(), table)),
+                Err(error) => unreadable.push(LeftOut {
+                    file: drop_in.clone(),
+                    error: format!("{error:#}"),
+                }),
+            }
+        }
+        let main = read_table(path);
+        let main_error = match main {
+            Ok(base) => match Self::take_valid(base, &layers, path, lookup) {
+                Ok((config, table, left_out)) => {
+                    return Ok(Resolved::new(config, table, unreadable, left_out, false));
+                }
+                Err(error) => error,
+            },
+            Err(error) => error,
+        };
+        let built_in: toml::Table =
+            toml::from_str(BUILT_IN).context("the built-in configuration does not parse")?;
+        let main_text = format!("{main_error:#}");
+        let (config, table, left_out) =
+            Self::take_valid(built_in, &layers, path, lookup).map_err(|built_in_error| {
+                main_error.context(format!(
+                    "not even the built-in defaults work: {built_in_error:#}"
+                ))
+            })?;
+        let mut resolved = Resolved::new(config, table, unreadable, left_out, true);
+        resolved.left_out.insert(
+            0,
+            LeftOut {
+                file: path.to_path_buf(),
+                error: main_text,
+            },
+        );
+        Ok(resolved)
+    }
+
+    /// `base` with as many of `layers` as keep it valid (see
+    /// [`Config::resolve`]); the layers left out with why. Fails when no
+    /// choice of them makes `base` valid, with the error of `base` and all
+    /// layers together.
+    fn take_valid(
+        base: toml::Table,
+        layers: &[(PathBuf, toml::Table)],
+        path: &Path,
+        lookup: &impl Fn(&str) -> Option<OsString>,
+    ) -> Result<(Self, toml::Table, Vec<LeftOut>)> {
+        let merged = |taken: &[bool]| {
+            let mut table = base.clone();
+            for ((_, layer), _) in layers.iter().zip(taken).filter(|(_, taken)| **taken) {
+                merge_tables(&mut table, layer.clone());
+            }
+            table
+        };
+        let attempt = |taken: &[bool]| Self::finish(merged(taken), path, lookup);
+        let all = vec![true; layers.len()];
+        let all_error = match attempt(&all) {
+            Ok(config) => return Ok((config, merged(&all), Vec::new())),
+            Err(error) => error,
+        };
+        let mut taken = vec![false; layers.len()];
+        let mut errors: Vec<Option<String>> = vec![None; layers.len()];
+        loop {
+            let mut changed = false;
+            for index in 0..layers.len() {
+                if taken[index] {
+                    continue;
+                }
+                taken[index] = true;
+                match attempt(&taken) {
+                    Ok(_) => changed = true,
+                    Err(error) => {
+                        taken[index] = false;
+                        errors[index] = Some(format!("{error:#}"));
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let config = attempt(&taken).map_err(|_| all_error)?;
+        let left_out = layers
+            .iter()
+            .zip(&taken)
+            .zip(errors)
+            .filter(|((_, taken), _)| !**taken)
+            .map(|(((file, _), _), error)| LeftOut {
+                file: file.clone(),
+                error: error.unwrap_or_default(),
+            })
+            .collect();
+        Ok((config, merged(&taken), left_out))
     }
 
     /// A merged table as configuration: parsed, with the environment's
@@ -1396,7 +1517,14 @@ impl Config {
         ui: &toml::Table,
         lookup: impl Fn(&str) -> Option<OsString>,
     ) -> Result<Self> {
-        let (mut table, _) = Self::merged_without_ui(path)?;
+        let others: Vec<PathBuf> = Self::drop_in_files(path)?
+            .into_iter()
+            .filter(|drop_in| drop_in.file_name().is_none_or(|name| name != UI_DROP_IN))
+            .collect();
+        // What is active without the page's file, files left out at start
+        // (#410) left out here too; the page's values strictly on top.
+        let active = Self::resolve(path, &others, &lookup)?;
+        let mut table = active.table;
         merge_tables(&mut table, ui.clone());
         Self::finish(table, path, &lookup)
     }
@@ -1411,8 +1539,10 @@ impl Config {
                 ui = Some(drop_in);
                 continue;
             }
-            let table = read_table(&drop_in)?;
-            layers.push((drop_in, table));
+            // Left out at start (#410), so it sets nothing.
+            if let Ok(table) = read_table(&drop_in) {
+                layers.push((drop_in, table));
+            }
         }
         if let Some(ui) = ui {
             if let Ok(table) = read_table(&ui) {
@@ -1463,6 +1593,34 @@ impl Config {
         }
         files.sort();
         Ok(files)
+    }
+}
+
+/// What [`Config::resolve`] found: the configuration, the merged table it
+/// came from, and the files left out.
+struct Resolved {
+    config: Config,
+    table: toml::Table,
+    left_out: Vec<LeftOut>,
+    safe_mode: bool,
+}
+
+impl Resolved {
+    fn new(
+        config: Config,
+        table: toml::Table,
+        unreadable: Vec<LeftOut>,
+        invalid: Vec<LeftOut>,
+        safe_mode: bool,
+    ) -> Self {
+        let mut left_out: Vec<LeftOut> = unreadable.into_iter().chain(invalid).collect();
+        left_out.sort_by(|a, b| a.file.cmp(&b.file));
+        Self {
+            config,
+            table,
+            left_out,
+            safe_mode,
+        }
     }
 }
 
@@ -2267,7 +2425,13 @@ mod tests {
         assert_eq!(config.camera.device, "/dev/video0", "default kept");
 
         write_drop_in(&path, "30-camera.toml", "[camera]\nnorm = \"secam\"\n");
-        assert!(load_from(&path).is_err(), "unknown norm refused");
+        let config = load_from(&path).expect("starts without it (#410)");
+        assert_eq!(
+            left_out_names(&config),
+            ["30-camera.toml"],
+            "unknown norm refused"
+        );
+        assert_eq!(config.camera.norm, super::CameraNormSetting::default());
     }
 
     #[test]
@@ -2467,7 +2631,10 @@ mod tests {
     fn a_broken_drop_in_names_itself_and_is_still_validated() {
         let path = configuration_in("broken");
         write_drop_in(&path, "10-broken.toml", "[navigation\n");
-        let error = format!("{:#}", load_from(&path).expect_err("broken TOML must fail"));
+        // Left out since #410, with its name in the reason.
+        let config = load_from(&path).expect("starts without it");
+        assert_eq!(left_out_names(&config), ["10-broken.toml"]);
+        let error = &config.left_out[0].error;
         assert!(error.contains("10-broken.toml"), "{error}");
         let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
 
@@ -2477,7 +2644,8 @@ mod tests {
             "10-navigation.toml",
             "[navigation]\nposition_source = \"replay\"\n",
         );
-        let error = format!("{:#}", load_from(&path).expect_err("replay needs a file"));
+        let config = load_from(&path).expect("starts without it");
+        let error = &config.left_out[0].error;
         assert!(error.contains("replay_file"), "{error}");
         let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
     }
@@ -2516,8 +2684,8 @@ mod tests {
             let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
         }
 
-        // Invalid without it as well: not the page's doing, start fails as
-        // before, with the real reason.
+        // Another drop-in invalid: since #410 that one is left out, not the
+        // page's file, and the backend starts.
         let path = configuration_in("ui-other");
         write_drop_in(
             &path,
@@ -2525,11 +2693,140 @@ mod tests {
             "[navigation]\nposition_source = \"replay\"\n",
         );
         write_drop_in(&path, "99-ui.toml", "[audio]\nrear_percent = 50\n");
-        let error = format!(
-            "{:#}",
-            load_from(&path).expect_err("other drop-in is invalid")
+        let config = load_from(&path).expect("starts without the broken drop-in");
+        assert_eq!(
+            config.audio.rear_percent,
+            Some(50),
+            "the page's file applies"
         );
-        assert!(error.contains("replay_file"), "{error}");
+        assert_eq!(config.ui_drop_in_error, None);
+        assert_eq!(left_out_names(&config), ["10-navigation.toml"]);
+        assert!(config.left_out[0].error.contains("replay_file"));
+        let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
+    }
+
+    fn left_out_names(config: &Config) -> Vec<String> {
+        config
+            .left_out
+            .iter()
+            .map(|left| {
+                left.file
+                    .file_name()
+                    .expect("a file")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect()
+    }
+
+    /// #410: a drop-in that makes the configuration invalid, or cannot be
+    /// read, is left out; the backend starts with the rest and says why.
+    #[test]
+    fn a_broken_drop_in_is_left_out_and_the_rest_applies() {
+        let path = configuration_in("left-out");
+        write_drop_in(&path, "10-logging.toml", "[logging]\nlevel = \"warn\"\n");
+        write_drop_in(&path, "20-gear.toml", "[reverse_gear]\nsource = \"gpio\"\n");
+        write_drop_in(&path, "30-typo.toml", "[audio\n");
+        write_drop_in(&path, "40-audio.toml", "[audio]\nrear_percent = 40\n");
+        let config = load_from(&path).expect("starts without the broken files");
+        assert_eq!(config.logging.level, "warn");
+        assert_eq!(
+            config.audio.rear_percent,
+            Some(40),
+            "later files still apply"
+        );
+        assert_eq!(config.reverse_gear.source, super::ReverseGearSource::None);
+        assert_eq!(left_out_names(&config), ["20-gear.toml", "30-typo.toml"]);
+        assert!(
+            config.left_out[0].error.contains("gpio_line"),
+            "{:?}",
+            config.left_out
+        );
+        assert!(
+            config.left_out[1].error.contains("30-typo.toml"),
+            "{:?}",
+            config.left_out
+        );
+        assert!(!config.safe_mode);
+        let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
+    }
+
+    /// #410: a drop-in that is only valid together with a later one is kept
+    /// when something else is left out.
+    #[test]
+    fn a_drop_in_that_needs_a_later_one_is_kept() {
+        let path = configuration_in("needs-later");
+        write_drop_in(
+            &path,
+            "10-navigation.toml",
+            "[navigation]\nposition_source = \"replay\"\n",
+        );
+        write_drop_in(
+            &path,
+            "20-tour.toml",
+            "[navigation]\nreplay_file = \"/tmp/tour.nmea\"\n",
+        );
+        write_drop_in(&path, "30-gear.toml", "[reverse_gear]\nsource = \"gpio\"\n");
+        let config = load_from(&path).expect("starts");
+        assert_eq!(
+            config.navigation.position_source,
+            super::PositionSourceSetting::Replay
+        );
+        assert_eq!(left_out_names(&config), ["30-gear.toml"]);
+        let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
+    }
+
+    /// #410: config.toml itself unusable (syntax or values): the built-in
+    /// defaults instead, the drop-ins over them, and it says so.
+    #[test]
+    fn a_broken_config_toml_runs_on_the_built_in_defaults() {
+        let repository = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let without_socket = repository.replace(
+            "socket_path = \"/run/carnine/carnine.sock\"",
+            "socket_path = \"\"",
+        );
+        assert_ne!(
+            without_socket, repository,
+            "the test changes the socket path"
+        );
+        for (name, content, expected) in [
+            ("main-typo", "[server\n".to_owned(), "config.toml"),
+            ("main-invalid", without_socket, "socket_path"),
+        ] {
+            let path = configuration_in(name);
+            std::fs::write(&path, content).unwrap();
+            write_drop_in(&path, "10-logging.toml", "[logging]\nlevel = \"warn\"\n");
+            let config = load_from(&path).expect("starts on the built-in defaults");
+            assert!(config.safe_mode, "{name}");
+            assert_eq!(config.logging.level, "warn", "{name}: drop-ins still apply");
+            assert_eq!(
+                config.server.socket_path,
+                std::path::PathBuf::from("/run/carnine/carnine.sock"),
+                "{name}"
+            );
+            assert_eq!(left_out_names(&config), ["config.toml"], "{name}");
+            assert!(
+                config.left_out[0].error.contains(expected),
+                "{name}: {:?}",
+                config.left_out
+            );
+            let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
+        }
+    }
+
+    /// #410: the expert page checks its values against what is active, so a
+    /// broken other drop-in does not block saving there.
+    #[test]
+    fn the_expert_page_check_leaves_out_a_broken_other_drop_in() {
+        let path = configuration_in("ui-check");
+        write_drop_in(&path, "20-gear.toml", "[reverse_gear]\nsource = \"gpio\"\n");
+        let mut ui = toml::Table::new();
+        ui.insert(
+            "logging".into(),
+            toml::Value::Table(toml::toml! { level = "debug" }),
+        );
+        let config = Config::with_ui_drop_in(&path, &ui, |_| None).expect("checks the page alone");
+        assert_eq!(config.logging.level, "debug");
         let _ = std::fs::remove_dir_all(path.parent().expect("test directory"));
     }
 
@@ -2613,12 +2910,16 @@ mod tests {
             "[system]\ndisk_paths = [\"/\", \"\"]\n",
         );
 
-        let error = load_from(&path).expect_err("an empty path measures nothing");
+        let config = load_from(&path).expect("starts without it (#410)");
 
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        assert_eq!(left_out_names(&config), ["50-disks.toml"]);
         assert!(
-            format!("{error:#}").contains("disk_paths contains an empty path"),
-            "{error:#}"
+            config.left_out[0]
+                .error
+                .contains("disk_paths contains an empty path"),
+            "{:?}",
+            config.left_out
         );
     }
 

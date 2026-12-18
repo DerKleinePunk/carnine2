@@ -887,7 +887,7 @@ impl ConfigServiceImpl {
         Ok(install_settings_to_proto(
             &shown,
             texts,
-            self.configuration.ui_drop_in_error.as_deref(),
+            &self.configuration,
             &access
                 .configuration_path
                 .with_extension("d")
@@ -1437,7 +1437,7 @@ impl ConfigService for ConfigServiceImpl {
 fn install_settings_to_proto(
     shown: &[install_settings::Shown],
     texts: install_settings::Texts,
-    ui_drop_in_error: Option<&str>,
+    configuration: &config::Config,
     ui_drop_in_path: &Path,
 ) -> InstallSettings {
     use install_settings::Kind;
@@ -1502,8 +1502,17 @@ fn install_settings_to_proto(
     InstallSettings {
         restart_required: settings.iter().any(|setting| setting.restart_pending),
         settings,
-        ui_drop_in_error: ui_drop_in_error.unwrap_or_default().to_string(),
+        ui_drop_in_error: configuration.ui_drop_in_error.clone().unwrap_or_default(),
         ui_drop_in_path: ui_drop_in_path.display().to_string(),
+        config_problems: configuration
+            .left_out
+            .iter()
+            .map(|left| carnine::ConfigProblem {
+                file: left.file.display().to_string(),
+                error: left.error.clone(),
+            })
+            .collect(),
+        safe_mode: configuration.safe_mode,
     }
 }
 
@@ -2435,19 +2444,41 @@ async fn run() -> Result<()> {
     );
     // Listed again rather than returned by load(): the files are few, and a
     // drop-in that silently did not apply is exactly what this line is for.
+    // A bad file no longer stops the start (#410); it is left out and named.
+    if configuration.safe_mode {
+        error!(
+            config = %configuration_path.display(),
+            error = configuration
+                .left_out
+                .first()
+                .map(|left| left.error.as_str())
+                .unwrap_or_default(),
+            "configuration file unusable, running on the built-in defaults with the drop-ins over them"
+        );
+    }
     for drop_in in config::Config::drop_in_files(&configuration_path)? {
-        let left_out = drop_in
-            .file_name()
-            .is_some_and(|name| name == config::UI_DROP_IN)
-            && configuration.ui_drop_in_error.is_some();
-        if left_out {
-            warn!(
+        let left_out = configuration
+            .left_out
+            .iter()
+            .find(|left| left.file == drop_in);
+        match left_out {
+            Some(left)
+                if drop_in
+                    .file_name()
+                    .is_some_and(|name| name == config::UI_DROP_IN) =>
+            {
+                warn!(
+                    drop_in = %drop_in.display(),
+                    error = %left.error,
+                    "installation settings of the expert page are invalid and left out, the configuration without them is active"
+                );
+            }
+            Some(left) => warn!(
                 drop_in = %drop_in.display(),
-                error = configuration.ui_drop_in_error.as_deref().unwrap_or_default(),
-                "installation settings of the expert page are invalid and left out, the configuration without them is active"
-            );
-        } else {
-            info!("configuration drop-in applied: {}", drop_in.display());
+                error = %left.error,
+                "configuration drop-in left out: unreadable or invalid, the rest of the configuration is active"
+            ),
+            None => info!("configuration drop-in applied: {}", drop_in.display()),
         }
     }
 
@@ -3001,6 +3032,33 @@ mod tests {
         }
     }
 
+    /// #410: what was left out at start reaches the expert page, so the
+    /// interface can say it (#411).
+    #[test]
+    fn install_settings_name_the_files_left_out_at_start() {
+        let mut configuration = test_configuration();
+        configuration.left_out = vec![config::LeftOut {
+            file: std::path::PathBuf::from("/etc/carnine/config.d/20-gear.toml"),
+            error: "reverse_gear.gpio_line is missing".into(),
+        }];
+        configuration.safe_mode = true;
+        let shown = crate::install_settings_to_proto(
+            &[],
+            crate::install_settings::Texts::for_language("de"),
+            &configuration,
+            std::path::Path::new("/etc/carnine/config.d/99-ui.toml"),
+        );
+        assert!(shown.safe_mode);
+        assert_eq!(
+            shown.config_problems,
+            [crate::carnine::ConfigProblem {
+                file: "/etc/carnine/config.d/20-gear.toml".into(),
+                error: "reverse_gear.gpio_line is missing".into(),
+            }]
+        );
+        assert_eq!(shown.ui_drop_in_error, "", "not the page's file");
+    }
+
     fn test_configuration() -> config::Config {
         config::Config {
             server: config::ServerConfig {
@@ -3040,6 +3098,8 @@ mod tests {
             bluetooth: Default::default(),
             mqtt: Default::default(),
             ui_drop_in_error: None,
+            left_out: Vec::new(),
+            safe_mode: false,
         }
     }
 
@@ -4038,6 +4098,8 @@ mod tests {
         assert_eq!(shown.settings.len(), install_settings::SCHEMA.len());
         assert!(!shown.restart_required);
         assert_eq!(shown.ui_drop_in_error, "");
+        assert!(shown.config_problems.is_empty());
+        assert!(!shown.safe_mode);
         assert_eq!(shown.ui_drop_in_path, ui.display().to_string());
         let card = shown
             .settings
