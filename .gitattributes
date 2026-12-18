@@ -22,3 +22,5 @@
 *.so binary
 *.dylib binary
 *.wav filter=lfs diff=lfs merge=lfs -text
+# OTA test fixtures (#148): signed bytes, never touch line endings.
+src/backend/src/update/testdata/** -text

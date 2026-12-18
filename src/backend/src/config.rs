@@ -46,6 +46,10 @@ pub struct Config {
     /// backend reports the gear as not configured.
     #[serde(default)]
     pub reverse_gear: ReverseGearConfig,
+    /// Optional: updates from GitHub releases on demand (#148). Off without
+    /// the section.
+    #[serde(default)]
+    pub update: UpdateConfig,
     /// Optional: music from the phone over Bluetooth (#225). Off unless the
     /// driver switches it on in the options.
     #[serde(default)]
@@ -64,6 +68,55 @@ pub struct Config {
 /// else, last, and left out when the configuration is invalid with it but
 /// valid without it, so the page can never keep the backend from starting.
 pub const UI_DROP_IN: &str = "99-ui.toml";
+
+/// `[update]`: updates from GitHub releases on demand (#148). The backend
+/// checks at start and on request, downloads and installs only on request.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct UpdateConfig {
+    /// Check for updates at all. Off by default; an `[update]` drop-in
+    /// switches it on (the image does not yet, #148).
+    pub enabled: bool,
+    /// The newest release, as GitHub's API answers it. A test device may
+    /// point it at a local server.
+    pub source: String,
+    /// The minisign public keys a release may be signed with.
+    pub keys_dir: PathBuf,
+    /// Downloaded releases, one folder per version; also the way back.
+    pub cache_dir: PathBuf,
+    /// Releases kept in the cache, the installed one included.
+    pub keep_versions: usize,
+}
+
+impl UpdateConfig {
+    fn validate(&self) -> Result<()> {
+        // Plain http is allowed for a test server: the signature, not the
+        // transport, decides what gets installed.
+        anyhow::ensure!(
+            self.source.starts_with("https://") || self.source.starts_with("http://"),
+            "[update] source must be an http(s) URL, got {:?}",
+            self.source
+        );
+        anyhow::ensure!(
+            self.keep_versions >= 1,
+            "[update] keep_versions must be at least 1"
+        );
+        Ok(())
+    }
+}
+
+impl Default for UpdateConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            source: "https://api.github.com/repos/DerKleinePunk/carnine2/releases/latest"
+                .to_owned(),
+            keys_dir: PathBuf::from("/usr/share/carnine/update-keys"),
+            cache_dir: PathBuf::from("/var/cache/carnine/update"),
+            keep_versions: 2,
+        }
+    }
+}
 
 /// `[voice]`: text to speech for turn announcements (sherpa-onnx).
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
@@ -1213,6 +1266,7 @@ impl Config {
             );
         }
         self.reverse_gear.validate()?;
+        self.update.validate()?;
         self.bluetooth.validate()?;
         self.mqtt.validate()?;
         Ok(())
@@ -1947,6 +2001,28 @@ mod tests {
     }
 
     #[test]
+    fn updates_are_off_by_default_and_the_section_is_checked() {
+        use super::UpdateConfig;
+        let (mut config, _) =
+            Config::load_with_env(|_| None).expect("repository config should load");
+        assert!(!config.update.enabled);
+        assert!(config.update.source.starts_with("https://api.github.com/"));
+        assert!(config.validate().is_ok());
+
+        config.update.source = "ftp://example.invalid/latest".to_owned();
+        assert!(config.validate().is_err());
+        config.update.source = "http://192.168.2.10:8080/latest".to_owned();
+        assert!(config.validate().is_ok());
+        config.update.keep_versions = 0;
+        assert!(config.validate().is_err());
+
+        let section: UpdateConfig = toml::from_str("enabled = true\nkeep_versions = 3").unwrap();
+        assert!(section.enabled);
+        assert_eq!(section.keep_versions, 3);
+        assert_eq!(section.cache_dir, UpdateConfig::default().cache_dir);
+    }
+
+    #[test]
     fn the_reverse_gear_is_off_by_default_and_checks_its_source() {
         use super::{GpioBias, ReverseGearConfig, ReverseGearSource};
         let (mut config, _) =
@@ -2194,6 +2270,31 @@ mod tests {
         let path = path.as_os_str().to_owned();
         Config::load_with_env(|key| (key == "CARNINE_CONFIG").then(|| path.clone()))
             .map(|(config, _)| config)
+    }
+
+    #[test]
+    fn the_image_switches_updates_on_with_the_stock_source_and_keys() {
+        // Every drop-in the image installs (resources/config/config.d).
+        let path = configuration_in("image-update");
+        let mut names: Vec<_> = std::fs::read_dir("../../resources/config/config.d")
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".toml"))
+            .collect();
+        names.sort();
+        assert!(names.contains(&"30-update.toml".to_owned()), "{names:?}");
+        for name in &names {
+            let content =
+                std::fs::read_to_string(format!("../../resources/config/config.d/{name}")).unwrap();
+            write_drop_in(&path, name, &content);
+        }
+        let config = load_from(&path).expect("the image configuration should load");
+        assert!(config.update.enabled);
+        let stock = super::UpdateConfig::default();
+        assert_eq!(config.update.source, stock.source);
+        assert_eq!(config.update.keys_dir, stock.keys_dir);
+        assert_eq!(config.update.cache_dir, stock.cache_dir);
     }
 
     #[test]

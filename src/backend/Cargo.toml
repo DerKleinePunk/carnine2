@@ -22,6 +22,10 @@ assets = [
 	["debian/60-carnine-gpio.rules", "lib/udev/rules.d/60-carnine-gpio.rules", "644"],
 	["debian/61-carnine-pwm.rules", "lib/udev/rules.d/61-carnine-pwm.rules", "644"],
 	["debian/60-carnine-backend-power.rules", "usr/share/polkit-1/rules.d/60-carnine-backend-power.rules", "644"],
+	["debian/60-carnine-update.rules", "usr/share/polkit-1/rules.d/60-carnine-update.rules", "644"],
+	["debian/carnine-update@.service", "usr/lib/systemd/system/carnine-update@.service", "644"],
+	["debian/update-keys/carnine-main.pub", "usr/share/carnine/update-keys/carnine-main.pub", "644"],
+	["debian/update-keys/carnine-emergency.pub", "usr/share/carnine/update-keys/carnine-emergency.pub", "644"],
 	["target/third-party-licenses.txt", "usr/share/doc/carnine-backend/third-party-licenses.txt", "644"],
 ]
 maintainer-scripts = "debian/"
@@ -97,6 +101,9 @@ argon2 = "0.5"
 gpiocdev = "0.8"
 # Word index of the place names, for a search that tolerates typos (#172).
 fst = { version = "0.4", features = ["levenshtein"] }
+minisign-verify = "0.3"
+sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "http2"] }
 # MQTT broker for controls with chip "mqtt" (#134). Without TLS: the broker
 # stands in the car's LAN; no rustls/native-tls in the tree for it.
 rumqttc = { version = "0.25", default-features = false }

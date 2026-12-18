@@ -1,0 +1,8 @@
+# Updates on request from signed GitHub releases (#148, docs/07 "Updates on
+# request from GitHub releases"), installed as
+# /etc/carnine/config.d/30-update.toml. The image switches them on from
+# 0.25.0, the version of the first signed release (Michael, 2026-12-01).
+# The backend checks once after start and on request; downloading and
+# installing happen only when the user asks, never while driving.
+[update]
+enabled = true

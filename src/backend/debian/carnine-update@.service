@@ -1,0 +1,23 @@
+# Installs a downloaded release (#148): `carnine-backend update-install %i`
+# as root. The backend (user carnine) starts it with
+# `systemctl start --no-block carnine-update@<version>.service`, allowed by
+# 60-carnine-update.rules. A unit of its own, so apt can restart the backend
+# while the install runs. Progress and result: /var/lib/carnine-update/status.json.
+[Unit]
+Description=CarNine update to %i
+After=network-online.target
+# Like every service, a shutdown stops it, also in the middle of apt. The
+# install takes about 10 s and runs only on request while the car stands;
+# ignition off in exactly that time can leave dpkg half done (known limit,
+# #148).
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/carnine-backend update-install %i
+StateDirectory=carnine-update
+StateDirectoryMode=0755
+# apt may fetch missing dependencies and unpack several packages.
+TimeoutStartSec=30min
+Nice=10

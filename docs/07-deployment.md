@@ -6,7 +6,7 @@ The CarPC system is deployed on an embedded Linux device (Raspberry Pi 4) with t
 - **Rust backend service** (headless) – handles business logic, media playback, navigation, the power supply link and data operations (CAN is planned)
 - **Flutter frontend application** – runs in a windowed GUI environment with touchscreen input
 
-The deployment architecture emphasizes reliability and minimal resource consumption. Updates are Debian packages (`deploy_pi.sh`) or a new SD-card image; over-the-air (OTA) updates are planned.
+The deployment architecture emphasizes reliability and minimal resource consumption. Updates are Debian packages (`deploy_pi.sh`) or a new SD-card image; from 0.25.0 the device can also install signed GitHub releases on request ("Updates on request from GitHub releases" below, #148).
 
 ---
 

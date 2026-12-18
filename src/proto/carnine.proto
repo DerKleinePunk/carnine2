@@ -166,6 +166,96 @@ service SystemService {
   // every other source, so a client cannot overrule the car.
   // INVALID_ARGUMENT for REVERSE_GEAR_UNSPECIFIED.
   rpc SetReverseGear (SetReverseGearRequest) returns (ReverseGearStatus);
+  // Updates from GitHub releases on demand (#148, docs/07). Never automatic:
+  // the backend checks once after start and on CheckForUpdate, downloads
+  // only on DownloadUpdate and installs only on InstallUpdate. Off
+  // ([update] enabled = false) every call answers UPDATE_STATE_DISABLED.
+  rpc GetUpdateStatus (Empty) returns (UpdateStatus);
+  // Starts with the current status, then pushes one on every change,
+  // download progress included (about every 256 KiB).
+  rpc StreamUpdateStatus (Empty) returns (stream UpdateStatus);
+  // Asks the source for the newest release; answers when the check is done.
+  // Without a network the state is UNAVAILABLE with UPDATE_PROBLEM_NO_NETWORK,
+  // not an error.
+  rpc CheckForUpdate (Empty) returns (UpdateStatus);
+  // Starts downloading the release the last check found (state AVAILABLE)
+  // and returns at once; the state goes DOWNLOADING, then READY or FAILED.
+  // FAILED_PRECONDITION without a newer release or while one is running.
+  rpc DownloadUpdate (Empty) returns (UpdateStatus);
+  // Installs a release from the cache through the root helper: the
+  // downloaded newer one, or an older one from cached_versions to go back.
+  // Signature and checksums are checked again. FAILED_PRECONDITION while the
+  // car moves (UPDATE_PROBLEM_NOT_NOW) or when the version is not cached.
+  // The state goes INSTALLING; the backend and the UI restart with the new
+  // packages, so a client reconnects and reads INSTALLED or FAILED.
+  rpc InstallUpdate (InstallUpdateRequest) returns (UpdateStatus);
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  // [update] enabled is off.
+  UPDATE_STATE_DISABLED = 1;
+  // Not checked yet.
+  UPDATE_STATE_IDLE = 2;
+  UPDATE_STATE_CHECKING = 3;
+  UPDATE_STATE_UP_TO_DATE = 4;
+  // available_version can be downloaded.
+  UPDATE_STATE_AVAILABLE = 5;
+  // Could not check, or the newest release cannot be used; see problem.
+  UPDATE_STATE_UNAVAILABLE = 6;
+  UPDATE_STATE_DOWNLOADING = 7;
+  // Downloaded and verified, ready to install.
+  UPDATE_STATE_READY = 8;
+  UPDATE_STATE_INSTALLING = 9;
+  // The last install succeeded; installed_version is the new one.
+  UPDATE_STATE_INSTALLED = 10;
+  UPDATE_STATE_FAILED = 11;
+}
+
+// Why something did not work, for a text in the UI's language. detail has
+// the technical reason in English.
+enum UpdateProblem {
+  UPDATE_PROBLEM_NONE = 0;
+  UPDATE_PROBLEM_NO_NETWORK = 1;
+  // The server's certificate looks expired or not yet valid: the clock.
+  UPDATE_PROBLEM_CLOCK = 2;
+  // The newest release is not signed yet.
+  UPDATE_PROBLEM_NOT_SIGNED = 3;
+  // Signature or checksum wrong; nothing of it is installed.
+  UPDATE_PROBLEM_BAD_SIGNATURE = 4;
+  // The server answered, but not as expected.
+  UPDATE_PROBLEM_SERVER = 5;
+  // The device has no update keys.
+  UPDATE_PROBLEM_NO_KEYS = 6;
+  // Writing the download failed (disk full).
+  UPDATE_PROBLEM_STORAGE = 7;
+  // Not now: the car moves, or a check or download is running.
+  UPDATE_PROBLEM_NOT_NOW = 8;
+  // Installing failed; detail has the end of apt's output.
+  UPDATE_PROBLEM_INSTALL = 9;
+}
+
+message UpdateStatus {
+  UpdateState state = 1;
+  // CARNINE_VERSION of the running backend, e.g. "0.25.0".
+  string installed_version = 2;
+  // The newer release a check found; empty when none.
+  string available_version = 3;
+  // The release text, shown as change notes.
+  string notes = 4;
+  // Download size of the packages.
+  uint64 size_bytes = 5;
+  uint64 downloaded_bytes = 6;
+  UpdateProblem problem = 7;
+  string detail = 8;
+  // Complete releases in the cache, newest first; InstallUpdate takes any
+  // of them (going back).
+  repeated string cached_versions = 9;
+}
+
+message InstallUpdateRequest {
+  // Empty: the downloaded newer release. Otherwise one of cached_versions.
+  string version = 1;
 }
 
 enum ReverseGearSourceKind {
