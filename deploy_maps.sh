@@ -28,9 +28,12 @@ set -euo pipefail
 # checked before any service is stopped. map_region in the navigation drop-in
 # is set to the region deployed.
 #
-# rsync keeps sizes and times, so running it again only copies what changed.
-# Afterwards Valhalla, backend and frontend restart to pick the data up; the
-# backend restart closes the HDMI audio stream once (the known pop).
+# rsync keeps sizes and times, so running it again only copies what changed,
+# and an interrupted copy waits in .rsync-partial for the next run. Each file
+# is replaced only once its copy is complete, so the services run on during
+# the copy (#374). Afterwards Valhalla, backend and frontend restart to pick
+# the data up, on the device in one go, a dropped link cannot stop that half
+# way; the backend restart closes the HDMI audio stream once (the known pop).
 #
 # CARNINE_SSH and CARNINE_RSYNC replace ssh and rsync for the tests.
 
@@ -129,33 +132,36 @@ if [[ "$free" -lt "$needed" ]]; then
   exit 1
 fi
 
-# --rsync-path runs the remote side as root, which the target directories need.
+# --rsync-path runs the remote side as root, which the target directories
+# need. --partial-dir keeps an interrupted file out of the destination name:
+# the services never open a truncated map (#374).
 copy() {
-  "$RSYNC" -t --partial --info=progress2 --rsync-path="sudo rsync" "$1" "$TARGET:$2"
+  "$RSYNC" -t --partial-dir=.rsync-partial --info=progress2 --rsync-path="sudo rsync" "$1" "$TARGET:$2"
 }
 
-# The frontend reads the tiles and the backend the names while they are
-# replaced; stopping both first keeps them off half-copied files. The names
-# database comes without WAL since local_map 0.5.0, and a -wal/-shm left from
-# the old one makes SQLite call the new file malformed.
-if [[ "$RESTART" -eq 1 ]]; then
-  "$SSH" "$TARGET" "sudo systemctl stop carnine-frontend.service carnine-backend.service &&
-    sudo rm -f /var/lib/carnine/maps/germany_names.db-wal /var/lib/carnine/maps/germany_names.db-shm"
-else
+if [[ "$RESTART" -eq 0 ]]; then
   echo "Note: with --no-restart, delete germany_names.db-wal/-shm on $TARGET before the next start."
 fi
 
 echo "Copying map data to $TARGET..."
 for entry in "${FILES[@]}"; do
-  copy "${entry%=*}" "${entry#*=}"
+  status=0
+  copy "${entry%=*}" "${entry#*=}" || status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "ERROR: copying stopped; the services run on with the files copied so far. Run it again to finish, rsync resumes." >&2
+    exit "$status"
+  fi
 done
 
 # The backend and frontend run as carnine; Valhalla runs with a dynamic user
 # and so needs the routing tiles world-readable.
 "$SSH" "$TARGET" bash -s -- "$RESTART" "$REGION" <<'REMOTE_SCRIPT'
 set -euo pipefail
+# A dropped link must not end this between stop and start.
+trap '' HUP
 RESTART="$1"
 REGION="$2"
+DROPIN=/etc/carnine/config.d/10-navigation.toml
 sudo chown carnine:carnine /var/lib/carnine/maps/map.mbtiles \
   /var/lib/carnine/maps/germany_names.db /var/lib/carnine/maps/GPS-Adnan-Tour.txt
 sudo chmod 0640 /var/lib/carnine/maps/map.mbtiles \
@@ -166,9 +172,27 @@ if [[ -e /var/lib/carnine/maps/contours.mbtiles ]]; then
   sudo chown carnine:carnine /var/lib/carnine/maps/contours.mbtiles
   sudo chmod 0640 /var/lib/carnine/maps/contours.mbtiles
 fi
-sudo sed -i "s/^map_region = .*/map_region = \"$REGION\"/" /etc/carnine/config.d/10-navigation.toml
+# Checked before anything stops: the services keep running either way.
+if ! sudo test -f "$DROPIN"; then
+  echo "ERROR: $DROPIN is missing; map data copied, map_region not set, nothing restarted" >&2
+  exit 1
+fi
+if ! sudo grep -q '^map_region = ' "$DROPIN"; then
+  echo "ERROR: no map_region line in $DROPIN; map data copied, map_region not set, nothing restarted" >&2
+  exit 1
+fi
+sudo sed -i "s/^map_region = .*/map_region = \"$REGION\"/" "$DROPIN"
 if [[ "$RESTART" -eq 1 ]]; then
+  # Stopped only for the moment the names database loses its -wal/-shm: it
+  # comes without WAL since local_map 0.5.0, and a -wal/-shm left from the
+  # old one makes SQLite call the new file malformed. That is no longer than
+  # a restart, which the power supply's watchdog allows; whatever fails in
+  # between, the services start again.
+  trap 'sudo systemctl start valhalla.service carnine-backend.service carnine-frontend.service' EXIT
+  sudo systemctl stop carnine-frontend.service carnine-backend.service
+  sudo rm -f /var/lib/carnine/maps/germany_names.db-wal /var/lib/carnine/maps/germany_names.db-shm
   sudo systemctl restart valhalla.service carnine-backend.service carnine-frontend.service
+  trap - EXIT
   sudo systemctl --no-pager is-active valhalla.service carnine-backend.service carnine-frontend.service
 fi
 REMOTE_SCRIPT
