@@ -36,8 +36,8 @@ the power-cycle test of #36 is done.
 
 ## Planned (milestone v0.25.0)
 
-- Updates from GitHub releases on request (#148, #20; on `feature/ota`,
-  ADR-027 comes with it)
+- Updates from GitHub releases on request: backend done (#148, in
+  `feature/backend`, ADR-027), the page in the settings is #20
 - Switch for the MapLibre map in the settings (#261)
 - Speaker test: every channel on its own from the UI (#335)
 - Findings from `run_linux.sh` on a second machine (#339)
@@ -70,8 +70,7 @@ the power-cycle test of #36 is done.
   companion app inside the local network.
 - **Diagnostics:** a health report to export (logs, metrics snapshot) for
   problems in the field.
-- **Deployment:** devices are still updated by hand (`deploy_pi.sh`, a new
-  image); a checklist for setting up a Pi.
+- **Deployment:** a checklist for setting up a Pi.
 
 ## Notes
 Roadmap items must reference one of: quality goals, ADRs, or risk entries.
