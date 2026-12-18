@@ -540,8 +540,29 @@ impl<B: Bluez> Manager<B> {
             return Err(BluetoothError::Limit(self.settings.max_paired_devices));
         }
         let seconds = self.settings.pairing_window.as_secs() as u32;
-        self.call("registering the agent", self.bluez.register_agent())
-            .await?;
+        // A registration left over makes BlueZ refuse a new one
+        // (AlreadyExists) until bluetoothd restarts: the adapter went away
+        // with the window open, RegisterAgent went through but not
+        // RequestDefaultAgent, or unregistering failed. So drop it first;
+        // that there is none is the normal case (#367).
+        if let Err(error) = self
+            .call(
+                "unregistering a leftover agent",
+                self.bluez.unregister_agent(),
+            )
+            .await
+        {
+            debug!(error = %format!("{error:#}"), "bluetooth: no agent left over");
+        }
+        if let Err(error) = self
+            .call("registering the agent", self.bluez.register_agent())
+            .await
+        {
+            let _ = self
+                .call("unregistering the agent", self.bluez.unregister_agent())
+                .await;
+            return Err(error.into());
+        }
         if let Err(error) = self
             .call(
                 "opening pairing",
