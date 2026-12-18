@@ -1969,13 +1969,28 @@ What is missing compared with the car:
   configured.
 - **Music library:** the script sets `rescan_on_start = true`, so the backend
   reads the music folder once in the background at every start (#286); the
-  log says `media scan at start finished` with the number imported. Music
+  log says `media scan at start finished` with the number imported. It reads
+  MP3, FLAC and Ogg files (`supported_formats` in the generated
+  configuration). Music
   added while it runs needs "Rescan" on the media page. The image keeps
   `rescan_on_start = false`: in the car the library stays in the database and
   a USB import reads it in.
 - **Volume:** the backend tries `amixer` on the `PCM` control first and falls
   back to `pactl`. A sound card whose mixer calls it differently is set with
   `mixer_control` in a drop-in (see [Audio output](#audio-output)).
+
+**Log lines that are expected here** and need no action (#339):
+
+| Where | Line | Why |
+|---|---|---|
+| backend | `replay route failed … Valhalla unreachable` (now and then) | no Valhalla on the desktop, see "Routing" above |
+| backend, info | `voice not loaded; speech output is off` | the script turns speech off and installs no voice |
+| backend, info | `voice thread not pinned: no such core here, it runs on any core` | `[voice] cpu` (default 3) is meant for the Pi 4; a PC with fewer cores runs the voice thread on any core |
+| frontend, warning | `UI readiness reported to backend, but NOTIFY_SOCKET is not set` | the frontend runs without systemd, so there is nobody to tell it is ready |
+
+Before 5f8207d (0.24.0 and older) the two voice lines were warnings
+(`no speech output: the voice did not load …`, `voice thread not pinned …
+Invalid argument`); they mean the same.
 
 **Tested in CI:** the workflow `run_linux.sh (Debian 13)`
 (`.github/workflows/run-linux.yml`) does what a new user does on a fresh
