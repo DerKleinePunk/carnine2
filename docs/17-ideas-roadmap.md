@@ -13,6 +13,7 @@ the ideas that have no issue yet. What is built is described in the ADRs
 | Spoken turn announcements, lane hints | ADR-025, [26](26-turn-announcements.md) |
 | Music from the phone (A2DP, AVRCP) | ADR-029, [28](28-music-from-phone.md) |
 | Switches and sliders, IO board, case fan, backlight | ADR-030, [06](06-runtime.md) scenario 5 |
+| Switches over MQTT, Home Assistant discovery (#134; in `feature/backend`, not released yet) | ADR-040, [07](07-deployment.md#switches-over-mqtt) |
 | Power supply: shutdown, service mode, `$` (#36) | ADR-031, [23](23-power-supply.md) |
 | Audio output by name, four speakers, AC-3 | ADR-032, [07](07-deployment.md#audio-output) |
 | Traffic on German motorways (opt-in) | ADR-033 |
@@ -45,8 +46,8 @@ the power-cycle test of #36 is done.
 - **Vehicle:** reverse gear from CAN (#137, built on
   `feature/reverse-gear-can`), CAN telemetry once the car's adapter is known
   ([24](24-can-adapter-mcp2515.md)), the start page with vehicle status (#94)
-- **Home automation:** switches over MQTT and Home Assistant discovery
-  (#134, built on `feature/mqtt` and `feature/mqtt-discovery`)
+- **Home automation:** the rest of #134: TLS to the broker, the
+  `ControlDriver` trait, more kinds of control (push buttons, readings)
 - **Phone:** calls over HFP (#226); pairing over BLE with a code (#71)
 - **Camera:** the Somagic grabber (#160)
 - **Traffic offline:** messages over DAB+ (TPEG) with the RTL-SDR stick,

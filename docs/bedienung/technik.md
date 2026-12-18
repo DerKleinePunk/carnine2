@@ -30,7 +30,7 @@ der Konfiguration des Backends ([Einrichten](#einrichten)).
 |---|---|
 | Karte leuchtet, **AN** | Der Schalter ist eingeschaltet. |
 | Karte dunkel, **AUS** | Der Schalter ist ausgeschaltet. |
-| Karte ausgegraut, **NICHT ERREICHBAR** (beim Regler rechts statt des Werts) | Das Modul antwortet nicht, z. B. weil das Kabel fehlt. Die Karte reagiert nicht. Sobald das Modul wieder da ist, wird sie von selbst wieder bedienbar. |
+| Karte ausgegraut, **NICHT ERREICHBAR** (beim Regler rechts statt des Werts) | Das Modul antwortet nicht, z. B. weil das Kabel fehlt. Bei einem Gerät im Netz (MQTT): Der Broker ist nicht erreichbar oder das Gerät meldet sich ab. Die Karte reagiert nicht. Sobald das Modul oder Gerät wieder da ist, wird sie von selbst wieder bedienbar. |
 
 Ändert jemand anderes einen Wert, z. B. über die Kommandozeile des Backends,
 sieht man das auf der Seite sofort.
@@ -62,7 +62,7 @@ des Backends, am besten in einer eigenen Datei, z. B.
 id = "interior_light"
 name = "Innenlicht"
 type = "switch"          # oder "slider" (0–100)
-chip = "mcp23017"        # oder "pwm" (Gehäuselüfter), "demo" zum Ausprobieren ohne Hardware
+chip = "mcp23017"        # oder "pwm" (Gehäuselüfter), "mqtt" (Gerät im Netz), "demo" zum Ausprobieren ohne Hardware
 address = 0x20
 pin = 0
 ```
@@ -83,3 +83,11 @@ Kommentar in `resources/config/carnine.toml`.
   aus. Für 50 % Tastgrad steht der Regler deshalb auf etwa **29**, und leiser
   als 30 % lässt er sich nicht stellen. Mit `boost_on_overheat = true` läuft er
   bei Überhitzung voll, siehe [Verhalten](verhalten.md).
+- **Geräte im Netz** (`chip = "mqtt"`, z. B. Tasmota, Shelly, ESPHome oder
+  Home Assistant): Sie hängen an einem MQTT-Broker im Netz des Autos, den man
+  einmal unter `[mqtt]` einträgt. Das Backend schaltet sie beim Start nicht
+  um; die Karte zeigt, was das Gerät meldet. Beispiele und alle Optionen:
+  [docs/07](../07-deployment.md#switches-over-mqtt) (englisch).
+  Mit `publish_controls = true` erscheinen die eigenen Schalter auch in Home
+  Assistant. Dann kann jeder, der am Broker senden darf, sie schalten: Broker
+  nur mit Benutzer und Passwort betreiben.

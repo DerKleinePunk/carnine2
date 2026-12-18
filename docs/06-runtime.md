@@ -257,6 +257,27 @@ id, name, type and state.
    reset, which turns all its outputs off, and stops the PWM outputs marked
    to go off on exit (not the backlight).
 
+Controls with `chip = "mqtt"` (#134, ADR-040) take the same steps with
+these differences:
+
+- At start the backend connects to the broker of `[mqtt]` and subscribes
+  to their state topics, again after every reconnect. It sends nothing
+  then, except the last value of controls with `restore = true` on the
+  first connect.
+- In step 4 the backend publishes the payload or the level to the
+  control's topic. With a state topic, what the device reports there
+  becomes the state on the page, also when the device was switched
+  somewhere else.
+- A control with `discovery_id` takes its topics from the device's Home
+  Assistant discovery config and follows the device's report.
+- While the broker is gone, or a discovered device reports itself
+  offline, the controls are unavailable. The connection tries again by
+  itself, after 1 s at first and up to every 30 s.
+- With `publish_controls = true` the backend also announces its own
+  controls at the broker. A command on `<base>/<id>/set` goes through step
+  4 like a touch on the page, and every change goes out on
+  `<base>/<id>/state`.
+
 The amplifier relay Rel3 is not one of these controls: it sits on the power
 supply and the backend switches it with the commands `3` (on) and `6` (off).
 It goes on 2 s after the supply is in RUN and the UI has reported ready
@@ -313,7 +334,9 @@ service is restarted), the backend ends in this order
 3. It cancels running library scans, saves the resume state, stops playback
    and closes the audio output; the volume is kept.
 4. It puts the MCP23017 chips into reset (all controls off) and stops the
-   PWM outputs marked to go off on exit (Scenario 5).
+   PWM outputs marked to go off on exit (Scenario 5). Devices at an MQTT
+   broker get no command; with `publish_controls` the backend reports
+   itself `offline` there.
 5. Open gRPC streams end with `UNAVAILABLE`, so the server need not wait for
    the frontend to hang up; the server gets 5 s to finish.
 6. As its last act, if a power supply is configured, it asks systemd whether

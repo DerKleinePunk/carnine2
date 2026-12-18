@@ -27,6 +27,7 @@ What the backend does when a part fails, as built:
 - **Audio output**: `RetryingAudioEngine` keeps the backend running without a sound card and reports `AUDIO_OUTPUT_UNAVAILABLE`/`AVAILABLE` (#56)
 - **Power supply**: the backend sends its sign of life (`+`) while it runs; if it stops, the supply cuts the Pi after about 3 s. A line that vanished or failed is opened again every 3 s. `POWEROFF` from the supply shuts the Pi down; `$` tells the supply when the Pi is about to power off (docs/23)
 - **IO board and GPIO**: a MCP23017 that does not answer, or the reverse gear line, is tried again every 5 s; the current values go onto the chip when it is back
+- **MQTT broker** (#134): the connection is tried again after 1 s, then with growing waits up to 30 s; meanwhile the MQTT controls are unavailable. A reconnect sends nothing to the devices, it only subscribes again (ADR-040)
 - **Optional parts**: Bluetooth, the voice and the power supply can be missing; the backend runs on without them and reports them as unavailable
 - **Configuration**: a `99-ui.toml` from the expert page that would not start the backend is left out at start, so the car PC still comes up (the rest of the configuration still has to be valid)
 - **Frontend gRPC calls**: retries in fixed steps (for `ReportUiReady`: 250 ms, 500 ms, 1 s, then every 2 s); streams are opened again after a backend restart
@@ -42,6 +43,7 @@ What the backend does when a part fails, as built:
 - **Network endpoints**: the backend opens no network endpoint of its own today. A rule for remote control from the LAN (authentication, only from the local network) is a goal, not built
 - **Network Security, as the image ships**: there is no firewall; SSH is on with password login for the user `pi` (the image warns about the default password); avahi announces the device in the LAN. Hardening is an open risk (11)
 - **Outgoing**: the clock sync (systemd-timesyncd, NTP) when a network is there, and the optional traffic feed of the Autobahn GmbH (off by default, fetched by the frontend)
+- **MQTT broker** (#134, ADR-040, only if configured): plain MQTT 3.1.1 without TLS, user and password optional and sent in clear text; the password is not given out: the expert page does not know the `[mqtt]` keys, and the configuration's debug output shows it as `<hidden>`. With `publish_controls` commands from the broker switch the controls like a touch; retained commands are ignored. Who may send them is decided by the broker's access control alone
 - **OTA Updates** (planned, not implemented): Signed packages
 - **Bluetooth pairing** (#225): only in a window the driver opens, by comparing a six-digit code on screen and phone; Just Works, PIN and passkey entry refused, Secure Connections on (not `only`, #327); services only for paired phones and only A2DP/AVRCP ([28](28-music-from-phone.md))
 
@@ -73,6 +75,7 @@ What the backend does when a part fails, as built:
 - **Map tiles**: read locally from MBTiles, no network needed
 - **Routing**: Valhalla, running locally on the device
 - **Bluetooth** (#225): BlueZ and bluez-alsa over D-Bus (zbus); the phone's music is captured from bluealsa's ALSA PCM into the backend's mixer, its buttons go over AVRCP ([28](28-music-from-phone.md))
+- **MQTT** (#134): `rumqttc` to one broker in the LAN for controls with `chip = "mqtt"` and Home Assistant discovery (ADR-040)
 - **HTTP/REST** (planned): OTA updates
 
 ## 8.6 Configuration Management

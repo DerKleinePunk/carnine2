@@ -124,10 +124,10 @@ interface). There are no teams.
 
 | Attribute | Value |
 |-----------|-------|
-| **Risk** | On a hotspot or WLAN the device can be reached: SSH is on with password login and the image's default password; there is no firewall; avahi announces the device |
+| **Risk** | On a hotspot or WLAN the device can be reached: SSH is on with password login and the image's default password; there is no firewall; avahi announces the device. With an MQTT broker and `publish_controls` (ADR-040), anyone allowed to publish at the broker switches the car's relays, and the broker password travels without TLS |
 | **Impact** | High — Anyone on the same network can log in while the default password is set |
 | **Likelihood** | Medium — Depends on the owner changing the password |
-| **Mitigation** | • A warning on every login while the default password is set<br>• The Waveshare image needs an SSH key at build time (password login still works)<br>• The backend opens no network port of its own |
+| **Mitigation** | • A warning on every login while the default password is set<br>• The Waveshare image needs an SSH key at build time (password login still works)<br>• The backend opens no network port of its own<br>• MQTT is off unless configured, announcing our own controls is off by default; the broker's users and ACLs decide who switches |
 | **Status** | Open — no firewall, no forced password change |
 | **Owner** | DerKleinePunk |
 
