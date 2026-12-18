@@ -426,6 +426,7 @@ impl CpalAudioEngine {
             command_sender: self.command_sender.clone(),
             source_id,
             source: Some(source),
+            removed: false,
         })
     }
 
@@ -469,6 +470,24 @@ struct CpalPlayback {
     command_sender: Sender<MixerCommand>,
     source_id: SourceId,
     source: Option<Box<dyn StreamSource>>,
+    /// Set once `stop` took the source out of the mixer; a playback dropped
+    /// without that frees its mixer slot in `Drop` (#356).
+    removed: bool,
+}
+
+impl Drop for CpalPlayback {
+    fn drop(&mut self) {
+        if self.removed {
+            return;
+        }
+        // Dropped without a stop - e.g. overwritten in a race: give the slot
+        // back, or after enough of them every start fails on the mixer's
+        // source limit. The source's own Drop ends the decoder.
+        warn!(source_id = ?self.source_id, "cpal audio source dropped without a stop, removed now");
+        let _ = self.command_sender.send(MixerCommand::Remove {
+            source_id: self.source_id,
+        });
+    }
 }
 
 impl Playback for CpalPlayback {
@@ -532,6 +551,7 @@ impl Playback for CpalPlayback {
         } else {
             warn!(source_id = ?self.source_id, "cpal mixer is gone, stopping the decoder only");
         }
+        self.removed = true;
         if let Some(source) = self.source.take() {
             source.stop()?;
             info!(source_id = ?self.source_id, "cpal audio source stopped");
@@ -1085,8 +1105,43 @@ mod tests {
             command_sender,
             source_id: SourceId::for_test(0),
             source: None,
+            removed: false,
         });
 
         assert!(playback.stop().is_ok());
+    }
+
+    // #356: a playback dropped without a stop kept its mixer slot for good.
+    #[test]
+    fn a_playback_dropped_without_a_stop_gives_its_mixer_slot_back() {
+        let (command_sender, command_receiver) = mpsc::channel();
+        let removes = |receiver: &mpsc::Receiver<MixerCommand>| {
+            receiver
+                .try_iter()
+                .filter(|command| matches!(command, MixerCommand::Remove { .. }))
+                .count()
+        };
+
+        drop(CpalPlayback {
+            command_sender: command_sender.clone(),
+            source_id: SourceId::for_test(1),
+            source: None,
+            removed: false,
+        });
+        assert_eq!(removes(&command_receiver), 1, "dropped: the slot is freed");
+
+        Box::new(CpalPlayback {
+            command_sender,
+            source_id: SourceId::for_test(2),
+            source: None,
+            removed: false,
+        })
+        .stop()
+        .unwrap();
+        assert_eq!(
+            removes(&command_receiver),
+            1,
+            "stopped: removed once, not twice"
+        );
     }
 }

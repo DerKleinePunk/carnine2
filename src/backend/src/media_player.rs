@@ -72,6 +72,11 @@ pub struct MediaPlayer {
     /// of starting ffmpeg again and again. Back to 0 when a track plays to
     /// its end and on every command.
     failed_in_a_row: Mutex<usize>,
+    /// Serialises the commands that stop one track and start another
+    /// (#356). Without it two overlapping calls (a double tap on Next, a
+    /// track end racing a command) could each start a track, the second
+    /// overwriting the first playback, whose mixer slot then leaked.
+    commands: Mutex<()>,
 }
 
 /// How the active track ended on its own (#358).
@@ -175,6 +180,7 @@ impl MediaPlayer {
             phone_remote: Mutex::new(None),
             phone_held: Mutex::new(None),
             failed_in_a_row: Mutex::new(0),
+            commands: Mutex::new(()),
         }
     }
 
@@ -182,6 +188,7 @@ impl MediaPlayer {
     /// pauses where it is and does not come back on its own. Under a
     /// running announcement the phone starts lowered like the music.
     pub fn start_phone(&self, start: StreamStart, address: &str, name: &str) -> Result<()> {
+        let _commands = self.command_lock();
         let previous = self
             .phone
             .lock()
@@ -235,6 +242,7 @@ impl MediaPlayer {
     /// The phone stopped sending (paused, disconnected). The own music
     /// stays where it is.
     pub fn stop_phone(&self) {
+        let _commands = self.command_lock();
         let phone = self
             .phone
             .lock()
@@ -616,6 +624,7 @@ impl MediaPlayer {
     }
 
     pub fn execute(&self, command: &str, parameters: &str) -> Result<String> {
+        let _commands = self.command_lock();
         self.reset_failures();
         let result = match command.trim().to_ascii_lowercase().as_str() {
             "play" | "resume" => self.play(parameters),
@@ -872,6 +881,7 @@ impl MediaPlayer {
         resume_position_ms: i64,
         resume_mode: &str,
     ) -> Result<String> {
+        let _commands = self.command_lock();
         if entries.is_empty() {
             bail!("playlist has no playable entries");
         }
@@ -932,6 +942,7 @@ impl MediaPlayer {
     /// loaded, the current track stays as a loose track - a queue of one -
     /// so the music does not stop; what came after it went with the playlist.
     pub fn forget_playlist(&self, playlist_id: i64) {
+        let _commands = self.command_lock();
         if self.playlist_id() != Some(playlist_id) {
             return;
         }
@@ -966,6 +977,7 @@ impl MediaPlayer {
     /// one that followed it - playing if it played, paused at the start
     /// otherwise - and stops when none follows.
     pub fn remove_playlist_entry(&self, entry_id: i64) -> Result<()> {
+        let _commands = self.command_lock();
         let removed = {
             let mut entry_ids = self
                 .queue_entry_ids
@@ -1150,6 +1162,7 @@ impl MediaPlayer {
         position_ms: i64,
         resume_mode: &str,
     ) -> Result<String> {
+        let _commands = self.command_lock();
         if !matches!(
             resume_mode,
             "auto-play" | "start-last-title" | "restore_paused"
@@ -1349,10 +1362,7 @@ impl MediaPlayer {
     fn start_path_at(&self, input_path: &str, position_ms: i64) -> Result<String> {
         self.yield_phone();
         let started_playback = self.start_engine(input_path, Some(position_ms))?;
-        *self
-            .playback
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(started_playback);
+        self.store_playback(started_playback);
         *self
             .media_path
             .lock()
@@ -1412,10 +1422,7 @@ impl MediaPlayer {
         if matches!(state, PlaybackState::Playing) {
             match self.start_engine(&path, Some(target_ms)) {
                 Ok(started_playback) => {
-                    *self
-                        .playback
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(started_playback);
+                    self.store_playback(started_playback);
                     *self
                         .started_at
                         .lock()
@@ -1492,11 +1499,10 @@ impl MediaPlayer {
             .get(target_index)
             .cloned()
             .with_context(|| format!("queue index out of range: {target_index}"))?;
+        // Like every other start: the last source started wins (#357).
+        self.yield_phone();
         let started_playback = self.start_engine(&next_path, None)?;
-        *self
-            .playback
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(started_playback);
+        self.store_playback(started_playback);
         *self
             .queue_index
             .lock()
@@ -1612,6 +1618,31 @@ impl MediaPlayer {
         playback.is_finished().then_some(TrackEnd::Finished)
     }
 
+    /// Held for the whole of a command, see `commands`. Taken only by the
+    /// entry points, never by what they call, so it cannot be taken twice.
+    fn command_lock(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.commands
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Stores the playback just started. One that is still stored is
+    /// stopped rather than overwritten (#356): an overwritten playback was
+    /// never stopped and kept its slot in the mixer for good.
+    fn store_playback(&self, started: Box<dyn Playback>) {
+        let previous = self
+            .playback
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .replace(started);
+        if let Some(previous) = previous {
+            tracing::warn!("a playback was still active when the next one started; stopped now");
+            if let Err(error) = previous.stop() {
+                tracing::warn!(%error, "stopping the earlier playback failed");
+            }
+        }
+    }
+
     fn reset_failures(&self) {
         *self
             .failed_in_a_row
@@ -1623,7 +1654,14 @@ impl MediaPlayer {
     /// then the player goes on like after a track's end - unless that would
     /// only try the same failing tracks again: after one full round of
     /// failures in a row (one track with repeat-track) it stops.
+    /// For the tests: what the watcher does for this end.
+    #[cfg(test)]
     fn handle_track_failed(&self, reason: &str) {
+        let _commands = self.command_lock();
+        self.track_failed(reason);
+    }
+
+    fn track_failed(&self, reason: &str) {
         let path = self.media_path();
         let active_playback = self
             .playback
@@ -1664,7 +1702,28 @@ impl MediaPlayer {
         self.go_on_after_track();
     }
 
+    /// For the tests: what the watcher does for this end.
+    #[cfg(test)]
     fn handle_track_finished(&self) {
+        let _commands = self.command_lock();
+        self.track_finished();
+    }
+
+    /// What the watcher saw, handled under the command lock - unless a
+    /// command started another track in between, which must not be skipped
+    /// for the old one's end (#356).
+    fn handle_track_end(&self, end: TrackEnd) {
+        let _commands = self.command_lock();
+        if self.active_track_end().as_ref() != Some(&end) {
+            return;
+        }
+        match end {
+            TrackEnd::Finished => self.track_finished(),
+            TrackEnd::Failed(reason) => self.track_failed(&reason),
+        }
+    }
+
+    fn track_finished(&self) {
         self.reset_failures();
         let active_playback = self
             .playback
@@ -1783,11 +1842,7 @@ impl MediaPlayer {
                 player.follow_announcement();
                 if let Some(end) = player.active_track_end() {
                     let player = Arc::clone(&player);
-                    let _ = tokio::task::spawn_blocking(move || match end {
-                        TrackEnd::Finished => player.handle_track_finished(),
-                        TrackEnd::Failed(reason) => player.handle_track_failed(&reason),
-                    })
-                    .await;
+                    let _ = tokio::task::spawn_blocking(move || player.handle_track_end(end)).await;
                 }
             }
         });
@@ -2313,6 +2368,53 @@ mod tests {
         assert_eq!(levels.player.phone_address(), None);
     }
 
+    // #357: Next, Previous, a queue entry and restart went through
+    // start_at_index, which did not quiet the phone: both played mixed.
+    #[test]
+    fn switching_tracks_in_the_queue_quiets_the_phone_too() {
+        let levels = Levels::new();
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let record = Arc::clone(&asked);
+        levels
+            .player
+            .set_phone_remote(Box::new(RecordingRemote(record)));
+        levels
+            .player
+            .play_playlist(
+                3,
+                vec![
+                    (31, "/music/one.mp3".to_string()),
+                    (32, "/music/two.mp3".to_string()),
+                ],
+                Some(31),
+                0,
+                "auto-play",
+            )
+            .unwrap();
+
+        for (command, parameters) in [
+            ("next", ""),
+            ("previous", ""),
+            ("queue-entry", "1"),
+            ("restart", ""),
+        ] {
+            levels
+                .player
+                .start_phone(phone_start(true), PHONE, "Pixel")
+                .unwrap();
+            asked.lock().unwrap().clear();
+
+            levels.player.execute(command, parameters).unwrap();
+
+            assert_eq!(levels.player.phone_address(), None, "{command}");
+            assert_eq!(
+                *asked.lock().unwrap(),
+                [format!("stop {PHONE}")],
+                "{command}"
+            );
+        }
+    }
+
     #[test]
     fn playing_the_own_music_quiets_the_phone_and_asks_it_to_pause() {
         let levels = Levels::new();
@@ -2833,6 +2935,99 @@ mod tests {
             }
         }
         rounds
+    }
+
+    /// Playbacks whose stop takes a while, like the cpal engine's 250 ms
+    /// fade; counts those started and not stopped (#356).
+    struct SlowStopEngine {
+        alive: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    struct SlowStopPlayback {
+        alive: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl Playback for SlowStopPlayback {
+        fn pause(&self) -> Result<()> {
+            Ok(())
+        }
+        fn resume(&self) -> Result<()> {
+            Ok(())
+        }
+        fn stop(self: Box<Self>) -> Result<()> {
+            std::thread::sleep(Duration::from_millis(150));
+            self.alive.fetch_sub(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    impl AudioEngine for SlowStopEngine {
+        fn start(&self, _input_path: &str) -> Result<Box<dyn Playback>> {
+            self.alive.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(SlowStopPlayback {
+                alive: Arc::clone(&self.alive),
+            }))
+        }
+    }
+
+    // #356: a double tap on Next within the fade. Both calls used to start a
+    // track, the second overwrote the first playback without stopping it,
+    // and its mixer slot was gone for good.
+    #[test]
+    fn two_overlapping_next_commands_leave_one_playback() {
+        let alive = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let player = MediaPlayer::with_engine(Box::new(SlowStopEngine {
+            alive: Arc::clone(&alive),
+        }));
+        player
+            .play_playlist(
+                5,
+                (1..=4)
+                    .map(|index| (index, format!("/music/{index}.mp3")))
+                    .collect(),
+                Some(1),
+                0,
+                "auto-play",
+            )
+            .unwrap();
+
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| player.execute("next", "").unwrap());
+            }
+        });
+
+        assert_eq!(alive.load(Ordering::SeqCst), 1, "one playback, none leaked");
+        assert_eq!(player.media_path(), "/music/3.mp3", "each tap one track on");
+    }
+
+    // #356: the watcher saw the end of a track, then a command started the
+    // next one before the end was handled. The old end must not skip the
+    // track the command just started.
+    #[test]
+    fn a_track_end_seen_before_a_command_does_not_skip_its_track() {
+        let (player, finished, _) = player_with_start_log();
+        player
+            .play_playlist(
+                6,
+                vec![
+                    (1, "/music/1.mp3".to_string()),
+                    (2, "/music/2.mp3".to_string()),
+                    (3, "/music/3.mp3".to_string()),
+                ],
+                Some(1),
+                0,
+                "auto-play",
+            )
+            .unwrap();
+        finished.store(true, Ordering::Release);
+        let seen = player.active_track_end().expect("the watcher sees the end");
+
+        player.execute("next", "").unwrap();
+        player.handle_track_end(seen);
+
+        assert_eq!(player.media_path(), "/music/2.mp3");
+        assert_eq!(player.state(), "playing");
     }
 
     // #358: a file that cannot be decoded "finished" after zero samples and
