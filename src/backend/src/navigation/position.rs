@@ -4,7 +4,8 @@
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
@@ -23,6 +24,10 @@ const DEFAULT_REPLAY_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_REPLAY_INTERVAL: Duration = Duration::from_secs(5);
 /// Wait before reopening a serial device that vanished or failed.
 const SERIAL_RETRY_INTERVAL: Duration = Duration::from_secs(3);
+/// Receivers send an RMC once a second. This long without one, a fix that
+/// was valid is given up (#363): a hung receiver blocks the read with its
+/// device still there, and routes must not start from where it stopped.
+const RMC_SILENCE: Duration = Duration::from_secs(5);
 /// GPS week numbers wrap every 1024 weeks. A receiver whose firmware predates
 /// a wrap reports a date 19.6 years too early, the time of day stays right.
 const GPS_WEEK_ROLLOVER_WEEKS: i64 = 1024;
@@ -72,6 +77,8 @@ pub struct PositionState {
 #[derive(Debug, Clone)]
 pub struct PositionHub {
     sender: watch::Sender<PositionState>,
+    /// When the last fix was published, for [`Self::give_up_silent_fix`].
+    last_report: Arc<Mutex<Option<Instant>>>,
 }
 
 impl PositionHub {
@@ -81,7 +88,10 @@ impl PositionHub {
             fix: None,
             replay_lap: 0,
         });
-        Self { sender }
+        Self {
+            sender,
+            last_report: Arc::new(Mutex::new(None)),
+        }
     }
 
     pub fn current(&self) -> PositionState {
@@ -93,7 +103,36 @@ impl PositionHub {
     }
 
     pub fn publish(&self, fix: Fix) {
+        *self
+            .last_report
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
         self.sender.send_modify(|state| state.fix = Some(fix));
+    }
+
+    /// The position is gone (#363): a valid fix becomes invalid. Its
+    /// coordinates stay, unused, like after an RMC with status `V`. True if
+    /// a valid fix was given up.
+    pub fn lose_fix(&self) -> bool {
+        self.sender
+            .send_if_modified(|state| match state.fix.as_mut() {
+                Some(fix) if fix.valid => {
+                    fix.valid = false;
+                    true
+                }
+                _ => false,
+            })
+    }
+
+    /// Gives up a valid fix when no report came for `silence` up to `now`
+    /// (#363). True if it did.
+    pub fn give_up_silent_fix(&self, now: Instant, silence: Duration) -> bool {
+        let silent = self
+            .last_report
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some_and(|last| now.saturating_duration_since(last) >= silence);
+        silent && self.lose_fix()
     }
 
     pub(crate) fn start_replay_lap(&self) {
@@ -134,7 +173,8 @@ pub fn replay_steps(log: &str) -> Vec<ReplayStep> {
                     fix: fix_from_rmc(&rmc, hdop, None),
                 });
             }
-            None => {}
+            // A recorded loss of the fix carries no time to pace the tour by.
+            Some(Sentence::NoFix) | None => {}
         }
     }
     steps
@@ -316,10 +356,26 @@ pub fn spawn_serial(
     tracks: TrackRecorder,
 ) {
     std::thread::Builder::new()
+        .name("gps-watch".to_string())
+        .spawn({
+            let hub = hub.clone();
+            move || loop {
+                std::thread::sleep(Duration::from_secs(1));
+                if hub.give_up_silent_fix(Instant::now(), RMC_SILENCE) {
+                    warn!(
+                        silence_s = RMC_SILENCE.as_secs(),
+                        "no RMC from the GPS receiver for a while, the fix is given up"
+                    );
+                }
+            }
+        })
+        .map(|_| ())
+        .unwrap_or_else(|err| error!(error = %err, "could not start the GPS watch thread"));
+    std::thread::Builder::new()
         .name("gps-serial".to_string())
         .spawn(move || loop {
             info!(device = %device.display(), baud, "opening GPS serial device");
-            match read_serial(&hub, &device, baud, &mut clock, &tracks) {
+            match serial_session(&hub, &device, baud, &mut clock, &tracks) {
                 Ok(()) => warn!(device = %device.display(), "GPS serial device closed"),
                 Err(err) => {
                     warn!(device = %device.display(), error = %format!("{err:#}"), "GPS serial device failed")
@@ -329,6 +385,22 @@ pub fn spawn_serial(
         })
         .map(|_| ())
         .unwrap_or_else(|err| error!(error = %err, "could not start the GPS serial thread"));
+}
+
+/// One opening of the receiver: read until it ends, then the fix it left
+/// is no longer valid (#363) - unplugged, or a failing line.
+fn serial_session(
+    hub: &PositionHub,
+    device: &Path,
+    baud: u32,
+    clock: &mut ClockSetter,
+    tracks: &TrackRecorder,
+) -> Result<()> {
+    let result = read_serial(hub, device, baud, clock, tracks);
+    if hub.lose_fix() {
+        info!(device = %device.display(), "GPS receiver gone, the fix is given up");
+    }
+    result
 }
 
 fn read_serial(
@@ -398,6 +470,12 @@ fn read_serial(
                     .or(gps_time)
                     .or_else(|| Some(chrono::Utc::now().naive_utc()));
                 hub.publish(fix_from_rmc(&rmc, hdop, timestamp));
+            }
+            Some(Sentence::NoFix) => {
+                let given_up = hub.lose_fix();
+                if given_up {
+                    info!("GPS receiver reports no fix");
+                }
             }
             None => {}
         }
@@ -672,6 +750,71 @@ $GPRMC,141502.000,A,5024.5968,N,00921.8742,E,22.35,184.27,010518,,,A*5C
     #[test]
     fn rollover_reference_is_never_before_the_earliest_date() {
         assert!(rollover_reference() >= EARLIEST_GPS_DATE.and_time(NaiveTime::MIN));
+    }
+
+    const NO_FIX_RMC: &str = "$GPRMC,123519.00,V,,,,,,,010526,,,N*70\n";
+
+    // #363: an RMC with status V and empty coordinates drops the fix; the
+    // old coordinates stay, but invalid, so nothing shows or uses them.
+    #[test]
+    fn an_rmc_without_coordinates_drops_the_fix() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-nmea-nofix-{}.txt", std::process::id()));
+        std::fs::write(&path, format!("{LOG}{NO_FIX_RMC}")).unwrap();
+        let hub = PositionHub::new(SourceKind::Serial);
+        read_serial(
+            &hub,
+            &path,
+            4800,
+            &mut ClockSetter::new(false),
+            &TrackRecorder::new(None, false),
+        )
+        .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let fix = hub.current().fix.expect("a fix was there");
+        assert!(!fix.valid, "the empty RMC drops the fix");
+        assert!(fix.latitude > 50.0, "the last coordinates stay, unused");
+    }
+
+    // #363: a GPS mouse unplugged ends the serial source; the fix it left
+    // stayed valid and routes started from there.
+    #[test]
+    fn the_end_of_the_serial_source_drops_the_fix() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-nmea-end-{}.txt", std::process::id()));
+        std::fs::write(&path, LOG).unwrap();
+        let hub = PositionHub::new(SourceKind::Serial);
+        let _ = serial_session(
+            &hub,
+            &path,
+            4800,
+            &mut ClockSetter::new(false),
+            &TrackRecorder::new(None, false),
+        );
+        std::fs::remove_file(&path).unwrap();
+        assert!(!hub.current().fix.expect("a fix was there").valid);
+    }
+
+    // #363: a receiver that hangs while its device stays keeps the read
+    // blocked; without an RMC for a while the fix is given up.
+    #[test]
+    fn a_fix_without_a_new_rmc_for_a_while_is_given_up() {
+        let hub = PositionHub::new(SourceKind::Serial);
+        let fixes = replay_steps(LOG);
+        hub.publish(fixes.last().unwrap().fix.clone());
+        let now = std::time::Instant::now();
+
+        assert!(!hub.give_up_silent_fix(now + Duration::from_secs(2), RMC_SILENCE));
+        assert!(
+            hub.current().fix.unwrap().valid,
+            "2 s without RMC: still a fix"
+        );
+        assert!(hub.give_up_silent_fix(now + Duration::from_secs(6), RMC_SILENCE));
+        assert!(!hub.current().fix.unwrap().valid, "6 s without RMC: no fix");
+        assert!(
+            !hub.give_up_silent_fix(now + Duration::from_secs(9), RMC_SILENCE),
+            "given up once, not again"
+        );
     }
 
     #[test]

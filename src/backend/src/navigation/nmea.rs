@@ -27,7 +27,12 @@ pub struct Rmc {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sentence {
     Rmc(Rmc),
-    Gga { hdop: Option<f64> },
+    Gga {
+        hdop: Option<f64>,
+    },
+    /// An `RMC` with status `V` and no coordinates: what many receivers send
+    /// without a fix (#363). The position is gone, nothing replaces it.
+    NoFix,
 }
 
 /// Parses one line. Returns `None` for sentences that are not used, lines
@@ -39,7 +44,9 @@ pub fn parse_sentence(line: &str) -> Option<Sentence> {
     // Talker ids differ between receivers (GP, GN, GL ...); only the type matters.
     let kind = fields.first()?.get(2..)?;
     match kind {
-        "RMC" => parse_rmc(&fields).map(Sentence::Rmc),
+        "RMC" => parse_rmc(&fields)
+            .map(Sentence::Rmc)
+            .or_else(|| (fields.get(2) == Some(&"V")).then_some(Sentence::NoFix)),
         "GGA" => Some(Sentence::Gga {
             hdop: fields.get(8).and_then(|value| value.parse::<f64>().ok()),
         }),
@@ -148,6 +155,21 @@ mod tests {
         assert!(!rmc.valid);
         assert_eq!(rmc.speed_mps, None);
         assert_eq!(rmc.course_degrees, None);
+    }
+
+    // #363: without a fix many receivers leave the coordinates empty. The
+    // sentence was dropped, so the last fix stayed valid for good.
+    #[test]
+    fn an_rmc_without_a_fix_and_without_coordinates_says_no_fix() {
+        assert_eq!(
+            parse_sentence("$GPRMC,123519.00,V,,,,,,,010526,,,N*70"),
+            Some(Sentence::NoFix)
+        );
+        // With status A the coordinates are still required.
+        assert_eq!(
+            parse_sentence("$GPRMC,123519.00,A,,,,,,,010526,,,N*67"),
+            None
+        );
     }
 
     #[test]
