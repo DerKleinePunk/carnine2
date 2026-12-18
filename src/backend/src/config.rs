@@ -607,6 +607,10 @@ impl ServerConfig {
     }
 }
 
+/// The values of `media.resume_mode` the player knows (see its
+/// `play_playlist` and `restore_path`). Checked at start (#355).
+pub const RESUME_MODES: [&str; 3] = ["restore_paused", "auto-play", "start-last-title"];
+
 #[derive(Debug, Clone, Deserialize, serde::Serialize)]
 pub struct MediaConfig {
     pub database_path: PathBuf,
@@ -1153,6 +1157,13 @@ impl Config {
             "trace" | "debug" | "info" | "warn" | "error"
         ) {
             anyhow::bail!("invalid log level: {}", self.logging.level);
+        }
+        if !RESUME_MODES.contains(&self.media.resume_mode.as_str()) {
+            anyhow::bail!(
+                "media.resume_mode must be one of {}, not {:?}",
+                RESUME_MODES.join(", "),
+                self.media.resume_mode
+            );
         }
         self.server.socket_permissions()?;
         if let Some(channels) = self.audio.channels {
@@ -1840,6 +1851,33 @@ mod tests {
             config.audio.volume_state_path,
             std::path::PathBuf::from("/var/lib/carnine/audio-volume")
         );
+    }
+
+    // #355: a typo here passed the start and failed every restore of a
+    // resume state later, in a restart loop. Now it is refused at the start
+    // with a message saying which values there are.
+    #[test]
+    fn checks_the_resume_mode() {
+        for (mode, valid) in [
+            ("restore_paused", true),
+            ("auto-play", true),
+            ("start-last-title", true),
+            ("autoplay", false),
+            ("restore-paused", false),
+            ("", false),
+        ] {
+            let (mut config, _) =
+                Config::load_with_env(|_| None).expect("repository config should load");
+            config.media.resume_mode = mode.to_string();
+            match config.validate() {
+                Ok(()) => assert!(valid, "{mode:?} should be refused"),
+                Err(error) => {
+                    assert!(!valid, "{mode:?} should pass: {error:#}");
+                    assert!(error.to_string().contains("media.resume_mode"));
+                    assert!(error.to_string().contains("restore_paused"));
+                }
+            }
+        }
     }
 
     #[test]
