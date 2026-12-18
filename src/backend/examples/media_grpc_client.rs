@@ -63,6 +63,9 @@ async fn main() -> Result<()> {
         "pause" => send_pause(&mut client).await?,
         "resume" => send_play(&mut client, String::new()).await?,
         "stop" => send_stop(&mut client).await?,
+        "next" => send_skip(&mut client, Skip::Next).await?,
+        "previous" => send_skip(&mut client, Skip::Previous).await?,
+        "restart" => send_skip(&mut client, Skip::Restart).await?,
         "playlist" => play_playlist(&mut client).await?,
         "queue-entry" => play_queue_entry(&mut client).await?,
         "seek" => seek(&mut client).await?,
@@ -1697,6 +1700,27 @@ async fn send_pause(client: &mut MediaServiceClient<Channel>) -> Result<()> {
 
 async fn send_stop(client: &mut MediaServiceClient<Channel>) -> Result<()> {
     let response = client.stop(Empty {}).await?.into_inner();
+    println!("{}: {}", response.success, response.message);
+    Ok(())
+}
+
+/// Which way `next`, `previous` and `restart` move in the queue.
+enum Skip {
+    Next,
+    Previous,
+    Restart,
+}
+
+/// `next`, `previous`, `restart`: the player buttons (Next, Previous,
+/// RestartCurrentTrack). Several at once, e.g. `next & next`, try the
+/// serialised commands of #356.
+async fn send_skip(client: &mut MediaServiceClient<Channel>, skip: Skip) -> Result<()> {
+    let response = match skip {
+        Skip::Next => client.next(Empty {}).await?,
+        Skip::Previous => client.previous(Empty {}).await?,
+        Skip::Restart => client.restart_current_track(Empty {}).await?,
+    }
+    .into_inner();
     println!("{}: {}", response.success, response.message);
     Ok(())
 }
