@@ -390,7 +390,7 @@ takes hours.
 | File in `~/develop/carnine-maps` | Made by (map project) | Notes |
 |---|---|---|
 | `hessen.mbtiles` | `scripts/tilemaker.sh hessen` | tilemaker in a container (docker or podman, `CONTAINER_CMD`), OpenMapTiles schema, `scripts/tilemaker/config-openmaptiles-z17.json` together with the map project's own `scripts/tilemaker/process-openmaptiles.lua` (residential areas by size instead of from z8; the original Lua builds something else); source `germany-latest.osm.pbf` from Geofabrik, cut to the Hessen bounding box. Installed as `map.mbtiles`; the file in use is from 2026-09-23. Names only as `name:latin`, see §8.11 in [08 – Cross-cutting Concepts](08-crosscutting.md). |
-| `germany/hessen_names.db` | `scripts/extract_names_to_sqlite.py`, run by `tilemaker.sh` as `<region>_names.db` | Installed as `germany_names.db`, built from `hessen.mbtiles`. FTS5 index for `SearchPlaces` and the `reverse_*` tables for `GetLocationName`. **A names database belongs to its tiles**: positions and each name's area come from them, so build it from the very `.mbtiles` that is installed. Since local_map 0.5.0 (September 2026) it carries the area and grid cells; an older one is still searched, but country-wide, without area and without a location name. It no longer uses WAL: before replacing it on a device, stop the services and delete a leftover `-wal`/`-shm`, which `deploy_maps.sh` does. |
+| `germany/hessen_names.db` | `scripts/extract_names_to_sqlite.py`, run by `tilemaker.sh` as `<region>_names.db` | Installed as `germany_names.db`, built from `hessen.mbtiles`. FTS5 index for `SearchPlaces` and the `reverse_*` tables for `GetLocationName`. **A names database belongs to its tiles**: positions and each name's area come from them, so build it from the very `.mbtiles` that is installed. Since local_map 0.5.0 (September 2026) it carries the area and grid cells; an older one is still searched, but country-wide, without area and without a location name. It no longer uses WAL: after replacing it on a device, stop the services, delete a leftover `-wal`/`-shm` and start them again, which `deploy_maps.sh` does. |
 | `valhalla_tiles.tar` | `scripts/valhalla/build_valhalla_from_pbf.sh`, called at the end of `tilemaker.sh` | Routing tiles for the local Valhalla. The current file (5 GB) is from a build on 2026-04-11 (container, an older Valhalla), which Valhalla 3.9.0 reads; on 2026-09-24 only the program was rebuilt. It covers all of Germany: read from its level-2 tile names on 2026-09-25, 895 of 1068 tiles lie in the German bounding box, the rest along ferry lines to Scandinavia and the Baltic, as in a Geofabrik Germany extract. So routes work beyond the Hessen tiles, into areas the map does not draw. |
 | `contours.mbtiles` (optional) | `scripts/build_contours.sh dach` | Contour lines (#195, #200). Heights from the Terrain Tiles (`elevation-tiles-prod`, GeoTIFF z12, about 40 m), `gdal_contour` and tippecanoe into vector tiles z11–z14: every 50 m from z11, every 10 m from z13. The DACH file of 2026-11-20 has 1.40 GB and took about 2 h 14 min to build on a PC with 12 cores. On the device it lies beside the map as `/var/lib/carnine/maps/contours.mbtiles` (carnine, 0640); `pack_maps.sh` packs it when it lies next to the map tiles (or `CARNINE_CONTOURS` names it) and lists it in `LIESMICH.txt`, `carnine-install-maps` installs it, `deploy_maps.sh` copies it. The frontend's dark style draws it under buildings and roads, with heights from z14; without the file those layers stay empty at no cost. Measured on jeep-pi (Pi 4) with a Vogelsberg test file over the DACH map, driving at z14: no measurable difference in stutter, about 30 MB more memory; the whole DACH file was not measured on a Pi. The corner of the map always names the elevation sources („Höhen: EU-DEM (Copernicus), DGM Österreich, USGS“); the full wording is `MapConfig.elevationAttributionFull` in local_map. |
 | `GPS-Adnan-Tour.txt` | `scripts/GpsTest/` | Recorded NMEA tour replayed on the stand. New tours: record a drive, see [Recording drives](#recording-drives). |
@@ -434,12 +434,17 @@ After building new data:
    anything; a file without an entry is copied unchecked and named in the
    output.
 3. `./deploy_maps.sh [user@host] [--dach] [--no-restart]`. `CARNINE_MAPS_DIR`
-   names another source folder. Before stopping any service it checks the
-   free space on the device: the new files plus a copy of the largest, since
-   rsync writes the new file beside the old one. It sets `map_region` in
-   `/etc/carnine/config.d/10-navigation.toml` to the region deployed
-   (`Hessen` or `DACH`) and afterwards restarts `valhalla`, the backend and
-   the frontend, unless `--no-restart` is given.
+   names another source folder. Before copying it checks the free space on
+   the device: the new files plus a copy of the largest, since rsync writes
+   the new file beside the old one. The services run on during the copy:
+   each file is replaced only once its copy is complete, and an interrupted
+   one waits in `.rsync-partial` for the next run (#374). Afterwards it sets
+   `map_region` in `/etc/carnine/config.d/10-navigation.toml` to the region
+   deployed (`Hessen` or `DACH`; a missing file or line is an error, and
+   nothing is restarted) and restarts `valhalla`, the backend and the
+   frontend in one go on the device, unless `--no-restart` is given. The
+   backend is stopped no longer than for a restart, which the power
+   supply's watchdog allows.
 4. For another region, check the map style (`src/frontend/assets/maps/`)
    against the new tiles, see §8.11.
 
