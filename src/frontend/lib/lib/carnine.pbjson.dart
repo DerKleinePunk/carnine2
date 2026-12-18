@@ -2579,6 +2579,15 @@ const InstallSettings$json = {
     {'1': 'restart_required', '3': 2, '4': 1, '5': 8, '10': 'restartRequired'},
     {'1': 'ui_drop_in_error', '3': 3, '4': 1, '5': 9, '10': 'uiDropInError'},
     {'1': 'ui_drop_in_path', '3': 4, '4': 1, '5': 9, '10': 'uiDropInPath'},
+    {
+      '1': 'config_problems',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.carnine.ConfigProblem',
+      '10': 'configProblems'
+    },
+    {'1': 'safe_mode', '3': 6, '4': 1, '5': 8, '10': 'safeMode'},
   ],
 };
 
@@ -2587,7 +2596,23 @@ final $typed_data.Uint8List installSettingsDescriptor = $convert.base64Decode(
     'Cg9JbnN0YWxsU2V0dGluZ3MSMwoIc2V0dGluZ3MYASADKAsyFy5jYXJuaW5lLkluc3RhbGxTZX'
     'R0aW5nUghzZXR0aW5ncxIpChByZXN0YXJ0X3JlcXVpcmVkGAIgASgIUg9yZXN0YXJ0UmVxdWly'
     'ZWQSJwoQdWlfZHJvcF9pbl9lcnJvchgDIAEoCVINdWlEcm9wSW5FcnJvchIlCg91aV9kcm9wX2'
-    'luX3BhdGgYBCABKAlSDHVpRHJvcEluUGF0aA==');
+    'luX3BhdGgYBCABKAlSDHVpRHJvcEluUGF0aBI/Cg9jb25maWdfcHJvYmxlbXMYBSADKAsyFi5j'
+    'YXJuaW5lLkNvbmZpZ1Byb2JsZW1SDmNvbmZpZ1Byb2JsZW1zEhsKCXNhZmVfbW9kZRgGIAEoCF'
+    'IIc2FmZU1vZGU=');
+
+@$core.Deprecated('Use configProblemDescriptor instead')
+const ConfigProblem$json = {
+  '1': 'ConfigProblem',
+  '2': [
+    {'1': 'file', '3': 1, '4': 1, '5': 9, '10': 'file'},
+    {'1': 'error', '3': 2, '4': 1, '5': 9, '10': 'error'},
+  ],
+};
+
+/// Descriptor for `ConfigProblem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List configProblemDescriptor = $convert.base64Decode(
+    'Cg1Db25maWdQcm9ibGVtEhIKBGZpbGUYASABKAlSBGZpbGUSFAoFZXJyb3IYAiABKAlSBWVycm'
+    '9y');
 
 @$core.Deprecated('Use installSettingChangeDescriptor instead')
 const InstallSettingChange$json = {

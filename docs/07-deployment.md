@@ -222,6 +222,20 @@ no package owns and no deployment touches:
   editor backups.
 - At startup the log lists each applied file as
   `configuration drop-in applied: ...`.
+- **A bad file does not stop the start (#410).** A drop-in that cannot be
+  read or makes the configuration invalid is left out; the backend starts
+  with the others and logs `configuration drop-in left out: ...` with the
+  reason. The files are taken in name order as long as the configuration
+  stays valid, and one left out gets another try once the others are in, in
+  case it needs a later one. If `config.toml` itself cannot be used, the
+  backend runs on its built-in defaults (the `resources/config/carnine.toml`
+  it was built with) with the drop-ins over them and logs `configuration file
+  unusable, running on the built-in defaults`. The socket is bound and the
+  power supply gets its sign of life, so the car does not loop through
+  restarts. `ConfigService.GetInstallSettings` names every file left out
+  (`config_problems`) and says `safe_mode`; the interface shows it (#411).
+  The start fails only when not even the built-in defaults work, e.g. with a
+  broken `CARNINE_*` override.
 - With `CARNINE_CONFIG`, drop-ins come from the `.d` directory beside that
   file; `run_wsl.sh`, for example, uses `build/wsl-dev/config.d`.
 
@@ -252,9 +266,10 @@ its values, use the page or the CLI below, and by hand only delete the file.
   TOML is replaced, and kept as `.bak` too. Values take effect at the
   next start of the backend.
 - **Never locked out:** if `99-ui.toml` makes the configuration invalid at
-  start but it is valid without it, the backend starts without the file, logs
-  a warning and reports the reason to the page. If the configuration is
-  invalid without it too, the start fails as before.
+  start, the backend starts without the file, logs a warning and reports the
+  reason to the page (`ui_drop_in_error`). Since #410 the same holds for
+  every other drop-in and for `config.toml` (see above); saving on the page
+  checks the values against what is active, files left out at start left out.
 - **Reading** (`ConfigService.GetInstallSettings`): every value with type,
   heading, label, help and choice labels, default, the value the files give
   (the default when none sets it), the file it comes from (empty for the

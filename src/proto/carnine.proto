@@ -1154,6 +1154,19 @@ message InstallSettings {
   string ui_drop_in_error = 3;
   // Where the page's values are written.
   string ui_drop_in_path = 4;
+  // Every configuration file the backend left out at start because it could
+  // not be read or made the configuration invalid (#410), 99-ui.toml
+  // included. Empty when all were used.
+  repeated ConfigProblem config_problems = 5;
+  // config.toml itself could not be used: the backend runs on its built-in
+  // defaults with the drop-ins over them (#410).
+  bool safe_mode = 6;
+}
+
+// A configuration file left out at start, and why (#410).
+message ConfigProblem {
+  string file = 1;
+  string error = 2;
 }
 
 message InstallSettingChange {
