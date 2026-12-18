@@ -17,7 +17,7 @@ power_supply = "Power supply"
 [en."reverse_gear.source"]
 label = "Source"
 help = "Where the backend reads the reverse gear from."
-choices = { none = "none", gpio = "GPIO input", demo = "Demonstration (via gRPC)" }
+choices = { none = "none", gpio = "GPIO input", can = "CAN message", demo = "Demonstration (via gRPC)" }
 
 [en."reverse_gear.gpio_chip"]
 label = "GPIO chip"
@@ -39,6 +39,34 @@ choices = { pull_up = "Pull-up (to 3.3 V)", pull_down = "Pull-down (to ground)",
 [en."reverse_gear.debounce_ms"]
 label = "Debounce"
 help = "Shorter changes are ignored. 0 turns it off."
+
+[en."reverse_gear.can_interface"]
+label = "CAN interface"
+help = "Network interface of the CAN adapter, e.g. can0."
+
+[en."reverse_gear.can_id"]
+label = "CAN ID"
+help = "Identifier of the message that carries the reverse gear, in decimal (e.g. 291 for 0x123). Depends on the car. Needed with source CAN."
+
+[en."reverse_gear.can_extended"]
+label = "Extended ID"
+help = "The identifier has 29 bits instead of 11."
+
+[en."reverse_gear.can_byte"]
+label = "Data byte"
+help = "Byte of the message (0 to 7) that holds the gear. Needed with source CAN."
+
+[en."reverse_gear.can_mask"]
+label = "Bit mask"
+help = "Bits of the data byte that count, in decimal (e.g. 1 for bit 0). Needed with source CAN."
+
+[en."reverse_gear.can_value"]
+label = "Value for engaged"
+help = "Data byte AND bit mask equal to this value: the gear is in. In decimal. Needed with source CAN."
+
+[en."reverse_gear.timeout_ms"]
+label = "Timeout"
+help = "If the message does not come for this long, the gear is unknown."
 
 [en."audio.output_card"]
 label = "Output"
@@ -79,7 +107,7 @@ power_supply = "Alimentation"
 [fr."reverse_gear.source"]
 label = "Source"
 help = "D'où le backend lit la marche arrière."
-choices = { none = "aucune", gpio = "Entrée GPIO", demo = "Démonstration (via gRPC)" }
+choices = { none = "aucune", gpio = "Entrée GPIO", can = "Message CAN", demo = "Démonstration (via gRPC)" }
 
 [fr."reverse_gear.gpio_chip"]
 label = "Puce GPIO"
@@ -101,6 +129,34 @@ choices = { pull_up = "Pull-up (vers 3,3 V)", pull_down = "Pull-down (vers la ma
 [fr."reverse_gear.debounce_ms"]
 label = "Anti-rebond"
 help = "Les changements plus courts sont ignorés. 0 le désactive."
+
+[fr."reverse_gear.can_interface"]
+label = "Interface CAN"
+help = "Interface réseau de l'adaptateur CAN, p. ex. can0."
+
+[fr."reverse_gear.can_id"]
+label = "ID CAN"
+help = "Identifiant du message portant la marche arrière, en décimal (p. ex. 291 pour 0x123). Dépend du véhicule. Nécessaire avec la source CAN."
+
+[fr."reverse_gear.can_extended"]
+label = "ID étendu"
+help = "L'identifiant a 29 bits au lieu de 11."
+
+[fr."reverse_gear.can_byte"]
+label = "Octet de données"
+help = "Octet du message (0 à 7) qui contient la marche. Nécessaire avec la source CAN."
+
+[fr."reverse_gear.can_mask"]
+label = "Masque de bits"
+help = "Bits de l'octet de données qui comptent, en décimal (p. ex. 1 pour le bit 0). Nécessaire avec la source CAN."
+
+[fr."reverse_gear.can_value"]
+label = "Valeur pour engagée"
+help = "Octet de données ET masque égal à cette valeur : la marche est engagée. En décimal. Nécessaire avec la source CAN."
+
+[fr."reverse_gear.timeout_ms"]
+label = "Délai"
+help = "Si le message n'arrive pas pendant ce temps, la marche est inconnue."
 
 [fr."audio.output_card"]
 label = "Sortie"
@@ -141,7 +197,7 @@ power_supply = "Fuente de alimentación"
 [es."reverse_gear.source"]
 label = "Origen"
 help = "De dónde lee el backend la marcha atrás."
-choices = { none = "ninguno", gpio = "Entrada GPIO", demo = "Demostración (vía gRPC)" }
+choices = { none = "ninguno", gpio = "Entrada GPIO", can = "Mensaje CAN", demo = "Demostración (vía gRPC)" }
 
 [es."reverse_gear.gpio_chip"]
 label = "Chip GPIO"
@@ -163,6 +219,34 @@ choices = { pull_up = "Pull-up (a 3,3 V)", pull_down = "Pull-down (a masa)", non
 [es."reverse_gear.debounce_ms"]
 label = "Antirrebote"
 help = "Los cambios más cortos se ignoran. 0 lo desactiva."
+
+[es."reverse_gear.can_interface"]
+label = "Interfaz CAN"
+help = "Interfaz de red del adaptador CAN, p. ej. can0."
+
+[es."reverse_gear.can_id"]
+label = "ID CAN"
+help = "Identificador del mensaje con la marcha atrás, en decimal (p. ej. 291 para 0x123). Depende del vehículo. Necesario con el origen CAN."
+
+[es."reverse_gear.can_extended"]
+label = "ID extendido"
+help = "El identificador tiene 29 bits en lugar de 11."
+
+[es."reverse_gear.can_byte"]
+label = "Byte de datos"
+help = "Byte del mensaje (0 a 7) que contiene la marcha. Necesario con el origen CAN."
+
+[es."reverse_gear.can_mask"]
+label = "Máscara de bits"
+help = "Bits del byte de datos que cuentan, en decimal (p. ej. 1 para el bit 0). Necesario con el origen CAN."
+
+[es."reverse_gear.can_value"]
+label = "Valor para puesta"
+help = "Byte de datos AND máscara igual a este valor: la marcha está puesta. En decimal. Necesario con el origen CAN."
+
+[es."reverse_gear.timeout_ms"]
+label = "Tiempo límite"
+help = "Si el mensaje no llega durante este tiempo, la marcha es desconocida."
 
 [es."audio.output_card"]
 label = "Salida"
@@ -203,7 +287,7 @@ power_supply = "Alimentatore"
 [it."reverse_gear.source"]
 label = "Sorgente"
 help = "Da dove il backend legge la retromarcia."
-choices = { none = "nessuna", gpio = "Ingresso GPIO", demo = "Dimostrazione (tramite gRPC)" }
+choices = { none = "nessuna", gpio = "Ingresso GPIO", can = "Messaggio CAN", demo = "Dimostrazione (tramite gRPC)" }
 
 [it."reverse_gear.gpio_chip"]
 label = "Chip GPIO"
@@ -225,6 +309,34 @@ choices = { pull_up = "Pull-up (verso 3,3 V)", pull_down = "Pull-down (verso mas
 [it."reverse_gear.debounce_ms"]
 label = "Antirimbalzo"
 help = "I cambi più brevi vengono ignorati. 0 lo disattiva."
+
+[it."reverse_gear.can_interface"]
+label = "Interfaccia CAN"
+help = "Interfaccia di rete dell'adattatore CAN, ad es. can0."
+
+[it."reverse_gear.can_id"]
+label = "ID CAN"
+help = "Identificatore del messaggio con la retromarcia, in decimale (ad es. 291 per 0x123). Dipende dal veicolo. Necessario con l'origine CAN."
+
+[it."reverse_gear.can_extended"]
+label = "ID esteso"
+help = "L'identificatore ha 29 bit invece di 11."
+
+[it."reverse_gear.can_byte"]
+label = "Byte di dati"
+help = "Byte del messaggio (da 0 a 7) che contiene la marcia. Necessario con l'origine CAN."
+
+[it."reverse_gear.can_mask"]
+label = "Maschera di bit"
+help = "Bit del byte di dati che contano, in decimale (ad es. 1 per il bit 0). Necessario con l'origine CAN."
+
+[it."reverse_gear.can_value"]
+label = "Valore per inserita"
+help = "Byte di dati AND maschera uguale a questo valore: la marcia è inserita. In decimale. Necessario con l'origine CAN."
+
+[it."reverse_gear.timeout_ms"]
+label = "Timeout"
+help = "Se il messaggio non arriva per questo tempo, la marcia è sconosciuta."
 
 [it."audio.output_card"]
 label = "Uscita"
@@ -265,7 +377,7 @@ power_supply = "电源"
 [zh."reverse_gear.source"]
 label = "来源"
 help = "后端从哪里读取倒挡信号。"
-choices = { none = "无", gpio = "GPIO 输入", demo = "演示（通过 gRPC）" }
+choices = { none = "无", gpio = "GPIO 输入", can = "CAN 报文", demo = "演示（通过 gRPC）" }
 
 [zh."reverse_gear.gpio_chip"]
 label = "GPIO 芯片"
@@ -287,6 +399,34 @@ choices = { pull_up = "上拉（至 3.3 V）", pull_down = "下拉（至地）",
 [zh."reverse_gear.debounce_ms"]
 label = "消抖"
 help = "更短的变化将被忽略。0 表示关闭。"
+
+[zh."reverse_gear.can_interface"]
+label = "CAN 接口"
+help = "CAN 适配器的网络接口,例如 can0。"
+
+[zh."reverse_gear.can_id"]
+label = "CAN ID"
+help = "携带倒挡信息的报文标识符,十进制(例如 0x123 为 291)。取决于车辆。来源为 CAN 时必需。"
+
+[zh."reverse_gear.can_extended"]
+label = "扩展 ID"
+help = "标识符为 29 位而不是 11 位。"
+
+[zh."reverse_gear.can_byte"]
+label = "数据字节"
+help = "报文中包含挡位的字节(0 到 7)。来源为 CAN 时必需。"
+
+[zh."reverse_gear.can_mask"]
+label = "位掩码"
+help = "数据字节中有效的位,十进制(例如位 0 为 1)。来源为 CAN 时必需。"
+
+[zh."reverse_gear.can_value"]
+label = "挂入时的值"
+help = "数据字节 AND 位掩码等于此值时,倒挡已挂入。十进制。来源为 CAN 时必需。"
+
+[zh."reverse_gear.timeout_ms"]
+label = "超时"
+help = "报文在这段时间内未到达时,挡位状态未知。"
 
 [zh."audio.output_card"]
 label = "输出"
@@ -327,7 +467,7 @@ power_supply = "電源"
 [ja."reverse_gear.source"]
 label = "入力元"
 help = "バックエンドがリバースギアを読み取る場所。"
-choices = { none = "なし", gpio = "GPIO 入力", demo = "デモ（gRPC 経由）" }
+choices = { none = "なし", gpio = "GPIO 入力", can = "CANメッセージ", demo = "デモ（gRPC 経由）" }
 
 [ja."reverse_gear.gpio_chip"]
 label = "GPIO チップ"
@@ -349,6 +489,34 @@ choices = { pull_up = "プルアップ（3.3 V へ）", pull_down = "プルダ�
 [ja."reverse_gear.debounce_ms"]
 label = "チャタリング除去"
 help = "これより短い変化は無視されます。0 で無効になります。"
+
+[ja."reverse_gear.can_interface"]
+label = "CANインターフェース"
+help = "CANアダプターのネットワークインターフェース。例: can0。"
+
+[ja."reverse_gear.can_id"]
+label = "CAN ID"
+help = "後退ギアを含むメッセージの識別子(10進数、例: 0x123は291)。車両によって異なります。ソースがCANのとき必要です。"
+
+[ja."reverse_gear.can_extended"]
+label = "拡張ID"
+help = "識別子が11ビットではなく29ビットです。"
+
+[ja."reverse_gear.can_byte"]
+label = "データバイト"
+help = "ギアが入っているメッセージのバイト(0〜7)。ソースがCANのとき必要です。"
+
+[ja."reverse_gear.can_mask"]
+label = "ビットマスク"
+help = "データバイトのうち使うビット(10進数、例: ビット0は1)。ソースがCANのとき必要です。"
+
+[ja."reverse_gear.can_value"]
+label = "入っているときの値"
+help = "データバイト AND ビットマスクがこの値と等しいとき、後退ギアが入っています。10進数。ソースがCANのとき必要です。"
+
+[ja."reverse_gear.timeout_ms"]
+label = "タイムアウト"
+help = "この時間メッセージが来ないと、ギアは不明になります。"
 
 [ja."audio.output_card"]
 label = "出力"
@@ -389,7 +557,7 @@ power_supply = "Voeding"
 [nl."reverse_gear.source"]
 label = "Bron"
 help = "Waar de backend de achteruitversnelling vandaan leest."
-choices = { none = "geen", gpio = "GPIO-ingang", demo = "Demonstratie (via gRPC)" }
+choices = { none = "geen", gpio = "GPIO-ingang", can = "CAN-bericht", demo = "Demonstratie (via gRPC)" }
 
 [nl."reverse_gear.gpio_chip"]
 label = "GPIO-chip"
@@ -411,6 +579,34 @@ choices = { pull_up = "Pull-up (naar 3,3 V)", pull_down = "Pull-down (naar massa
 [nl."reverse_gear.debounce_ms"]
 label = "Ontdenderen"
 help = "Kortere wisselingen worden genegeerd. 0 schakelt het uit."
+
+[nl."reverse_gear.can_interface"]
+label = "CAN-interface"
+help = "Netwerkinterface van de CAN-adapter, bijv. can0."
+
+[nl."reverse_gear.can_id"]
+label = "CAN-ID"
+help = "Identifier van het bericht met de achteruitversnelling, decimaal (bijv. 291 voor 0x123). Hangt af van de auto. Nodig bij bron CAN."
+
+[nl."reverse_gear.can_extended"]
+label = "Uitgebreide ID"
+help = "De identifier heeft 29 bits in plaats van 11."
+
+[nl."reverse_gear.can_byte"]
+label = "Databyte"
+help = "Byte van het bericht (0 tot 7) waarin de versnelling staat. Nodig bij bron CAN."
+
+[nl."reverse_gear.can_mask"]
+label = "Bitmasker"
+help = "Bits van de databyte die tellen, decimaal (bijv. 1 voor bit 0). Nodig bij bron CAN."
+
+[nl."reverse_gear.can_value"]
+label = "Waarde voor ingeschakeld"
+help = "Databyte AND bitmasker gelijk aan deze waarde: de versnelling staat erin. Decimaal. Nodig bij bron CAN."
+
+[nl."reverse_gear.timeout_ms"]
+label = "Time-out"
+help = "Komt het bericht zo lang niet, dan is de versnelling onbekend."
 
 [nl."audio.output_card"]
 label = "Uitgang"
@@ -451,7 +647,7 @@ power_supply = "Zasilacz"
 [pl."reverse_gear.source"]
 label = "Źródło"
 help = "Skąd backend odczytuje bieg wsteczny."
-choices = { none = "brak", gpio = "Wejście GPIO", demo = "Demonstracja (przez gRPC)" }
+choices = { none = "brak", gpio = "Wejście GPIO", can = "Komunikat CAN", demo = "Demonstracja (przez gRPC)" }
 
 [pl."reverse_gear.gpio_chip"]
 label = "Układ GPIO"
@@ -473,6 +669,34 @@ choices = { pull_up = "Pull-up (do 3,3 V)", pull_down = "Pull-down (do masy)", n
 [pl."reverse_gear.debounce_ms"]
 label = "Eliminacja drgań"
 help = "Krótsze zmiany są pomijane. 0 wyłącza tę funkcję."
+
+[pl."reverse_gear.can_interface"]
+label = "Interfejs CAN"
+help = "Interfejs sieciowy adaptera CAN, np. can0."
+
+[pl."reverse_gear.can_id"]
+label = "ID CAN"
+help = "Identyfikator komunikatu z biegiem wstecznym, dziesiętnie (np. 291 dla 0x123). Zależy od pojazdu. Wymagane przy źródle CAN."
+
+[pl."reverse_gear.can_extended"]
+label = "Rozszerzone ID"
+help = "Identyfikator ma 29 bitów zamiast 11."
+
+[pl."reverse_gear.can_byte"]
+label = "Bajt danych"
+help = "Bajt komunikatu (0 do 7), w którym jest bieg. Wymagane przy źródle CAN."
+
+[pl."reverse_gear.can_mask"]
+label = "Maska bitowa"
+help = "Bity bajtu danych, które się liczą, dziesiętnie (np. 1 dla bitu 0). Wymagane przy źródle CAN."
+
+[pl."reverse_gear.can_value"]
+label = "Wartość dla włączonego"
+help = "Bajt danych AND maska równa tej wartości: bieg jest włączony. Dziesiętnie. Wymagane przy źródle CAN."
+
+[pl."reverse_gear.timeout_ms"]
+label = "Limit czasu"
+help = "Jeśli komunikat nie przyjdzie przez ten czas, stan biegu jest nieznany."
 
 [pl."audio.output_card"]
 label = "Wyjście"
@@ -513,7 +737,7 @@ power_supply = "Tápegység"
 [hu."reverse_gear.source"]
 label = "Forrás"
 help = "Honnan olvassa a backend a hátramenetet."
-choices = { none = "nincs", gpio = "GPIO-bemenet", demo = "Bemutató (gRPC-n keresztül)" }
+choices = { none = "nincs", gpio = "GPIO-bemenet", can = "CAN-üzenet", demo = "Bemutató (gRPC-n keresztül)" }
 
 [hu."reverse_gear.gpio_chip"]
 label = "GPIO-chip"
@@ -535,6 +759,34 @@ choices = { pull_up = "Felhúzó (3,3 V-ra)", pull_down = "Lehúzó (testre)", n
 [hu."reverse_gear.debounce_ms"]
 label = "Pergésmentesítés"
 help = "A rövidebb változásokat figyelmen kívül hagyja. A 0 kikapcsolja."
+
+[hu."reverse_gear.can_interface"]
+label = "CAN-interfész"
+help = "A CAN-adapter hálózati interfésze, pl. can0."
+
+[hu."reverse_gear.can_id"]
+label = "CAN-azonosító"
+help = "A tolatófokozatot hordozó üzenet azonosítója, decimálisan (pl. 291 a 0x123-hoz). Járműfüggő. CAN forrásnál szükséges."
+
+[hu."reverse_gear.can_extended"]
+label = "Kiterjesztett azonosító"
+help = "Az azonosító 29 bites 11 helyett."
+
+[hu."reverse_gear.can_byte"]
+label = "Adatbájt"
+help = "Az üzenet bájtja (0–7), amelyben a fokozat áll. CAN forrásnál szükséges."
+
+[hu."reverse_gear.can_mask"]
+label = "Bitmaszk"
+help = "Az adatbájt számító bitjei, decimálisan (pl. 1 a 0. bithez). CAN forrásnál szükséges."
+
+[hu."reverse_gear.can_value"]
+label = "Érték bekapcsolt állapothoz"
+help = "Ha az adatbájt ÉS a bitmaszk egyenlő ezzel az értékkel, a tolatófokozat be van kapcsolva. Decimálisan. CAN forrásnál szükséges."
+
+[hu."reverse_gear.timeout_ms"]
+label = "Időkorlát"
+help = "Ha ennyi ideig nem jön üzenet, a fokozat ismeretlen."
 
 [hu."audio.output_card"]
 label = "Kimenet"
@@ -575,7 +827,7 @@ power_supply = "Güç kaynağı"
 [tr."reverse_gear.source"]
 label = "Kaynak"
 help = "Arka uç geri vitesi nereden okur."
-choices = { none = "yok", gpio = "GPIO girişi", demo = "Gösterim (gRPC üzerinden)" }
+choices = { none = "yok", gpio = "GPIO girişi", can = "CAN mesajı", demo = "Gösterim (gRPC üzerinden)" }
 
 [tr."reverse_gear.gpio_chip"]
 label = "GPIO yongası"
@@ -597,6 +849,34 @@ choices = { pull_up = "Pull-up (3,3 V'a)", pull_down = "Pull-down (şaseye)", no
 [tr."reverse_gear.debounce_ms"]
 label = "Sıçrama giderme"
 help = "Daha kısa değişiklikler dikkate alınmaz. 0 kapatır."
+
+[tr."reverse_gear.can_interface"]
+label = "CAN arayüzü"
+help = "CAN adaptörünün ağ arayüzü, ör. can0."
+
+[tr."reverse_gear.can_id"]
+label = "CAN kimliği"
+help = "Geri vitesi taşıyan mesajın kimliği, ondalık (ör. 0x123 için 291). Araca bağlıdır. CAN kaynağında gerekli."
+
+[tr."reverse_gear.can_extended"]
+label = "Genişletilmiş kimlik"
+help = "Kimlik 11 yerine 29 bittir."
+
+[tr."reverse_gear.can_byte"]
+label = "Veri baytı"
+help = "Vitesin bulunduğu mesaj baytı (0–7). CAN kaynağında gerekli."
+
+[tr."reverse_gear.can_mask"]
+label = "Bit maskesi"
+help = "Veri baytının sayılan bitleri, ondalık (ör. bit 0 için 1). CAN kaynağında gerekli."
+
+[tr."reverse_gear.can_value"]
+label = "Takılı değeri"
+help = "Veri baytı AND bit maskesi bu değere eşitse geri vites takılıdır. Ondalık. CAN kaynağında gerekli."
+
+[tr."reverse_gear.timeout_ms"]
+label = "Zaman aşımı"
+help = "Mesaj bu kadar süre gelmezse vites durumu bilinmez."
 
 [tr."audio.output_card"]
 label = "Çıkış"
@@ -637,7 +917,7 @@ power_supply = "Fonte de alimentação"
 [pt."reverse_gear.source"]
 label = "Origem"
 help = "De onde o backend lê a marcha-atrás."
-choices = { none = "nenhuma", gpio = "Entrada GPIO", demo = "Demonstração (via gRPC)" }
+choices = { none = "nenhuma", gpio = "Entrada GPIO", can = "Mensagem CAN", demo = "Demonstração (via gRPC)" }
 
 [pt."reverse_gear.gpio_chip"]
 label = "Chip GPIO"
@@ -659,6 +939,34 @@ choices = { pull_up = "Pull-up (para 3,3 V)", pull_down = "Pull-down (para a mas
 [pt."reverse_gear.debounce_ms"]
 label = "Anti-ressalto"
 help = "Mudanças mais curtas são ignoradas. 0 desativa."
+
+[pt."reverse_gear.can_interface"]
+label = "Interface CAN"
+help = "Interface de rede do adaptador CAN, p. ex. can0."
+
+[pt."reverse_gear.can_id"]
+label = "ID CAN"
+help = "Identificador da mensagem com a marcha-atrás, em decimal (p. ex. 291 para 0x123). Depende do veículo. Necessário com a origem CAN."
+
+[pt."reverse_gear.can_extended"]
+label = "ID estendido"
+help = "O identificador tem 29 bits em vez de 11."
+
+[pt."reverse_gear.can_byte"]
+label = "Byte de dados"
+help = "Byte da mensagem (0 a 7) que contém a marcha. Necessário com a origem CAN."
+
+[pt."reverse_gear.can_mask"]
+label = "Máscara de bits"
+help = "Bits do byte de dados que contam, em decimal (p. ex. 1 para o bit 0). Necessário com a origem CAN."
+
+[pt."reverse_gear.can_value"]
+label = "Valor para engatada"
+help = "Byte de dados AND máscara igual a este valor: a marcha está engatada. Em decimal. Necessário com a origem CAN."
+
+[pt."reverse_gear.timeout_ms"]
+label = "Tempo limite"
+help = "Se a mensagem não chegar durante este tempo, a marcha é desconhecida."
 
 [pt."audio.output_card"]
 label = "Saída"
@@ -699,7 +1007,7 @@ power_supply = "Napájecí zdroj"
 [cs."reverse_gear.source"]
 label = "Zdroj"
 help = "Odkud backend čte zpátečku."
-choices = { none = "žádný", gpio = "Vstup GPIO", demo = "Ukázka (přes gRPC)" }
+choices = { none = "žádný", gpio = "Vstup GPIO", can = "Zpráva CAN", demo = "Ukázka (přes gRPC)" }
 
 [cs."reverse_gear.gpio_chip"]
 label = "Čip GPIO"
@@ -721,6 +1029,34 @@ choices = { pull_up = "Pull-up (na 3,3 V)", pull_down = "Pull-down (na kostru)",
 [cs."reverse_gear.debounce_ms"]
 label = "Odstranění zákmitů"
 help = "Kratší změny se nevnímají. 0 funkci vypne."
+
+[cs."reverse_gear.can_interface"]
+label = "Rozhraní CAN"
+help = "Síťové rozhraní adaptéru CAN, např. can0."
+
+[cs."reverse_gear.can_id"]
+label = "CAN ID"
+help = "Identifikátor zprávy se zpátečkou, desítkově (např. 291 pro 0x123). Závisí na vozidle. Nutné se zdrojem CAN."
+
+[cs."reverse_gear.can_extended"]
+label = "Rozšířené ID"
+help = "Identifikátor má 29 bitů místo 11."
+
+[cs."reverse_gear.can_byte"]
+label = "Datový bajt"
+help = "Bajt zprávy (0 až 7), ve kterém je zpátečka. Nutné se zdrojem CAN."
+
+[cs."reverse_gear.can_mask"]
+label = "Bitová maska"
+help = "Bity datového bajtu, které se počítají, desítkově (např. 1 pro bit 0). Nutné se zdrojem CAN."
+
+[cs."reverse_gear.can_value"]
+label = "Hodnota pro zařazeno"
+help = "Datový bajt AND bitová maska rovná této hodnotě: zpátečka je zařazena. Desítkově. Nutné se zdrojem CAN."
+
+[cs."reverse_gear.timeout_ms"]
+label = "Časový limit"
+help = "Pokud zpráva tak dlouho nepřijde, stav zpátečky je neznámý."
 
 [cs."audio.output_card"]
 label = "Výstup"
@@ -761,7 +1097,7 @@ power_supply = "Strömförsörjning"
 [sv."reverse_gear.source"]
 label = "Källa"
 help = "Var backend läser backväxeln ifrån."
-choices = { none = "ingen", gpio = "GPIO-ingång", demo = "Demonstration (via gRPC)" }
+choices = { none = "ingen", gpio = "GPIO-ingång", can = "CAN-meddelande", demo = "Demonstration (via gRPC)" }
 
 [sv."reverse_gear.gpio_chip"]
 label = "GPIO-krets"
@@ -783,6 +1119,34 @@ choices = { pull_up = "Pull-up (till 3,3 V)", pull_down = "Pull-down (till jord)
 [sv."reverse_gear.debounce_ms"]
 label = "Avstudsning"
 help = "Kortare ändringar ignoreras. 0 stänger av det."
+
+[sv."reverse_gear.can_interface"]
+label = "CAN-gränssnitt"
+help = "Nätverksgränssnitt för CAN-adaptern, t.ex. can0."
+
+[sv."reverse_gear.can_id"]
+label = "CAN-ID"
+help = "Id för meddelandet med backväxeln, decimalt (t.ex. 291 för 0x123). Beror på bilen. Krävs med källan CAN."
+
+[sv."reverse_gear.can_extended"]
+label = "Utökat ID"
+help = "Id:t har 29 bitar i stället för 11."
+
+[sv."reverse_gear.can_byte"]
+label = "Databyte"
+help = "Byte i meddelandet (0 till 7) som innehåller växeln. Krävs med källan CAN."
+
+[sv."reverse_gear.can_mask"]
+label = "Bitmask"
+help = "De bitar i databyten som räknas, decimalt (t.ex. 1 för bit 0). Krävs med källan CAN."
+
+[sv."reverse_gear.can_value"]
+label = "Värde för ilagd"
+help = "Databyte AND bitmask lika med detta värde: växeln är ilagd. Decimalt. Krävs med källan CAN."
+
+[sv."reverse_gear.timeout_ms"]
+label = "Tidsgräns"
+help = "Kommer meddelandet inte på så länge är växeln okänd."
 
 [sv."audio.output_card"]
 label = "Utgång"
@@ -823,7 +1187,7 @@ power_supply = "Strømforsyning"
 [da."reverse_gear.source"]
 label = "Kilde"
 help = "Hvor backend læser bakgearet fra."
-choices = { none = "ingen", gpio = "GPIO-indgang", demo = "Demonstration (via gRPC)" }
+choices = { none = "ingen", gpio = "GPIO-indgang", can = "CAN-besked", demo = "Demonstration (via gRPC)" }
 
 [da."reverse_gear.gpio_chip"]
 label = "GPIO-chip"
@@ -845,6 +1209,34 @@ choices = { pull_up = "Pull-up (til 3,3 V)", pull_down = "Pull-down (til stel)",
 [da."reverse_gear.debounce_ms"]
 label = "Afprelning"
 help = "Kortere skift ignoreres. 0 slår det fra."
+
+[da."reverse_gear.can_interface"]
+label = "CAN-interface"
+help = "Netværksinterface for CAN-adapteren, f.eks. can0."
+
+[da."reverse_gear.can_id"]
+label = "CAN-ID"
+help = "Id for beskeden med bakgearet, decimalt (f.eks. 291 for 0x123). Afhænger af bilen. Nødvendig med kilden CAN."
+
+[da."reverse_gear.can_extended"]
+label = "Udvidet ID"
+help = "Id'et har 29 bit i stedet for 11."
+
+[da."reverse_gear.can_byte"]
+label = "Databyte"
+help = "Byte i beskeden (0 til 7), som indeholder gearet. Nødvendig med kilden CAN."
+
+[da."reverse_gear.can_mask"]
+label = "Bitmaske"
+help = "De bit i databyten, der tæller, decimalt (f.eks. 1 for bit 0). Nødvendig med kilden CAN."
+
+[da."reverse_gear.can_value"]
+label = "Værdi for i gear"
+help = "Databyte AND bitmaske lig med denne værdi: gearet er i. Decimalt. Nødvendig med kilden CAN."
+
+[da."reverse_gear.timeout_ms"]
+label = "Tidsgrænse"
+help = "Kommer beskeden ikke så længe, er gearet ukendt."
 
 [da."audio.output_card"]
 label = "Udgang"

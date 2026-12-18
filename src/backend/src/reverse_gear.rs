@@ -2,8 +2,9 @@
 //!
 //! The source is set in `[reverse_gear]`: a GPIO input (e.g. an optocoupler
 //! on the reversing light pulling the line to ground), a demo source set over
-//! gRPC for WSL and the trade fair, or nothing. CAN follows with the CAN
-//! adapter. The frontend sees the same status for every source.
+//! gRPC for WSL and the trade fair, a bit field of a CAN message
+//! (`reverse_gear_can`), or nothing. The frontend sees the same status for
+//! every source.
 
 use std::io;
 use std::path::PathBuf;
@@ -15,7 +16,8 @@ use tracing::{info, warn};
 
 use crate::config::{GpioBias, ReverseGearConfig, ReverseGearSource};
 
-/// How long the GPIO thread waits before it tries to open the line again.
+/// How long the GPIO and CAN threads wait before they try to open the line
+/// or the interface again.
 pub const RETRY_INTERVAL: Duration = Duration::from_secs(5);
 
 /// How long one wait for an edge lasts; bounds how late a stop is noticed.
@@ -33,7 +35,7 @@ pub enum Gear {
 }
 
 impl Gear {
-    fn from_active(active: bool) -> Self {
+    pub(crate) fn from_active(active: bool) -> Self {
         if active {
             Gear::In
         } else {
@@ -105,7 +107,7 @@ impl ReverseGearHub {
     }
 
     /// The source read `gear`; wakes subscribers and logs only on a change.
-    fn set_gear(&self, gear: Gear) {
+    pub(crate) fn set_gear(&self, gear: Gear) {
         self.sender.send_if_modified(|status| {
             if status.gear == gear {
                 return false;
@@ -218,9 +220,13 @@ pub fn linux_input_opener() -> InputOpener {
     })
 }
 
-/// Starts the source `[reverse_gear]` names. GPIO reads in a thread of its
-/// own; demo and none need nothing.
+/// Starts the source `[reverse_gear]` names. GPIO and CAN read in a thread
+/// of their own; demo and none need nothing.
 pub fn spawn(hub: ReverseGearHub, config: &ReverseGearConfig) {
+    if let Some(settings) = crate::reverse_gear_can::CanSettings::from_config(config) {
+        crate::reverse_gear_can::spawn(hub, settings);
+        return;
+    }
     let Some(settings) = LineSettings::from_config(config) else {
         if config.source != ReverseGearSource::None {
             info!(source = ?config.source, "reverse gear source ready");
@@ -463,6 +469,7 @@ mod tests {
             gpio_line: Some(6),
             active_low: false,
             bias: GpioBias::PullDown,
+            ..ReverseGearConfig::default()
         };
         let expected = LineSettings {
             chip: PathBuf::from("/dev/gpiochip4"),
