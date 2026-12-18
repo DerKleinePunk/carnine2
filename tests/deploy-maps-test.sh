@@ -24,7 +24,7 @@ setup() {
     cat > "$tree/fake-ssh" <<EOF
 #!/bin/sh
 case "\$2" in
-    df*) echo "\${FAKE_FREE:-100000000}"; i=0; while [ "\$i" -lt "\${FAKE_OLD:-4}" ]; do echo 0; i=\$((i + 1)); done; exit 0 ;;
+    "sudo df"*) echo "\${FAKE_FREE:-100000000}"; i=0; while [ "\$i" -lt "\${FAKE_OLD:-4}" ]; do echo 0; i=\$((i + 1)); done; exit 0 ;;
 esac
 echo "ssh \$*" >> "$tree/ssh.log"
 if [ "\$2" = bash ]; then

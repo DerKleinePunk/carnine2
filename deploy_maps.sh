@@ -111,8 +111,9 @@ for entry in "${FILES[@]}"; do
   sizes+=("$(stat -c %s "${entry%=*}")")
   targets+=("${entry#*=}")
 done
-# One number per line: the free bytes, then the size of each old file.
-mapfile -t answer < <("$SSH" "$TARGET" "df -B1 --output=avail /var/lib/carnine/maps | tail -n 1 | tr -d ' '
+# One number per line: the free bytes, then the size of each old file. Both
+# with sudo: /var/lib/carnine is 0750 carnine:carnine on the image.
+mapfile -t answer < <("$SSH" "$TARGET" "sudo df -B1 --output=avail /var/lib/carnine/maps | tail -n 1 | tr -d ' '
   for file in ${targets[*]}; do sudo stat -c %s \"\$file\" 2>/dev/null || echo 0; done")
 if [[ "${#answer[@]}" -ne $((${#targets[@]} + 1)) ]]; then
   echo "ERROR: could not read the free space on $TARGET" >&2
