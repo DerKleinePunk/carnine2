@@ -1046,6 +1046,24 @@ impl MediaServiceImpl {
         });
     }
 
+    /// [`Self::restore_resume_state`] for the start (#355): a resume state
+    /// that cannot be restored is logged and the backend starts with what it
+    /// has, rather than ending `run()` and failing the same way after every
+    /// restart by systemd. The state stays: a cause such as a missing audio
+    /// output may be gone at the next start. Returns whether it worked.
+    fn restore_resume_state_at_start(&self) -> bool {
+        match self.restore_resume_state() {
+            Ok(()) => true,
+            Err(error) => {
+                warn!(
+                    error = format!("{error:#}"),
+                    "resume state not restored; the backend starts without it"
+                );
+                false
+            }
+        }
+    }
+
     fn restore_resume_state(&self) -> anyhow::Result<()> {
         let database = database::Database::open(&self.database_path)?;
         let Some(state) = database.load_resume_state()? else {
@@ -2599,7 +2617,7 @@ async fn run() -> Result<()> {
         &audio_output,
     ));
     audio_volume.start();
-    media_service.restore_resume_state()?;
+    media_service.restore_resume_state_at_start();
     media_service.spawn_resume_saver();
     if configuration.media.rescan_on_start {
         media_service.spawn_start_scan();
@@ -5101,6 +5119,124 @@ mod tests {
             .await
             .expect_err("already removed");
         assert_eq!(unknown.code(), tonic::Code::NotFound);
+        let _ = std::fs::remove_file(database_path);
+    }
+
+    // #355: removing the last entry of the loaded playlist kept its id in the
+    // player and so in the resume state. The next start then failed with
+    // "playlist has no playable entries" and systemd restarted the backend
+    // for good.
+    #[tokio::test]
+    async fn emptying_the_loaded_playlist_leaves_nothing_to_restore() {
+        let (service, database_path, playlist_id, entries) =
+            service_with_two_track_playlist("playlist-emptied");
+        load_two_track_playlist(&service, playlist_id, entries);
+
+        for entry in entries {
+            service
+                .remove_playlist_entry(Request::new(RemovePlaylistEntryRequest {
+                    entry_id: entry as u64,
+                }))
+                .await
+                .expect("remove should work");
+        }
+
+        assert_eq!(service.player.state(), "stopped");
+        assert_eq!(service.player.playlist_id(), None);
+        service
+            .save_resume_state()
+            .expect("resume state should save");
+        let last = database::Database::open(&database_path)
+            .unwrap()
+            .load_resume_state()
+            .unwrap()
+            .unwrap();
+        assert_eq!(last.playlist_id, None);
+        let restarted = MediaServiceImpl::with_player(
+            MediaPlayer::with_engine(Box::new(FakeAudioEngine)),
+            database_path.clone(),
+            Vec::new(),
+            Vec::new(),
+            "restore_paused".to_string(),
+            PathBuf::from("/tmp/carnine-covers"),
+        );
+        restarted
+            .restore_resume_state()
+            .expect("an emptied playlist must not fail the start");
+        assert_eq!(restarted.player.media_path(), "");
+        let _ = std::fs::remove_file(database_path);
+    }
+
+    // #355: whatever makes the restore fail (a playlist emptied before the
+    // fix above, a track that cannot start with auto-play), the backend
+    // starts with what it has instead of ending run() in a restart loop.
+    #[test]
+    fn a_resume_state_that_cannot_be_restored_does_not_stop_the_start() {
+        let (service, database_path, playlist_id, entries) =
+            service_with_two_track_playlist("restore-fails");
+        load_two_track_playlist(&service, playlist_id, entries);
+        service
+            .save_resume_state()
+            .expect("resume state should save");
+        let database = database::Database::open(&database_path).unwrap();
+        for entry in entries {
+            database.remove_playlist_entry(entry).unwrap();
+        }
+        drop(database);
+        let restarted = || {
+            MediaServiceImpl::with_player(
+                MediaPlayer::with_engine(Box::new(FakeAudioEngine)),
+                database_path.clone(),
+                Vec::new(),
+                Vec::new(),
+                "restore_paused".to_string(),
+                PathBuf::from("/tmp/carnine-covers"),
+            )
+        };
+        assert!(
+            restarted().restore_resume_state().is_err(),
+            "the restore itself still reports the problem"
+        );
+
+        let started = restarted();
+        assert!(!started.restore_resume_state_at_start());
+        assert_eq!(started.player.state(), "stopped");
+        assert_eq!(started.player.media_path(), "");
+        let _ = std::fs::remove_file(database_path);
+    }
+
+    struct FailingAudioEngine;
+
+    impl AudioEngine for FailingAudioEngine {
+        fn start(&self, _input_path: &str) -> Result<Box<dyn Playback>> {
+            anyhow::bail!("no audio output available")
+        }
+    }
+
+    // #355, way 3: with auto-play a track that cannot start at boot (no audio
+    // output yet, file gone) was fatal. The playlist stays loaded, paused, so
+    // a touch on play tries again.
+    #[test]
+    fn auto_play_that_cannot_start_leaves_the_playlist_paused() {
+        let (service, database_path, playlist_id, entries) =
+            service_with_two_track_playlist("auto-play-fails");
+        load_two_track_playlist(&service, playlist_id, entries);
+        service
+            .save_resume_state()
+            .expect("resume state should save");
+        let started = MediaServiceImpl::with_player(
+            MediaPlayer::with_engine(Box::new(FailingAudioEngine)),
+            database_path.clone(),
+            Vec::new(),
+            Vec::new(),
+            "auto-play".to_string(),
+            PathBuf::from("/tmp/carnine-covers"),
+        );
+
+        assert!(!started.restore_resume_state_at_start());
+        assert_ne!(started.player.state(), "playing");
+        assert_eq!(started.player.playlist_id(), Some(playlist_id));
+        assert_eq!(started.player.media_path(), "/music/chapter-0.mp3");
         let _ = std::fs::remove_file(database_path);
     }
 

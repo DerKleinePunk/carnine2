@@ -960,6 +960,15 @@ impl MediaPlayer {
             queue.remove(removed);
             queue.len()
         };
+        if queue_len == 0 {
+            // Nothing of the playlist is left to come back to (#355): with
+            // its id kept, the resume state named an empty playlist and the
+            // next start failed on it.
+            *self
+                .playlist_id
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        }
         let current = *self
             .queue_index
             .lock()

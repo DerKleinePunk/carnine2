@@ -26,6 +26,9 @@ supported_formats = ["mp3", "flac", "ogg"]
 # true reads the folders once in the background at every start (#286). Off
 # in the car: the library stays in the database and USB imports read new music.
 rescan_on_start = false
+# What comes back at start: "restore_paused" (the last track, paused at its
+# place), "auto-play" (the same, playing) or "start-last-title" (paused at its
+# start). Any other value is refused at start (#355).
 resume_mode = "restore_paused"
 cover_cache_dir = "/var/lib/carnine/covers"
 
