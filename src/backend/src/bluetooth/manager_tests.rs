@@ -52,6 +52,14 @@ impl FakeBluez {
         });
     }
 
+    fn set_connected(&self, address: &str, connected: bool) {
+        self.state()
+            .devices
+            .iter_mut()
+            .filter(|device| device.address == address)
+            .for_each(|device| device.connected = connected);
+    }
+
     fn calls(&self) -> Vec<String> {
         self.state().calls.clone()
     }
@@ -723,6 +731,109 @@ async fn connected_phones_are_reported_and_remembered() {
     assert!(events.contains(&BluetoothEvent::DeviceDisconnected {
         device: "A55".into()
     }));
+}
+
+impl Rig {
+    async fn shown(&self) -> Option<String> {
+        self.handle.status().await.unwrap().connected_device
+    }
+
+    fn last_saved(&self) -> Option<String> {
+        self.saved
+            .lock()
+            .unwrap()
+            .last()
+            .and_then(|saved| saved.last_device.clone())
+    }
+
+    async fn phone_comes(&self, address: &str) {
+        self.fake.set_connected(address, true);
+        self.signal(BluezSignal::Connected {
+            address: address.into(),
+        })
+        .await;
+    }
+
+    async fn phone_goes(&self, address: &str) {
+        self.fake.set_connected(address, false);
+        self.signal(BluezSignal::Disconnected {
+            address: address.into(),
+        })
+        .await;
+    }
+}
+
+/// #365: two paired phones, the second leaves; the first one still plays
+/// and is shown and remembered again.
+#[tokio::test(start_paused = true)]
+async fn a_second_phone_leaving_shows_the_first_again() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Pixel", true);
+    rig.phone_comes(PHONE).await;
+    rig.phone_comes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("Pixel"));
+    assert_eq!(rig.last_saved().as_deref(), Some(OTHER));
+    rig.drain();
+
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("A55"));
+    assert_eq!(rig.last_saved().as_deref(), Some(PHONE));
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::DeviceDisconnected {
+                device: "Pixel".into()
+            },
+            BluetoothEvent::DeviceConnected {
+                device: "A55".into()
+            },
+        ]
+    );
+}
+
+/// #365: the phone not shown leaving changes nothing on the screen.
+#[tokio::test(start_paused = true)]
+async fn a_phone_not_shown_leaving_keeps_the_shown_one() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Pixel", true);
+    rig.phone_comes(PHONE).await;
+    rig.phone_comes(OTHER).await;
+    rig.drain();
+
+    rig.phone_goes(PHONE).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("Pixel"));
+    assert_eq!(rig.last_saved().as_deref(), Some(OTHER));
+    assert_eq!(rig.drain(), []);
+}
+
+/// #365: a device BlueZ knows but that is not paired sets nothing.
+#[tokio::test(start_paused = true)]
+async fn a_device_that_is_not_paired_is_no_connected_phone() {
+    let mut rig = rig().await;
+    rig.fake.add_device(OTHER, "Fremd", false);
+    let saves = rig.saved.lock().unwrap().len();
+    rig.phone_comes(OTHER).await;
+    assert_eq!(rig.shown().await, None);
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.drain(), []);
+    assert_eq!(rig.saved.lock().unwrap().len(), saves, "nothing saved");
+}
+
+/// #365: a stranger does not replace the phone shown.
+#[tokio::test(start_paused = true)]
+async fn a_device_that_is_not_paired_does_not_replace_the_phone() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Fremd", false);
+    rig.phone_comes(PHONE).await;
+    rig.drain();
+    rig.phone_comes(OTHER).await;
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("A55"));
+    assert_eq!(rig.last_saved().as_deref(), Some(PHONE));
+    assert_eq!(rig.drain(), []);
 }
 
 #[tokio::test(start_paused = true)]
