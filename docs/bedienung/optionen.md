@@ -331,7 +331,11 @@ Oben auf der Seite steht „Markierte Werte gelten erst nach einem Neustart des
 Geräts.“, solange ein Wert auf einen Neustart wartet. Einen Neustart-Knopf hat
 die Seite nicht. Hat das Backend `99-ui.toml` beim Start weggelassen, weil die
 Konfiguration damit ungültig gewesen wäre, steht oben rot „Einbau-Einstellungen
-ungültig, vorige Fassung aktiv“ mit dem Grund.
+ungültig, vorige Fassung aktiv“ mit dem Grund. Andere Dateien in
+`/etc/carnine/config.d/` lässt das Backend genauso weg, wenn sie fehlerhaft
+sind, und startet ohne sie; ist `/etc/carnine/config.toml` selbst unbrauchbar,
+läuft es mit den eingebauten Grundwerten. Das steht im Log des Backends, die
+Oberfläche zeigt es noch nicht (#411).
 
 **Verlassen mit ungespeicherten Änderungen:** Der Zurück-Pfeil und ein Tipp im
 Seitenmenü fragen „Änderungen verwerfen?“. **Abbrechen** bleibt auf der Seite,

@@ -33,7 +33,7 @@ What the backend does when a part fails, as built:
 - **Music files**: a track ffmpeg cannot decode (missing, broken, stick not mounted) is reported as a player error with its path and skipped; after one full round of failures in a row (one try with repeat-track) the player stops instead of looping; Play or any other command tries again. A broken announcement file ends like a finished one, so the music comes back (#404)
 - **Resume state**: if restoring the last playlist fails at start, the backend logs it and starts without it; the state is kept for the next start (#401). Auto-play that cannot start leaves the playlist loaded and paused
 - **Database migration**: each schema step runs in one transaction, so a power cut during an update leaves the last complete version (#403)
-- **Configuration**: a `99-ui.toml` from the expert page that would not start the backend is left out at start, so the car PC still comes up (the rest of the configuration still has to be valid). One exception to "a wrong configuration does not start": an unknown `[media] resume_mode` falls back to `restore_paused` with a warning (#402, Michael 2026-12-18), because in the car a refused start would end in a restart loop
+- **Configuration** (#410): a wrong file does not stop the start, because in the car a refused start ends in a restart loop until the power supply cuts the Pi. A drop-in that cannot be read or makes the configuration invalid is left out and the backend starts with the others; if `config.toml` itself cannot be used, it runs on its built-in defaults with the drop-ins over them (safe mode). Each file left out is in the log and in `GetInstallSettings`; the start fails only when not even the built-in defaults work. An unknown `[media] resume_mode` is not even a wrong file: it falls back to `restore_paused` with a warning (#402). See [8.6](#a-wrong-file-at-start) and [07](07-deployment.md#configuration-and-drop-ins)
 - **Frontend gRPC calls**: retries in fixed steps (for `ReportUiReady`: 250 ms, 500 ms, 1 s, then every 2 s); streams are opened again after a backend restart
 - **Power interruptions**: state that must survive (playlists, resume, settings) is in SQLite; the hard power loss itself is a risk (11)
 - **CAN Bus**: only the reverse gear is read so far (above); telemetry is planned
@@ -85,7 +85,7 @@ What the backend does when a part fails, as built:
 ## 8.6 Configuration Management
 
 ### Configuration Sources
-- **Static Config**: Compiled-in defaults for hardware-specific settings
+- **Static Config**: the backend is built with `resources/config/carnine.toml` compiled in; it is used only when `config.toml` cannot be (safe mode, below)
 - **Runtime Config**: TOML file at `/etc/carnine/config.toml` for the installation values (set once per car), followed by the drop-ins in `/etc/carnine/config.d/*.toml` in name order. `99-ui.toml` (expert page) and `30-exit-password.toml` are written by the backend
 - **Driver settings**: kept in SQLite, not in TOML: camera (`camera_settings`), switches and sliders (`control_state`), Bluetooth on/off (`bluetooth_state`), voice and lane display (`navigation_state`), page and language (`ui_state`). The volume has its own state file
 - **Repository Template**: `resources/config/carnine.toml` and `resources/config/config.d/` are the versioned examples and image-install source
@@ -96,15 +96,22 @@ What the backend does when a part fails, as built:
 - **Driver settings**: at once; each service saves its own and applies it
 - **Feature Flags**: Runtime toggles for experimental features (none exist yet)
 
+### A wrong file at start
+- The files are read one by one (#410): all together when the result is valid; otherwise each drop-in in name order as long as the configuration stays valid with it. A file left out gets another try once the others are in, in case it needs a later one.
+- `config.toml` unusable: the built-in defaults take its place, the drop-ins go over them the same way (**safe mode**).
+- The log names each file left out with the reason (`configuration drop-in left out: ...`, `configuration file unusable, running on the built-in defaults ...`). `ConfigService.GetInstallSettings` carries them as `config_problems` and `safe_mode`; the expert page already shows a `99-ui.toml` left out, the global notice for all others follows with #411.
+- The start fails only when not even the built-in defaults give a valid configuration, e.g. with a broken `CARNINE_*` override.
+
 ### UI Configuration Changes
 - The Flutter UI never writes `/etc/carnine/config.toml` directly.
 - The expert page reads the installation values with
 	`ConfigService.GetInstallSettings` (schema, value, source, "waits for a
 	restart") and saves them with `SaveInstallSettings` (#138).
-- `SaveInstallSettings` needs the exit password, checks the whole configuration
-	with the new values and writes nothing when it would not start
-	(`INVALID_ARGUMENT`). Otherwise it writes `config.d/99-ui.toml` and keeps the
-	previous file as `99-ui.toml.bak`. The values take effect when the backend
+- `SaveInstallSettings` needs the exit password, checks the new values on top
+	of the configuration that is active (files left out at start stay left out)
+	and writes nothing when the result would be invalid (`INVALID_ARGUMENT`).
+	Otherwise it writes `config.d/99-ui.toml` and keeps the previous file as
+	`99-ui.toml.bak`. The values take effect when the backend
 	starts again.
 - `SystemService.SetExitPassword` writes `config.d/30-exit-password.toml` and
 	applies at once.

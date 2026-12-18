@@ -125,7 +125,11 @@ printf '[bluetooth]\nname = "carnine-jeep"\n' | sudo tee /etc/carnine/config.d/5
 sudo systemctl restart carnine-backend
 ```
 
-Der Name darf nicht leer sein, höchstens 248 Bytes. Gekoppelte Handys bleiben
+Der Name darf nicht leer sein, höchstens 248 Bytes. Ist er es doch, lässt das
+Backend die ganze Datei beim Start weg und behält den Namen aus den übrigen
+Dateien, sonst **carnine**; im Log steht `configuration drop-in left out` mit
+dem Grund. Das gilt für jede Datei in `/etc/carnine/config.d/`: Eine
+fehlerhafte Datei hält den Start nicht auf. Gekoppelte Handys bleiben
 gekoppelt; am Handy steht der alte Name, bis es neu verbindet oder neu sucht.
 
 ### Fester Name im Router

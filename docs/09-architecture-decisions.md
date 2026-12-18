@@ -229,6 +229,13 @@ stands today:
   `config.d/99-ui.toml` and keeps the previous file as `99-ui.toml.bak`. The
   values take effect when the backend starts again; there is no hot reload.
   A `99-ui.toml` that would not start the backend is left out at start.
+- Since #410 (2026-12-18) no file stops the start any more: a wrong drop-in
+  is left out, an unusable `config.toml` is replaced by the built-in
+  defaults (safe mode), and both are logged and reported by
+  `GetInstallSettings`. The start fails only when not even the built-in
+  defaults work. The consequence above ("errors halt startup") holds only
+  for that last case and for `SaveInstallSettings`, which still refuses an
+  invalid result.
 - *Driver settings* (camera, voice, controls, Bluetooth, page and language)
   are not TOML; each service saves them in SQLite (ADR-004).
 - The exit password is written by `SystemService.SetExitPassword` to
@@ -1820,6 +1827,8 @@ empty the sections its message did not carry.
   start; otherwise it writes `config.d/99-ui.toml` and keeps the previous
   file as `.bak`. The values take effect at the next start.
 - A `99-ui.toml` that would not start the backend is left out at start.
+  Since #410 every other drop-in is treated the same way, and an unusable
+  `config.toml` gives way to the built-in defaults (see ADR-007).
 - `UpdateConfiguration` is removed.
 - The exit password ("Exit" and the expert page) is kept as an Argon2id hash;
   a changed one goes into `config.d/30-exit-password.toml`.

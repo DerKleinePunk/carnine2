@@ -49,10 +49,25 @@ the media page.
   Just Works, PIN and passkey entry are refused by the agent; the image
   also refuses Just Works re-pairing (`JustWorksRepairing = never`). The
   link key stays authenticated (P-256, Secure Connections).
-- One request at a time; a second phone asking meanwhile is refused.
+- One request at a time; a second phone asking meanwhile is refused, also
+  after the code was confirmed on the screen.
+- A code confirmed on the screen is kept with its phone (#366). If the
+  window ends while that pairing is still in flight, it is held once for
+  up to 30 s, then the request fails with `Timeout`. Only that phone is set
+  trusted (three tries); if trusting fails for good, the phone is removed
+  and the pairing is reported as `Cancelled`. Another device that BlueZ reports as
+  paired during the window is removed.
+- The agent is registered fresh for each window: a registration left over
+  (adapter gone with the window open, unregistering failed, or
+  `RegisterAgent` through but `RequestDefaultAgent` failed) is dropped
+  first, so it no longer blocks every later window with `AlreadyExists`
+  (#367).
 - A paired phone is set trusted and remembered as the last phone, which is
   connected again at start. Services are authorized only for paired phones
   and only A2DP and AVRCP (UUIDs 110b, 110c, 110d, 110e).
+- Only a paired phone counts as connected (#365). A phone that leaves
+  changes the screen only if it is the one shown; then a paired phone
+  still connected takes its place on the screen and as the last phone.
 - At `max_paired_devices` (5) the window does not open
   (`RESOURCE_EXHAUSTED`); one has to be removed first.
 - Every BlueZ call has its own limit (5 s, reconnecting 15 s). Without an
