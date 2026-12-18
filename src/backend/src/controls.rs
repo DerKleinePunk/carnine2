@@ -414,6 +414,14 @@ impl Control {
     }
 
     /// The value without a saved one: off, but the backlight starts bright.
+    /// The PWM channel a PWM control drives.
+    fn pwm_key(&self) -> Option<PwmKey> {
+        match &self.binding {
+            Binding::Pwm { chip, channel, .. } => Some((chip.clone(), *channel)),
+            _ => None,
+        }
+    }
+
     fn off_value(&self) -> Value {
         match self.kind {
             Kind::Switch => Value::On(false),
@@ -529,11 +537,18 @@ pub fn linux_pwm_opener() -> PwmOpener {
     })
 }
 
-/// One PWM channel in use: its driver while it can be driven.
+/// One PWM channel in use: its driver while it can be driven. It has its
+/// own lock, held for a whole change of the channel, so a fan kick or an
+/// export that waits for udev holds up no one else (#370).
 struct PwmOutput {
     channel: Option<Box<dyn PwmChannel>>,
-    available: bool,
     missing_reported: bool,
+}
+
+type PwmSlot = Arc<Mutex<PwmOutput>>;
+
+fn lock_slot(slot: &PwmSlot) -> std::sync::MutexGuard<'_, PwmOutput> {
+    slot.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 type PwmKey = (PathBuf, u32);
@@ -740,10 +755,12 @@ struct Inner {
     controls: Vec<Control>,
     states: Vec<ControlState>,
     chips: HashMap<ChipKey, Mcp23017>,
-    pwm_outputs: HashMap<PwmKey, PwmOutput>,
+    pwm_outputs: HashMap<PwmKey, PwmSlot>,
+    /// Which PWM channels are driven; kept here, not in the channel's
+    /// lock, so the availability is known without waiting for a channel.
+    pwm_available: HashMap<PwmKey, bool>,
     opener: BusOpener,
     reset_opener: ResetOpener,
-    pwm_opener: PwmOpener,
     database_path: Option<PathBuf>,
     /// Set by [`ControlHub::shut_down`]: nothing touches a chip after it, so
     /// the retry every few seconds cannot lift the reset again.
@@ -770,8 +787,15 @@ struct Inner {
 
 /// Keeps the state of every control and drives the chips. Clients read the
 /// list, subscribe to changes and set values through it.
+///
+/// Lock order: a PWM channel's lock before the hub's, never the other way.
+/// Readers take neither: they get the controls (fixed after the start) and
+/// a copy of the states that every release of the hub's lock refreshes.
 pub struct ControlHub {
     inner: Mutex<Inner>,
+    controls: Vec<Control>,
+    view: Mutex<Vec<ControlState>>,
+    pwm_opener: PwmOpener,
     changes: broadcast::Sender<ControlState>,
 }
 
@@ -779,8 +803,39 @@ impl std::fmt::Debug for ControlHub {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ControlHub")
-            .field("states", &self.lock().states)
+            .field("states", &self.states())
             .finish_non_exhaustive()
+    }
+}
+
+/// The hub's lock; on release it copies the states for the readers.
+struct HubGuard<'a> {
+    inner: std::sync::MutexGuard<'a, Inner>,
+    view: &'a Mutex<Vec<ControlState>>,
+}
+
+impl std::ops::Deref for HubGuard<'_> {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.inner
+    }
+}
+
+impl std::ops::DerefMut for HubGuard<'_> {
+    fn deref_mut(&mut self) -> &mut Inner {
+        &mut self.inner
+    }
+}
+
+impl Drop for HubGuard<'_> {
+    fn drop(&mut self) {
+        let mut view = self
+            .view
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if *view != self.inner.states {
+            view.clone_from(&self.inner.states);
+        }
     }
 }
 
@@ -889,7 +944,8 @@ impl ControlHub {
                 }
             }
         }
-        let mut pwm_outputs: HashMap<PwmKey, PwmOutput> = HashMap::new();
+        let mut pwm_outputs: HashMap<PwmKey, PwmSlot> = HashMap::new();
+        let mut pwm_available: HashMap<PwmKey, bool> = HashMap::new();
         for control in &controls {
             if let Binding::Pwm { chip, channel, .. } = &control.binding {
                 if pwm_outputs.contains_key(&(chip.clone(), *channel)) {
@@ -897,24 +953,27 @@ impl ControlHub {
                 }
                 pwm_outputs.insert(
                     (chip.clone(), *channel),
-                    PwmOutput {
+                    Arc::new(Mutex::new(PwmOutput {
                         channel: None,
-                        available: false,
                         missing_reported: false,
-                    },
+                    })),
                 );
+                pwm_available.insert((chip.clone(), *channel), false);
             }
         }
         let (changes, _) = broadcast::channel(64);
         let hub = Self {
+            view: Mutex::new(states.clone()),
+            controls: controls.clone(),
+            pwm_opener,
             inner: Mutex::new(Inner {
                 controls,
                 states,
                 chips,
                 pwm_outputs,
+                pwm_available,
                 opener,
                 reset_opener,
-                pwm_opener,
                 database_path,
                 shutting_down: false,
                 boosting: false,
@@ -935,17 +994,21 @@ impl ControlHub {
             for key in keys {
                 Self::bring_up(&mut inner, &key);
             }
-            Self::bring_up_pwm(&mut inner);
             Self::refresh_availability(&mut inner);
-            info!(controls = inner.controls.len(), "controls ready");
         }
+        hub.bring_up_pwm();
+        info!(controls = hub.controls.len(), "controls ready");
         hub
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    fn lock(&self) -> HubGuard<'_> {
+        HubGuard {
+            inner: self
+                .inner
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            view: &self.view,
+        }
     }
 
     fn bring_up(inner: &mut Inner, key: &ChipKey) -> bool {
@@ -977,38 +1040,66 @@ impl ControlHub {
     }
 
     /// Opens the PWM channels that are not driven yet and puts the current
-    /// value on them, a fan with its start-up kick.
-    fn bring_up_pwm(inner: &mut Inner) {
-        for index in 0..inner.controls.len() {
-            let Binding::Pwm { chip, channel, .. } = &inner.controls[index].binding else {
-                continue;
+    /// value on them, a fan with its start-up kick. Each channel is driven
+    /// with only its own lock held.
+    fn bring_up_pwm(&self) {
+        let pending: Vec<(usize, PwmKey, PwmSlot)> = {
+            let inner = self.lock();
+            inner
+                .controls
+                .iter()
+                .enumerate()
+                .filter_map(|(index, control)| {
+                    let key = control.pwm_key()?;
+                    let slot = Arc::clone(&inner.pwm_outputs[&key]);
+                    Some((index, key, slot))
+                })
+                .filter(|(_, key, _)| !inner.pwm_available[key])
+                .collect()
+        };
+        for (index, key, slot) in pending {
+            let control = &self.controls[index];
+            let mut output = lock_slot(&slot);
+            let value = {
+                let inner = self.lock();
+                if inner.shutting_down {
+                    return;
+                }
+                if inner.pwm_available[&key] {
+                    continue;
+                }
+                inner.states[index].value
             };
-            let key = (chip.clone(), *channel);
-            if inner
-                .pwm_outputs
-                .get(&key)
-                .is_some_and(|output| output.available)
-            {
-                continue;
-            }
-            let control = inner.controls[index].clone();
-            let value = inner.states[index].value;
-            let off = control.off_value();
-            if let Err(error) = Self::drive_pwm(inner, &control, off, value) {
-                let output = inner.pwm_outputs.get_mut(&key).expect("known channel");
+            let result = Self::drive_pwm(
+                &self.pwm_opener,
+                &mut output,
+                false,
+                control,
+                control.off_value(),
+                value,
+            );
+            let mut inner = self.lock();
+            Self::note_pwm(&mut inner, control, &key, result.is_ok());
+            if let Err(error) = result {
                 if !output.missing_reported {
                     warn!(id = %control.id, chip = %key.0.display(), channel = key.1, error = %error, "PWM channel cannot be driven");
                     output.missing_reported = true;
                 }
             }
+            for state in Self::refresh_availability(&mut inner) {
+                let _ = self.changes.send(state);
+            }
         }
     }
 
     /// Puts `value` on the PWM channel of `control`, opening it first if
-    /// needed; from off to on a kick at full duty comes first. Marks the
-    /// channel available or not.
+    /// needed; from off to on a kick at full duty comes first. Called with
+    /// the channel's lock only: opening may wait for udev and the kick
+    /// sleeps.
     fn drive_pwm(
-        inner: &mut Inner,
+        opener: &PwmOpener,
+        output: &mut PwmOutput,
+        available: bool,
         control: &Control,
         previous: Value,
         value: Value,
@@ -1025,22 +1116,14 @@ impl ControlHub {
         else {
             return Ok(());
         };
-        let Inner {
-            pwm_outputs,
-            pwm_opener,
-            ..
-        } = inner;
-        let output = pwm_outputs
-            .get_mut(&(chip.clone(), *channel))
-            .expect("known channel");
         let result = (|| {
             if output.channel.is_none() {
-                output.channel = Some(pwm_opener(chip, *channel)?);
+                output.channel = Some(opener(chip, *channel)?);
             }
             let driver = output.channel.as_mut().expect("just opened");
             let duty = pwm_duty_ns(value, *period_ns, *min_level, *off_at_zero);
-            let was_off = !output.available
-                || pwm_duty_ns(previous, *period_ns, *min_level, *off_at_zero) == 0;
+            let was_off =
+                !available || pwm_duty_ns(previous, *period_ns, *min_level, *off_at_zero) == 0;
             if duty > 0 && was_off && !kick.is_zero() {
                 driver.apply(*period_ns, *period_ns)?;
                 std::thread::sleep(*kick);
@@ -1048,19 +1131,18 @@ impl ControlHub {
             driver.apply(*period_ns, duty)
         })();
         match &result {
-            Ok(()) => {
-                if !output.available {
-                    info!(id = %control.id, chip = %chip.display(), channel, "PWM channel driven");
-                }
-                output.available = true;
-                output.missing_reported = false;
-            }
-            Err(_) => {
-                output.available = false;
-                output.channel = None;
-            }
+            Ok(()) => output.missing_reported = false,
+            Err(_) => output.channel = None,
         }
         result
+    }
+
+    /// Notes whether the channel of `control` could be driven.
+    fn note_pwm(inner: &mut Inner, control: &Control, key: &PwmKey, driven: bool) {
+        let was = inner.pwm_available.insert(key.clone(), driven);
+        if driven && was != Some(true) {
+            info!(id = %control.id, chip = %key.0.display(), channel = key.1, "PWM channel driven");
+        }
     }
 
     /// Sets `available` of every state from its chip; returns the states
@@ -1075,9 +1157,10 @@ impl ControlHub {
                     .get(&(bus.clone(), *address))
                     .is_some_and(|chip| chip.available),
                 Binding::Pwm { chip, channel, .. } => inner
-                    .pwm_outputs
+                    .pwm_available
                     .get(&(chip.clone(), *channel))
-                    .is_some_and(|output| output.available),
+                    .copied()
+                    .unwrap_or(false),
                 Binding::Mqtt { .. } => inner.mqtt_connected,
                 // Available while the device says so, before its first
                 // report too: the page shows the last known value meanwhile
@@ -1099,17 +1182,21 @@ impl ControlHub {
     }
 
     pub fn controls(&self) -> Vec<Control> {
-        self.lock().controls.clone()
+        self.controls.clone()
     }
 
     pub fn states(&self) -> Vec<ControlState> {
-        self.lock().states.clone()
+        self.view
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
     }
 
     /// The state of one control, `None` for an unknown id.
     pub fn state(&self, id: &str) -> Option<ControlState> {
-        self.lock()
-            .states
+        self.view
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
             .iter()
             .find(|state| state.id == id)
             .cloned()
@@ -1150,16 +1237,18 @@ impl ControlHub {
             }
         }
 
+        if let Some(key) = control.pwm_key() {
+            let slot = Arc::clone(&inner.pwm_outputs[&key]);
+            drop(inner);
+            return self.set_pwm(index, &control, &key, &slot, value);
+        }
+
         // While the CPU is overheated a boosted control stays at full; what
         // is set now is its own value for afterwards.
         if inner.boosting && control.boost {
-            inner.normal.insert(id.to_owned(), value);
-            Self::save(&inner, id, value);
-            info!(id, ?value, "control set for after the overheat boost");
-            let state = inner.states[index].clone();
-            let _ = self.changes.send(state.clone());
-            return Ok(state);
+            return Ok(self.set_aside(&mut inner, index, value));
         }
+        inner.normal.remove(id);
 
         self.put_on_hardware(&mut inner, index, value)?;
         // A discovered device with a state topic switches when it says so,
@@ -1172,6 +1261,77 @@ impl ControlHub {
         {
             info!(id, ?value, "control sent, waiting for the device's report");
             return Ok(inner.states[index].clone());
+        }
+        let state = ControlState {
+            id: id.to_owned(),
+            value,
+            available: true,
+        };
+        inner.states[index] = state.clone();
+        Self::save(&inner, id, value);
+        info!(id, ?value, "control set");
+        let _ = self.changes.send(state.clone());
+        Ok(state)
+    }
+
+    /// Keeps `value` as the own value of a boosted control while the CPU
+    /// is overheated; the control stays at full.
+    fn set_aside(&self, inner: &mut Inner, index: usize, value: Value) -> ControlState {
+        let id = inner.controls[index].id.clone();
+        inner.normal.insert(id.clone(), value);
+        Self::save(inner, &id, value);
+        info!(id, ?value, "control set for after the overheat boost");
+        let state = inner.states[index].clone();
+        let _ = self.changes.send(state.clone());
+        state
+    }
+
+    /// [`ControlHub::set`] for a PWM control: the channel's lock for the
+    /// whole change, the hub's only before and after driving it.
+    fn set_pwm(
+        &self,
+        index: usize,
+        control: &Control,
+        key: &PwmKey,
+        slot: &PwmSlot,
+        value: Value,
+    ) -> Result<ControlState, SetError> {
+        let id = control.id.as_str();
+        let mut output = lock_slot(slot);
+        let (previous, available) = {
+            let mut inner = self.lock();
+            if inner.shutting_down {
+                return Err(SetError::Unavailable(
+                    "the backend is shutting down".to_owned(),
+                ));
+            }
+            if inner.boosting && control.boost {
+                return Ok(self.set_aside(&mut inner, index, value));
+            }
+            inner.normal.remove(id);
+            (inner.states[index].value, inner.pwm_available[key])
+        };
+        let result = Self::drive_pwm(
+            &self.pwm_opener,
+            &mut output,
+            available,
+            control,
+            previous,
+            value,
+        );
+        let mut inner = self.lock();
+        Self::note_pwm(&mut inner, control, key, result.is_ok());
+        if let Err(error) = result {
+            warn!(id, error = %error, "setting a control failed");
+            for state in Self::refresh_availability(&mut inner) {
+                let _ = self.changes.send(state);
+            }
+            return Err(SetError::Unavailable(error.to_string()));
+        }
+        for state in Self::refresh_availability(&mut inner) {
+            if state.id != id {
+                let _ = self.changes.send(state);
+            }
         }
         let state = ControlState {
             id: id.to_owned(),
@@ -1279,21 +1439,8 @@ impl ControlHub {
             }
         }
 
-        if matches!(control.binding, Binding::Pwm { .. }) {
-            let previous = inner.states[index].value;
-            if let Err(error) = Self::drive_pwm(inner, &control, previous, value) {
-                warn!(id, error = %error, "setting a control failed");
-                for state in Self::refresh_availability(inner) {
-                    let _ = self.changes.send(state);
-                }
-                return Err(SetError::Unavailable(error.to_string()));
-            }
-            for state in Self::refresh_availability(inner) {
-                if state.id != id {
-                    let _ = self.changes.send(state);
-                }
-            }
-        }
+        // PWM controls go through set_pwm and boost_pwm: no hub lock
+        // while their channel is driven.
         Ok(())
     }
 
@@ -1558,41 +1705,87 @@ impl ControlHub {
     /// aside; off, each goes back to its own value. Nothing of it is saved,
     /// so a restart during the warning starts from the own value.
     pub fn set_overheated(&self, overheated: bool) {
-        let mut inner = self.lock();
-        if inner.shutting_down || inner.boosting == overheated {
-            return;
-        }
-        inner.boosting = overheated;
-        if overheated {
-            warn!("CPU overheated: boosting the controls with boost_on_overheat");
-        } else {
-            info!("CPU cooled down: boosted controls back to their own values");
-        }
-        for index in 0..inner.controls.len() {
-            let control = inner.controls[index].clone();
-            if !control.boost {
-                continue;
+        let boosted: Vec<usize> = {
+            let mut inner = self.lock();
+            if inner.shutting_down || inner.boosting == overheated {
+                return;
             }
-            let target = if overheated {
-                let own = inner.states[index].value;
-                inner.normal.insert(control.id.clone(), own);
-                match control.kind {
-                    Kind::Switch => Value::On(true),
-                    Kind::Slider => Value::Level(LEVEL_MAX),
-                }
+            inner.boosting = overheated;
+            if overheated {
+                warn!("CPU overheated: boosting the controls with boost_on_overheat");
             } else {
-                inner
-                    .normal
-                    .remove(&control.id)
-                    .unwrap_or(inner.states[index].value)
-            };
-            // A chip that does not answer keeps the old value in the state,
-            // so its retry puts back what the state says.
-            if self.put_on_hardware(&mut inner, index, target).is_ok() {
-                inner.states[index].value = target;
-                info!(id = %control.id, value = ?target, "control follows the CPU temperature");
-                let _ = self.changes.send(inner.states[index].clone());
+                info!("CPU cooled down: boosted controls back to their own values");
             }
+            (0..inner.controls.len())
+                .filter(|&index| inner.controls[index].boost)
+                .collect()
+        };
+        // One control at a time; a PWM channel under its own lock (#370).
+        for index in boosted {
+            let control = &self.controls[index];
+            let Some(key) = control.pwm_key() else {
+                let mut inner = self.lock();
+                if inner.shutting_down || inner.boosting != overheated {
+                    return;
+                }
+                let target = Self::boost_target(&mut inner, index, overheated);
+                // A chip that does not answer keeps the old value in the
+                // state, so its retry puts back what the state says.
+                if self.put_on_hardware(&mut inner, index, target).is_ok() {
+                    inner.states[index].value = target;
+                    info!(id = %control.id, value = ?target, "control follows the CPU temperature");
+                    let _ = self.changes.send(inner.states[index].clone());
+                }
+                continue;
+            };
+            let slot = Arc::clone(&self.lock().pwm_outputs[&key]);
+            let mut output = lock_slot(&slot);
+            let (previous, target, available) = {
+                let mut inner = self.lock();
+                if inner.shutting_down || inner.boosting != overheated {
+                    return;
+                }
+                let target = Self::boost_target(&mut inner, index, overheated);
+                (inner.states[index].value, target, inner.pwm_available[&key])
+            };
+            let result = Self::drive_pwm(
+                &self.pwm_opener,
+                &mut output,
+                available,
+                control,
+                previous,
+                target,
+            );
+            let mut inner = self.lock();
+            Self::note_pwm(&mut inner, control, &key, result.is_ok());
+            match result {
+                Ok(()) => {
+                    inner.states[index].value = target;
+                    info!(id = %control.id, value = ?target, "control follows the CPU temperature");
+                    let _ = self.changes.send(inner.states[index].clone());
+                }
+                Err(error) => warn!(id = %control.id, error = %error, "setting a control failed"),
+            }
+            for state in Self::refresh_availability(&mut inner) {
+                let _ = self.changes.send(state);
+            }
+        }
+    }
+
+    /// The value of boosted control `index` on an overheat change: full on
+    /// (keeping its own value aside, unless one is set aside already), its
+    /// own value on cooling down.
+    fn boost_target(inner: &mut Inner, index: usize, overheated: bool) -> Value {
+        let id = inner.controls[index].id.clone();
+        let current = inner.states[index].value;
+        if overheated {
+            inner.normal.entry(id).or_insert(current);
+            match inner.controls[index].kind {
+                Kind::Switch => Value::On(true),
+                Kind::Slider => Value::Level(LEVEL_MAX),
+            }
+        } else {
+            inner.normal.remove(&id).unwrap_or(current)
         }
     }
 
@@ -1600,33 +1793,38 @@ impl ControlHub {
     /// its outputs off, and stops the PWM outputs that go off on exit (not
     /// the backlight), before the backend exits.
     pub fn shut_down(&self) {
-        let mut inner = self.lock();
-        inner.shutting_down = true;
-        let stop: Vec<PwmKey> = inner
-            .controls
-            .iter()
-            .filter_map(|control| match &control.binding {
-                Binding::Pwm {
-                    chip,
-                    channel,
-                    off_on_exit: true,
-                    ..
-                } => Some((chip.clone(), *channel)),
-                _ => None,
-            })
-            .collect();
-        for key in stop {
-            if let Some(driver) = inner
-                .pwm_outputs
-                .get_mut(&key)
-                .and_then(|output| output.channel.as_mut())
-            {
+        let stop: Vec<(PwmKey, PwmSlot)> = {
+            let mut inner = self.lock();
+            inner.shutting_down = true;
+            inner
+                .controls
+                .iter()
+                .filter_map(|control| match &control.binding {
+                    Binding::Pwm {
+                        chip,
+                        channel,
+                        off_on_exit: true,
+                        ..
+                    } => {
+                        let key = (chip.clone(), *channel);
+                        let slot = Arc::clone(&inner.pwm_outputs[&key]);
+                        Some((key, slot))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        // Waits for a change in progress on the channel, a kick included;
+        // none starts after `shutting_down`.
+        for (key, slot) in stop {
+            if let Some(driver) = lock_slot(&slot).channel.as_mut() {
                 match driver.disable() {
                     Ok(()) => info!(chip = %key.0.display(), channel = key.1, "PWM output stopped"),
                     Err(error) => warn!(error = %error, "stopping a PWM output failed"),
                 }
             }
         }
+        let mut inner = self.lock();
         for (key, chip) in inner.chips.iter_mut() {
             if let Some(reset_line) = chip.reset_line.as_mut() {
                 match reset_line.set(false) {
@@ -1665,10 +1863,11 @@ impl ControlHub {
         for key in keys {
             Self::bring_up(&mut inner, &key);
         }
-        Self::bring_up_pwm(&mut inner);
         for state in Self::refresh_availability(&mut inner) {
             let _ = self.changes.send(state);
         }
+        drop(inner);
+        self.bring_up_pwm();
     }
 
     /// Reads back the directions of an answering chip: lost → set up again
@@ -1931,6 +2130,11 @@ mod tests {
         events: Vec<(u32, Option<(u64, u64)>)>,
         broken: bool,
         opened: usize,
+        /// How long opening waits, like an export whose files udev has
+        /// not handed over yet.
+        open_delay: std::time::Duration,
+        /// Opening has started (set before the wait).
+        opening: bool,
     }
 
     struct FakePwm {
@@ -1958,6 +2162,12 @@ mod tests {
         let log = Arc::clone(log);
         Box::new(move |chip, channel| {
             assert_eq!(chip, Path::new(DEFAULT_PWM_CHIP));
+            let delay = {
+                let mut guard = log.lock().unwrap();
+                guard.opening = true;
+                guard.open_delay
+            };
+            std::thread::sleep(delay);
             let mut guard = log.lock().unwrap();
             if guard.broken {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "no pwmchip0"));
@@ -2085,6 +2295,140 @@ mod tests {
         );
         hub.set("case_fan", Value::Level(0)).unwrap();
         assert_eq!(pwm_events(&log), [(0, Some((FAN_PERIOD, 0)))]);
+    }
+
+    /// Waits until `ready` says so, at most 5 s.
+    fn wait_for(ready: impl Fn() -> bool) {
+        let started = std::time::Instant::now();
+        while !ready() {
+            assert!(started.elapsed() < std::time::Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// Calls `f` and says whether it came back quickly (#370).
+    fn quick<T>(f: impl FnOnce() -> T) -> T {
+        let started = std::time::Instant::now();
+        let result = f();
+        let took = started.elapsed();
+        assert!(
+            took < std::time::Duration::from_millis(500),
+            "took {took:?}"
+        );
+        result
+    }
+
+    #[test]
+    fn a_fan_kick_holds_up_neither_readers_nor_other_controls() {
+        let log = Arc::new(StdMutex::new(PwmLog::default()));
+        let lamp = entry("lamp", "switch", "demo", None);
+        let hub = Arc::new(pwm_hub(&[fan(30, 1500), lamp], &log));
+        pwm_events(&log);
+        let setter = {
+            let hub = Arc::clone(&hub);
+            std::thread::spawn(move || hub.set("case_fan", Value::Level(50)))
+        };
+        // The kick (full duty) is on, the level follows after 1.5 s.
+        wait_for(|| !log.lock().unwrap().events.is_empty());
+
+        assert_eq!(quick(|| hub.states()).len(), 2);
+        assert_eq!(quick(|| hub.controls()).len(), 2);
+        assert!(quick(|| hub.state("case_fan")).is_some());
+        quick(|| hub.set("lamp", Value::On(true))).unwrap();
+
+        assert_eq!(setter.join().unwrap().unwrap().value, Value::Level(50));
+        assert_eq!(hub.state("case_fan").unwrap().value, Value::Level(50));
+        assert_eq!(
+            pwm_events(&log),
+            [
+                (0, Some((FAN_PERIOD, FAN_PERIOD))),
+                (0, Some((FAN_PERIOD, 6_500_000))),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_slow_pwm_export_does_not_hold_up_readers() {
+        let log = Arc::new(StdMutex::new(PwmLog {
+            broken: true,
+            ..PwmLog::default()
+        }));
+        let hub = Arc::new(pwm_hub(&[fan(0, 0)], &log));
+        {
+            let mut guard = log.lock().unwrap();
+            guard.broken = false;
+            guard.opening = false;
+            guard.open_delay = std::time::Duration::from_millis(1500);
+        }
+        let retry = {
+            let hub = Arc::clone(&hub);
+            std::thread::spawn(move || hub.retry_unavailable())
+        };
+        wait_for(|| log.lock().unwrap().opening);
+
+        assert!(!quick(|| hub.states())[0].available);
+        retry.join().unwrap();
+        assert!(hub.states()[0].available);
+    }
+
+    #[test]
+    fn shutting_down_during_a_kick_stops_the_fan_after_it() {
+        let log = Arc::new(StdMutex::new(PwmLog::default()));
+        let hub = Arc::new(pwm_hub(&[fan(30, 300)], &log));
+        pwm_events(&log);
+        let setter = {
+            let hub = Arc::clone(&hub);
+            std::thread::spawn(move || hub.set("case_fan", Value::Level(50)))
+        };
+        wait_for(|| !log.lock().unwrap().events.is_empty());
+        hub.shut_down();
+        setter.join().unwrap().unwrap();
+        assert_eq!(
+            pwm_events(&log),
+            [
+                (0, Some((FAN_PERIOD, FAN_PERIOD))),
+                (0, Some((FAN_PERIOD, 6_500_000))),
+                (0, None),
+            ],
+            "the stop comes last"
+        );
+        assert!(hub.set("case_fan", Value::Level(80)).is_err());
+    }
+
+    #[test]
+    fn an_overheat_during_a_kick_boosts_after_it_and_keeps_the_new_own_value() {
+        let log = Arc::new(StdMutex::new(PwmLog::default()));
+        let hub = Arc::new(pwm_hub(
+            &[ControlConfig {
+                boost_on_overheat: Some(true),
+                ..fan(30, 300)
+            }],
+            &log,
+        ));
+        pwm_events(&log);
+        let setter = {
+            let hub = Arc::clone(&hub);
+            std::thread::spawn(move || hub.set("case_fan", Value::Level(50)))
+        };
+        wait_for(|| !log.lock().unwrap().events.is_empty());
+        hub.set_overheated(true);
+        setter.join().unwrap().unwrap();
+        assert_eq!(hub.state("case_fan").unwrap().value, Value::Level(100));
+        hub.set_overheated(false);
+        assert_eq!(
+            hub.state("case_fan").unwrap().value,
+            Value::Level(50),
+            "back to what was set during the kick"
+        );
+        assert_eq!(
+            pwm_events(&log),
+            [
+                (0, Some((FAN_PERIOD, FAN_PERIOD))),
+                (0, Some((FAN_PERIOD, 6_500_000))),
+                (0, Some((FAN_PERIOD, FAN_PERIOD))),
+                (0, Some((FAN_PERIOD, 6_500_000))),
+            ]
+        );
     }
 
     #[test]
