@@ -36,6 +36,7 @@ This directory contains the architecture documentation of the project, structure
 27. [26 – Spoken Turn Announcements](26-turn-announcements.md) – offline voice (sherpa-onnx), `[voice]`, flow and measurements
 28. [27 – BIGTREETECH Pi2](27-bigtreetech-pi2.md) – runs from the packages on Armbian, not tested regularly
 29. [28 – Music from the Phone](28-music-from-phone.md) – Bluetooth pairing with code comparison, A2DP through the mixer, AVRCP, `[bluetooth]`
+30. [29 – Deployment Notes](29-deployment-notes.md) – measurements, history and background for 07 (cameras, audio, AC-3, maps, WLAN)
 
 ## User Guide
 
