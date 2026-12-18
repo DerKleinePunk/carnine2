@@ -356,6 +356,12 @@ First control commands:
 - `Previous`
 
 `Stop` ends audio output and sets the current track back to the start.
+Commands that stop one track and start another run one after the other
+(#356): two quick Next commands move on two tracks and leave one playback.
+A track that cannot be decoded is reported (`PlayerError` with its path) and
+skipped; after one full round of such failures the player stops (#404).
+Play or any other command, and a track that plays to its end, start the
+count again.
 In the first version `Previous` always went to the previous queue entry.
 As of v0.9.4: from 3 s of playing time the UI's Back button calls
 `RestartCurrentTrack`, also on the first track and on a single track.
@@ -376,6 +382,12 @@ shuffle. The resume mode is in the configuration
 - `restore_paused` (default): restore the playlist and stay paused
 - `auto-play`: restore the playlist and play automatically
 - `start-last-title`: restore the playlist and start at the beginning of the last track
+
+Any other value is logged as a warning at start and works like
+`restore_paused` (#402). A restore that fails at start (e.g. no audio output)
+is not fatal: the backend starts without it and keeps the saved state for
+the next start (#401). Removing the last entry of the loaded playlist also
+clears the active playlist, so no empty playlist is saved as resume state.
 
 The queue without an active playlist is not saved permanently. Since v0.9.4,
 however, the resume state remembers the path of a single track that played

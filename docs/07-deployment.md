@@ -350,6 +350,9 @@ stays open with a hint and a second **Confirm** tries again.
 The media database (`[media] database_path`, by default
 `/var/lib/carnine/media.sqlite3`) has schema **18** (0.24.0). A newer backend
 migrates an older file on its first start; nothing is to be done by hand.
+Each step runs in one transaction with its version entry (#403), so a power
+cut during the migration leaves the last complete version, and the next
+start goes on from there.
 There is no way back: an older backend refuses a newer file ("database schema
 version … is newer than supported version …"), 0.23.0 for example refuses
 the file 0.24.0 has migrated. Before an update of a device whose library,
@@ -576,6 +579,16 @@ between receivers is configuration:
 The service runs with the supplementary group `dialout`, which owns
 `ttyACM*`/`ttyUSB*`. A receiver that is unplugged or not there yet is not an
 error: the backend logs it and retries every 3 seconds.
+
+**Losing the fix** (#406): the position counts as lost, and the position
+stream reports `FIX_STATE_NO_FIX` without a location, when
+
+- the receiver reports no fix (an RMC with status `V`, as many send without
+  a fix),
+- the reading ends (receiver unplugged), or
+- no RMC arrives for 5 s (a hung receiver whose device is still there).
+
+The replay is not affected. How the map shows it is #381 (frontend).
 
 Receivers with old firmware report a date 1024 weeks (19.6 years) too early,
 the GPS week-number rollover; the one tested on 2026-09-25 said 2007-02-09.

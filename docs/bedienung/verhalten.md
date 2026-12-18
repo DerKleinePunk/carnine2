@@ -27,6 +27,13 @@ Backend-Konfiguration:
 | `start-last-title` | letzter Titel, von vorn |
 | `auto-play` | spielt sofort weiter |
 
+Ein anderer Wert wirkt wie `restore_paused`; das Backend schreibt dann eine
+Warnung ins Log. Lässt sich die letzte Playlist beim Start nicht laden (zum
+Beispiel weil sie geleert wurde), startet das Gerät trotzdem, ohne Musik;
+beim nächsten Start versucht es die Playlist wieder. Kann nur der Titel nicht
+starten (bei `auto-play`, etwa weil der Tonausgang noch fehlt), steht die
+Playlist pausiert da, und **Wiedergabe** versucht es erneut.
+
 Der Neustart der Oberfläche allein (Optionen → System → **Neustart**) lässt
 die Wiedergabe unberührt. **Beenden** ist der Wartungsmodus: Die Oberfläche
 bleibt aus, bis sie jemand von Hand startet (siehe [Optionen](optionen.md#system)).

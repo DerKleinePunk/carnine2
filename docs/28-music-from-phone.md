@@ -92,7 +92,8 @@ the media page.
 
 - **The last one started wins.** The phone starting pauses the own music
   where it is; it does not come back on its own when the phone stops.
-- Playing or resuming the own music stops the phone's sound and sends the
+- Playing or resuming the own music, also Next, Previous, a queue entry or
+  starting the track again (#357), stops the phone's sound and sends the
   phone **Stop** over AVRCP (not Pause: Spotify ignored Pause and sent sound
   again after about 15 s). Spotify then stays silent but still shows
   "playing"; known, left as it is (Michael 2026-12-04).
