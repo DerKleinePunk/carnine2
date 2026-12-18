@@ -249,8 +249,7 @@ fn reverse_gear_to_proto(status: &reverse_gear::ReverseGearStatus) -> ReverseGea
         ReverseGearSource::None => ReverseGearSourceKind::ReverseGearSourceNone,
         ReverseGearSource::Gpio => ReverseGearSourceKind::ReverseGearSourceGpio,
         ReverseGearSource::Demo => ReverseGearSourceKind::ReverseGearSourceDemo,
-        // Refused by Config::validate; never running.
-        ReverseGearSource::Can => ReverseGearSourceKind::ReverseGearSourceUnspecified,
+        ReverseGearSource::Can => ReverseGearSourceKind::ReverseGearSourceCan,
     };
     let gear = match status.gear {
         reverse_gear::Gear::Unknown => ReverseGear::Unknown,
@@ -3028,6 +3027,40 @@ mod tests {
         assert!(response.into_inner().success);
         // The amplifier on Rel3 waits for this.
         assert!(service.power_supply.ui_reported());
+    }
+
+    #[test]
+    fn every_reverse_gear_source_has_its_own_proto_kind() {
+        use crate::carnine::ReverseGearSourceKind;
+        use crate::config::ReverseGearSource;
+        // CAN runs since #137 and must not show as "unspecified".
+        for (source, kind) in [
+            (
+                ReverseGearSource::None,
+                ReverseGearSourceKind::ReverseGearSourceNone,
+            ),
+            (
+                ReverseGearSource::Gpio,
+                ReverseGearSourceKind::ReverseGearSourceGpio,
+            ),
+            (
+                ReverseGearSource::Demo,
+                ReverseGearSourceKind::ReverseGearSourceDemo,
+            ),
+            (
+                ReverseGearSource::Can,
+                ReverseGearSourceKind::ReverseGearSourceCan,
+            ),
+        ] {
+            let status = super::reverse_gear::ReverseGearStatus {
+                source,
+                gear: super::reverse_gear::Gear::Unknown,
+                changed_at_unix_ms: 0,
+            };
+            let proto = super::reverse_gear_to_proto(&status);
+            assert_eq!(proto.source(), kind, "{source:?}");
+            assert_eq!(proto.configured, source != ReverseGearSource::None);
+        }
     }
 
     #[tokio::test]

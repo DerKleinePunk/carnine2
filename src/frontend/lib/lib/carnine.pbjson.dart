@@ -78,6 +78,7 @@ const ReverseGearSourceKind$json = {
     {'1': 'REVERSE_GEAR_SOURCE_NONE', '2': 1},
     {'1': 'REVERSE_GEAR_SOURCE_GPIO', '2': 2},
     {'1': 'REVERSE_GEAR_SOURCE_DEMO', '2': 3},
+    {'1': 'REVERSE_GEAR_SOURCE_CAN', '2': 4},
   ],
 };
 
@@ -85,7 +86,8 @@ const ReverseGearSourceKind$json = {
 final $typed_data.Uint8List reverseGearSourceKindDescriptor = $convert.base64Decode(
     'ChVSZXZlcnNlR2VhclNvdXJjZUtpbmQSIwofUkVWRVJTRV9HRUFSX1NPVVJDRV9VTlNQRUNJRk'
     'lFRBAAEhwKGFJFVkVSU0VfR0VBUl9TT1VSQ0VfTk9ORRABEhwKGFJFVkVSU0VfR0VBUl9TT1VS'
-    'Q0VfR1BJTxACEhwKGFJFVkVSU0VfR0VBUl9TT1VSQ0VfREVNTxAD');
+    'Q0VfR1BJTxACEhwKGFJFVkVSU0VfR0VBUl9TT1VSQ0VfREVNTxADEhsKF1JFVkVSU0VfR0VBUl'
+    '9TT1VSQ0VfQ0FOEAQ=');
 
 @$core.Deprecated('Use reverseGearDescriptor instead')
 const ReverseGear$json = {

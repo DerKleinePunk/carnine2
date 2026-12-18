@@ -263,6 +263,7 @@ enum ReverseGearSourceKind {
   REVERSE_GEAR_SOURCE_NONE = 1;
   REVERSE_GEAR_SOURCE_GPIO = 2;
   REVERSE_GEAR_SOURCE_DEMO = 3;
+  REVERSE_GEAR_SOURCE_CAN = 4;
 }
 
 enum ReverseGear {
