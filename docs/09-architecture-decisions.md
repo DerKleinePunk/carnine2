@@ -1547,7 +1547,8 @@ switch (ignition, battery). It was not written down who switches what.
   never clicks or hums while the car PC starts or stops.
 
 **Consequences:**
-- A new chip type is a new binding in `controls.rs`.
+- A new chip type is a new binding in `controls.rs`. The first ones after
+  the IO board and PWM are devices at an MQTT broker (ADR-040).
 
 **References:** [05](05-building-block.md), [06 – Scenario 5](06-runtime.md),
 [23 – Power Supply](23-power-supply.md)
@@ -1870,6 +1871,80 @@ script keeps working.
 - Release testing stays on the Raspberry Pi 4.
 
 **References:** [07 – §3.5](07-deployment.md); #287
+
+---
+
+## ADR-040: Switches at an MQTT Broker, Home Assistant Discovery Both Ways
+
+**Status:** Accepted, implemented (#134: `feature/mqtt`,
+`feature/mqtt-discovery`, merged into `feature/backend` with PR #392,
+3eaa51e, 2026-12-18). Tested with unit tests, end to end against a test
+broker, and with the backend in WSL against mosquitto 2, on 2026-12-13
+also with an ESP32 at that broker that announces a switch, a light and a
+number; not yet on a Pi. Still open in #134: TLS to the
+broker, more kinds of control (push buttons, readings).
+
+**Context:**
+Not every car has the IO board (ADR-030). Campers and vans often switch
+their lights, pumps and awnings over MQTT already (Tasmota, Shelly,
+ESPHome, Zigbee2MQTT, Home Assistant, Node-RED). The page "Controls" should
+work with those devices, and the car PC's own controls should be visible to
+such a system. The question came up whether Rust can load drivers as
+plug-ins, like a DLL in C++.
+
+**Decision:**
+- A control can have `chip = "mqtt"`. The backend connects to one broker
+  (`[mqtt] broker`) with `rumqttc`, MQTT 3.1.1 over plain TCP, in the
+  backend process. It connects only when a control uses MQTT or
+  `publish_controls` is on.
+- **Topics by hand:** a switch sends `payload_on`/`payload_off` to `topic`,
+  a slider its level 0–100. With `state_topic`, what the device reports
+  there is the state on the page.
+- **Someone else's device (#134 A):** with `discovery_id` the backend reads
+  the device's Home Assistant discovery config instead (`switch`, `light`
+  with or without brightness, `number`). It does not rebuild Jinja
+  templates: a `value_template` is read only as a plain path, anything else
+  needs `state_path`.
+- **Our own controls at the broker (#134 B):** with `publish_controls = true`
+  (off by default) the backend announces its own switches and sliders by
+  discovery and takes commands on `<base>/<id>/set`. A command goes through
+  the same path as a touch on the page. Retained commands are ignored.
+- **Nothing is sent by itself:** not at start, not on a reconnect, not when
+  the backend exits. A restart of the car PC never switches off what
+  someone else switched on. `restore = true` is the one exception and sends
+  the last value on the first connect.
+- Controls with MQTT are unavailable (greyed out) while the broker is gone
+  and, for a discovered device, while it reports itself offline.
+- **No loadable `.so` drivers.** MQTT itself is the extension point: behind a
+  broker anyone connects what they want, configured only. Should third
+  parties ever need their own drivers, they would run as a separate process
+  behind a small gRPC interface.
+
+**Rationale:**
+- One protocol reaches most home automation devices without code per
+  device; discovery saves typing topics by hand.
+- A plug-in in the backend process could bring down music, navigation and
+  announcements with one bug. Rust has no stable ABI either. A broker or a
+  separate process keeps faults outside the backend.
+- Sending nothing by itself keeps two systems that switch the same device
+  from fighting after a restart.
+
+**Consequences:**
+- The broker is a second way to switch the car's relays. With
+  `publish_controls` anyone who may publish on `<base>/<id>/set` at that
+  broker switches them. Its access control (user, password, ACLs) is the
+  only protection, and without TLS the password travels in clear text in
+  the LAN ([08 – §8.3](08-crosscutting.md), risk 11 in
+  [11](11-risks-debt.md)).
+- `controls.rs` has two more bindings (`Mqtt`, `Discovered`). The planned
+  `ControlDriver` trait, which would make a new chip type a driver of its
+  own, is not built yet.
+- The connection reconnects on its own and waits longer after every
+  failure, up to 30 s.
+
+**References:** [05](05-building-block.md), [06 – Scenario 5](06-runtime.md),
+[07 – Switches over MQTT](07-deployment.md#switches-over-mqtt), ADR-030;
+#134; example in `resources/config/carnine.toml`
 
 ---
 

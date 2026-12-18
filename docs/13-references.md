@@ -27,3 +27,6 @@ List external resources, specifications, or documents referenced by the architec
 - Piper voices: https://github.com/rhasspy/piper
 - Autobahn GmbH traffic API: https://autobahn.api.bund.dev
 - MCP23017 port expander (Microchip): https://www.microchip.com/en-us/product/mcp23017
+- MQTT 3.1.1 (OASIS standard): https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/mqtt-v3.1.1.html
+- Home Assistant MQTT discovery: https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery
+- rumqttc (MQTT client for Rust): https://github.com/bytebeamio/rumqtt

@@ -90,6 +90,9 @@ The deployment architecture emphasizes reliability and minimal resource consumpt
     `SetDisplayBrightness`), it never goes below `min_percent` (10 %), and it
     stays on when the backend exits. Until the backend runs, such a display
     stays dark.
+- **Devices at an MQTT broker** (optional, #134): switches and sliders of
+  Tasmota, Shelly, ESPHome, Home Assistant and the like, over a broker in
+  the car's LAN, see [Switches over MQTT](#switches-over-mqtt) below
 - **Clock module** (optional): a DS3231 module (ZS-042) on the I2C bus,
   pins 1 (3.3 V; at 5 V its pull-ups would put 5 V on the Pi's SDA/SCL and
   its charging circuit would charge the CR2032), 3, 5 and 9, at 0x68 (and
@@ -764,6 +767,80 @@ media_grpc_client <endpoint> set-reverse-gear in     # in|out|unknown, demo only
 
 Tested so far in WSL (demo source, and a GPIO source without a chip), not
 yet on a Pi with a real switch.
+
+#### Switches over MQTT
+
+Since #134 (in `feature/backend` since 2026-12-18, ADR-040) a control on
+the page "Controls" can be a device at an MQTT broker. The broker is not part
+of the image. It stands in the car's LAN, e.g. a mosquitto on a router or on
+a Home Assistant box. The backend speaks MQTT 3.1.1 over plain TCP, without
+TLS. All keys with their defaults are explained in
+`resources/config/carnine.toml`; the short form:
+
+```toml
+[mqtt]
+broker = "mqtt://broker.local:1883"  # or "host:port" or "host" (port 1883)
+# client_id = "carnine-<hostname>"    # two clients with one id throw each other out
+# username = "carnine"                # only if the broker wants it
+# password = "..."                    # not shown on the expert page or in debug output
+# keep_alive_seconds = 30             # 5-3600
+# publish_controls = false            # announce our own controls, see below
+# base_topic = "carnine/<client id>"  # client id in lower case, other characters as _
+# discovery_prefix = "homeassistant"
+
+[[controls]]                          # topics by hand
+id = "awning_light"
+name = "Markisenlicht"
+type = "switch"                       # a slider sends its level 0-100
+chip = "mqtt"
+topic = "cmnd/markise/POWER"
+state_topic = "stat/markise/POWER"    # optional: the device's report is the state
+# payload_on = "ON"
+# payload_off = "OFF"
+# restore = false                     # true: send the last value on the first connect
+
+[[controls]]                          # a device that announces itself
+id = "outdoor_light"
+name = "Außenlicht"
+type = "switch"
+chip = "mqtt"
+discovery_id = "example_outdoor_light"  # its unique_id (or object id)
+# state_path = "a.b"                  # only if its value_template is more than a path
+```
+
+- The backend connects only when a control has `chip = "mqtt"` or
+  `publish_controls` is on. A broker that nothing uses is logged and left
+  alone.
+- Topics are plain, without `+` or `#`. A switch also understands `1`/`0`,
+  `true`/`false` and `on`/`off` on its state topic; a slider understands a
+  number.
+- With `discovery_id` the backend reads `<discovery_prefix>/.../config` and
+  takes the device with that `unique_id`. Switches fit a `switch` or a
+  `light`, sliders a `number` (the slider's 0–100 spans its min–max, in
+  its steps) or a light with brightness (also schema `json`). Such a control is available while the
+  broker is there and the device reports `online` (without an availability
+  topic: always). Until its first report the page shows the last known
+  value. There is no `restore` for it.
+- **Nothing is sent at start, on a reconnect or when the backend exits.** A
+  restart of the car PC does not switch off what someone else switched on.
+- With `publish_controls = true` our own switches and sliders (not the MQTT
+  ones, not the backlight, only ids of `a-z`, `0-9`, `_` and `-`) appear
+  in Home Assistant by MQTT discovery: a switch as `switch` with ON/OFF, a
+  slider as `number` 0–100. `<base>/<id>/set` takes commands, retained ones
+  are ignored. `<base>/<id>/state` and `<base>/<id>/availability` carry the
+  state, `<base>/availability` the device (last will `offline`, also sent
+  on exit).
+- **Security:** with `publish_controls` anyone who may publish on
+  `<base>/<id>/set` switches the car's relays. Give the broker users and
+  ACLs, and keep it in the car's own LAN. The password goes to the broker
+  in clear text (no TLS). The configuration holds it in plain text too:
+  the image installs `/etc/carnine/config.toml` as `0660 root:carnine`; a
+  drop-in with the password needs the same.
+
+Tested with the backend in WSL: against mosquitto 2, and on 2026-12-13
+with an ESP32 at the same mosquitto in the LAN (a Tasmota-style relay, a
+light with `schema: json`, a set point 5–30 in steps of 0.5). Not tried on
+a Pi yet.
 
 #### Clock without network
 
