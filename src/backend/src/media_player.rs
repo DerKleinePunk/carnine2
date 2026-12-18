@@ -844,8 +844,31 @@ impl MediaPlayer {
     }
 
     /// Stops for the shutdown: unlike the Stop command the position stays,
-    /// so the save after it resumes the track where it was.
+    /// so the save after it resumes the track where it was. A running
+    /// announcement and the phone's music stop too, rather than being
+    /// dropped without a stop; the phone itself is not told (it keeps its
+    /// own state for the next start).
     pub fn shutdown(&self) -> Result<()> {
+        let announcement = self
+            .announcement
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(announcement) = announcement {
+            if let Err(error) = announcement.playback.stop() {
+                tracing::warn!(%error, "stopping the announcement during shutdown failed");
+            }
+        }
+        let phone = self
+            .phone
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(phone) = phone {
+            if let Err(error) = phone.playback.stop() {
+                tracing::warn!(%error, "stopping the phone during shutdown failed");
+            }
+        }
         self.stop_playback(false).map(|_| ())
     }
 
@@ -2968,6 +2991,61 @@ mod tests {
                 alive: Arc::clone(&self.alive),
             }))
         }
+
+        fn start_stream(
+            &self,
+            start: crate::audio_engine::StreamStart,
+        ) -> Result<Box<dyn Playback>> {
+            drop(start);
+            self.alive.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(SlowStopPlayback {
+                alive: Arc::clone(&self.alive),
+            }))
+        }
+    }
+
+    // A turn announcement running when the backend stops was dropped
+    // without a stop: harmless, but a warning in every such shutdown
+    // (carnine-pc 18.12.2026). The shutdown stops it like the music.
+    #[test]
+    fn the_shutdown_stops_a_running_announcement_too() {
+        let alive = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let player = MediaPlayer::with_engine(Box::new(SlowStopEngine {
+            alive: Arc::clone(&alive),
+        }));
+        player
+            .play_playlist(5, vec![(1, "/music/1.mp3".into())], Some(1), 0, "auto-play")
+            .unwrap();
+        assert!(player
+            .play_announcement(
+                "/run/carnine/voice/speech-0.wav",
+                AnnouncementPriority::Maneuver
+            )
+            .unwrap());
+        assert_eq!(alive.load(Ordering::SeqCst), 2);
+
+        player.shutdown().unwrap();
+        assert_eq!(
+            alive.load(Ordering::SeqCst),
+            0,
+            "music and announcement stopped"
+        );
+    }
+
+    // The same for the phone's music playing when the backend stops.
+    #[test]
+    fn the_shutdown_stops_the_phone_playback_too() {
+        let alive = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let player = MediaPlayer::with_engine(Box::new(SlowStopEngine {
+            alive: Arc::clone(&alive),
+        }));
+        player
+            .start_phone(phone_start(true), PHONE, "Pixel")
+            .unwrap();
+        assert_eq!(alive.load(Ordering::SeqCst), 1);
+
+        player.shutdown().unwrap();
+        assert_eq!(alive.load(Ordering::SeqCst), 0, "phone playback stopped");
     }
 
     // #356: a double tap on Next within the fade. Both calls used to start a
