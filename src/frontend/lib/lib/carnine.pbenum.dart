@@ -27,6 +27,9 @@ class ReverseGearSourceKind extends $pb.ProtobufEnum {
   static const ReverseGearSourceKind REVERSE_GEAR_SOURCE_DEMO =
       ReverseGearSourceKind._(
           3, _omitEnumNames ? '' : 'REVERSE_GEAR_SOURCE_DEMO');
+  static const ReverseGearSourceKind REVERSE_GEAR_SOURCE_CAN =
+      ReverseGearSourceKind._(
+          4, _omitEnumNames ? '' : 'REVERSE_GEAR_SOURCE_CAN');
 
   static const $core.List<ReverseGearSourceKind> values =
       <ReverseGearSourceKind>[
@@ -34,10 +37,11 @@ class ReverseGearSourceKind extends $pb.ProtobufEnum {
     REVERSE_GEAR_SOURCE_NONE,
     REVERSE_GEAR_SOURCE_GPIO,
     REVERSE_GEAR_SOURCE_DEMO,
+    REVERSE_GEAR_SOURCE_CAN,
   ];
 
   static final $core.List<ReverseGearSourceKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static ReverseGearSourceKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
