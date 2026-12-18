@@ -26,6 +26,8 @@ struct FakeState {
     /// The next this many calls to power the adapter fail "Busy", as right
     /// after bluetoothd started (seen on carnine-pc).
     busy: u32,
+    /// RegisterAgent goes through but RequestDefaultAgent fails (#367).
+    half_register: bool,
 }
 
 #[derive(Clone, Default)]
@@ -118,12 +120,24 @@ impl Bluez for FakeBluez {
     }
     async fn register_agent(&self) -> Result<()> {
         self.enter("register agent".into()).await?;
-        self.state().agent = true;
+        let mut state = self.state();
+        // Like BlueZ: one registration per agent path.
+        if state.agent {
+            bail!("org.bluez.Error.AlreadyExists");
+        }
+        state.agent = true;
+        if state.half_register {
+            bail!("RequestDefaultAgent failed");
+        }
         Ok(())
     }
     async fn unregister_agent(&self) -> Result<()> {
         self.enter("unregister agent".into()).await?;
-        self.state().agent = false;
+        let mut state = self.state();
+        if !state.agent {
+            bail!("org.bluez.Error.DoesNotExist");
+        }
+        state.agent = false;
         Ok(())
     }
     async fn devices(&self) -> Result<Vec<DeviceInfo>> {
@@ -923,6 +937,42 @@ async fn a_hanging_bluetoothd_gets_an_error_in_time() {
     assert!(!rig.fake.state().window_open);
     // The manager still answers.
     rig.handle.status().await.unwrap();
+}
+
+/// #367: the adapter goes away with the window open while bluetoothd
+/// stays; the agent stays registered there.
+#[tokio::test(start_paused = true)]
+async fn pairing_opens_again_after_the_adapter_left_with_the_window_open() {
+    let rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.signal(BluezSignal::AdapterRemoved).await;
+    assert!(rig.fake.state().agent, "still registered in bluetoothd");
+    rig.signal(BluezSignal::AdapterAdded).await;
+    rig.handle.start_pairing().await.unwrap();
+    assert!(rig.fake.state().agent);
+}
+
+/// #367: RegisterAgent went through, RequestDefaultAgent did not.
+#[tokio::test(start_paused = true)]
+async fn a_half_registered_agent_does_not_block_the_next_window() {
+    let rig = rig().await;
+    rig.fake.state().half_register = true;
+    assert!(rig.handle.start_pairing().await.is_err());
+    assert!(!rig.fake.state().agent, "unregistered on the error path");
+    rig.fake.state().half_register = false;
+    rig.handle.start_pairing().await.unwrap();
+}
+
+/// #367: unregistering failed when the window closed.
+#[tokio::test(start_paused = true)]
+async fn a_failed_unregister_does_not_block_the_next_window() {
+    let rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.fake.state().fail = Some("unregister agent");
+    rig.handle.cancel_pairing().await.unwrap();
+    assert!(rig.fake.state().agent);
+    rig.fake.state().fail = None;
+    rig.handle.start_pairing().await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]
