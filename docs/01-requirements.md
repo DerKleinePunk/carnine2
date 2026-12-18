@@ -2,12 +2,30 @@
 
 **Functional requirements**
 
-* Display real‑time navigation/map data with routing and traffic information.
-* Play audio and video from local storage and network sources.
-* Display rear camera feed when available.
-* Show vehicle telemetry (speed, RPM, temperatures) by reading the CAN bus.
-* Provide a settings UI for user preferences and system configuration.
-* Offer OTA updates when connected to the internet.
+As built (0.24.0, and `feature/backend` for 0.25.0):
+
+* Offline map, place search and routing, navigation with spoken turn
+  announcements and lane hints; traffic messages for German motorways from
+  the internet, off until the user turns them on.
+* Music from local storage and USB sticks with library, playlists and queue;
+  music from the phone over Bluetooth (A2DP, AVRCP).
+* Reversing camera, shown by itself when the reverse gear is in (GPIO input
+  or a CAN message).
+* Switches and sliders for the car's devices: relays of the IO board, case
+  fans, display backlight, devices at an MQTT broker.
+* Power supply in the car: on and off with the ignition, a clean shutdown,
+  battery protection (known gap: #372).
+* Settings for the driver and an expert page behind the exit password for
+  the installation values.
+* Updates from signed GitHub releases, on request only (backend built,
+  page in the settings #20).
+
+Planned:
+
+* Vehicle telemetry (speed, RPM, temperatures) from the CAN bus, once the
+  car's adapter is known.
+* Traffic messages offline over DAB+ (TPEG, #344); video playback; voice
+  control (ADR-024).
 
 **Non‑functional requirements**
 

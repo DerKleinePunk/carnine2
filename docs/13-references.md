@@ -20,6 +20,7 @@ List external resources, specifications, or documents referenced by the architec
 - flutter_local_map (the map library, local_map): https://github.com/DerKleinePunk/flutter_local_map
 - MapLibre Native: https://github.com/maplibre/maplibre-native
 - Valhalla (routing): https://github.com/valhalla/valhalla
+- OpenMapTiles (vector tile schema of the map): https://openmaptiles.org/schema/
 - OpenStreetMap (map data, licence): https://www.openstreetmap.org/copyright
 - BlueZ (Linux Bluetooth stack): https://www.bluez.org
 - bluez-alsa: https://github.com/arkq/bluez-alsa
