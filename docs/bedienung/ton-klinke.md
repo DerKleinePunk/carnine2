@@ -25,10 +25,9 @@ Oberfläche: **Optionen → System → Experten** (mit dem
 starten ([Experten](optionen.md#experten)). Zurück auf HDMI geht es dort mit
 **Zurücksetzen** oder **Vorgabe des Systems**. Die Klinke muss dafür nicht die
 erste Soundkarte sein. Bei einem Image mit vier Boxen
-([Ton über vier Boxen](ton-vier-boxen.md)) geht das **erst ab CarNine
-0.24.0**: Dann kommt der Ton aus der Klinke statt über die vier Boxen, mit
-**Vorgabe des Systems** wieder über die vier Boxen. Bis 0.23.0 dort den
-Ausgang auf **Vorgabe des Systems** lassen.
+([Ton über vier Boxen](ton-vier-boxen.md)) kommt der Ton dann aus der Klinke
+statt über die vier Boxen, mit **Vorgabe des Systems** wieder über die vier
+Boxen.
 
 ## Was man braucht
 

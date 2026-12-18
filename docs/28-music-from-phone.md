@@ -1,8 +1,7 @@
 # 28 – Music from the Phone (Bluetooth A2DP + AVRCP)
 
-**Status:** image and backend in `feature/backend` since PR #311
-(2026-12-06), part of 0.24.0 (Michael 2026-12-06). The UI (#284, Jonas) is on
-`feature/frontend` since 2026-12-07: Options → Geräte → Bluetooth (switch,
+**Status:** part of 0.24.0: image and backend (PR #311, 2026-12-06) and
+the UI (#284, Jonas, 2026-12-07): Settings → Devices → Bluetooth (switch,
 pairing with the code, paired phones; 4e5b38b) and the phone as source on the
 media page and the start page (a1b1ab0); tried there with a Galaxy S23+. The
 user guide describes it in `optionen.md` and `medien.md`.
@@ -35,7 +34,7 @@ the media page.
 ## Pairing
 
 - Bluetooth is **off** by default (`[bluetooth] enabled = false`); the
-  driver switches it on in the options, which is saved in the media
+  driver switches it on in the settings, which is saved in the media
   database (schema 18, table `bluetooth_state`) and wins over the file.
   Schema 18 also adds the lane guidance columns of schema 17 when they are
   missing: the test backend of #225 on carnine-pc had recorded this table
@@ -111,7 +110,7 @@ the media page.
 
 ```toml
 [bluetooth]
-enabled = false                # the driver switches it in the options
+enabled = false                # the driver switches it in the settings
 name = "carnine"               # what phones show
 pairing_window_seconds = 120   # 30 to 600
 max_paired_devices = 5         # 1 to 20
@@ -138,7 +137,13 @@ Reason: Authentication requirements (0x03)`); the kernel log shows
 `unexpected SMP command 0x08/0x09/0x0a`, and the Pi drops the phone about
 7 s later. Phones paired before reconnected without trouble. With `on`
 the pairing goes through (btmon, carnine-pc-843d, 2026-12-11); pairing
-still needs the code comparison. The backend cannot tell this case: over
+still needs the code comparison. A counter-test with a Samsung Galaxy A55
+on carnine-pc-4cc9 (2026-12-12) showed both sides with one phone: with `only`
+the same `Pairing Failed (0x03)`, the three SMP lines in the kernel log and
+the drop after about 6 s; with `on` the same exchange without the failure,
+keys in both directions, the phone paired, bonded, trusted and connected.
+The link key was "Authenticated Combination key from P-256" both times,
+so `on` costs no security. The backend cannot tell this case: over
 the D-Bus nothing arrives (the pairing came from the phone, the agent was
 already released, `Paired` stays true), so there is no
 `BLUETOOTH_PAIRING_FAILED` for it.

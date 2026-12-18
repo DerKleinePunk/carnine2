@@ -86,7 +86,7 @@ The deployment architecture emphasizes reliability and minimal resource consumpt
     below the bearable 30 %.
   - Channel 1 is for the backlight of a display modified for it (Waveshare
     7H: a resistor out, its pad to GPIO 19); no test unit has that yet. The
-    options set it (SystemService `GetDisplayBrightness` /
+    settings set it (SystemService `GetDisplayBrightness` /
     `SetDisplayBrightness`), it never goes below `min_percent` (10 %), and it
     stays on when the backend exits. Until the backend runs, such a display
     stays dark.
@@ -159,6 +159,11 @@ no package owns and no deployment touches:
 - With `CARNINE_CONFIG`, drop-ins come from the `.d` directory beside that
   file; `run_wsl.sh`, for example, uses `build/wsl-dev/config.d`.
 
+`deploy_pi.sh` leaves `/etc/asound.conf` alone: with the image variant
+`hdmi-ac3` that file belongs to the image's AC-3 chain (see
+[Audio output](#audio-output)), and removing it took the sound away until the
+next image (#336).
+
 **`99-ui.toml`: the values of the expert page (#138, backend since
 32fcef5).** One drop-in belongs to the backend itself: `config.d/99-ui.toml`
 holds the installation values saved from the expert page. It is always laid
@@ -211,7 +216,7 @@ Tested in WSL against the real backend, and on carnine-pc (Pi 4) on
 Japanese, and saving `audio.output_card=Headphones`, then resetting it, each
 with a backend restart (the jack's card opened, then HDMI again; checked
 through the ALSA state, not by ear). The frontend's
-expert page is **Optionen → System → Experten**, behind the exit password
+expert page is **Settings → System → Experts**, behind the exit password
 (#207, user guide [Experten](bedienung/optionen.md#experten)).
 
 The map setup of a device is the typical case. The image installs it from
@@ -236,9 +241,9 @@ names_database = "/var/lib/carnine/maps/germany_names.db"
 
 (Shortened; the file in the repository also explains each key.)
 
-#### Exit password ("Beenden")
+#### Exit password ("Exit")
 
-**Optionen → System → Beenden** closes the frontend for maintenance and asks
+**Settings → System → Exit** closes the frontend for maintenance and asks
 for a password first (#51). The backend keeps only an Argon2id hash of it
 (`src/backend/src/exit_password.rs`); the frontend stores nothing and has no
 copy of its own since Jonas' 530609a:
@@ -250,7 +255,7 @@ copy of its own since Jonas' 530609a:
   out.
 - `SystemService.VerifyExitPassword` answers `valid = true/false`; a wrong
   password is not an error. Argon2 is slow on purpose, so the check runs off
-  the async workers; the dialog shows „Wird geprüft …“ meanwhile.
+  the async workers; the dialog shows "Checking …" meanwhile.
 - `SystemService.SetExitPassword` needs the current password
   (`PERMISSION_DENIED` when it is wrong) and accepts 4 to 64 characters
   without control characters (`INVALID_ARGUMENT` otherwise). It writes the new
@@ -281,7 +286,7 @@ history. The user guide deliberately does not name the factory password
 change it.
 
 If the backend cannot be reached, the frontend does **not** close: the dialog
-stays open with a hint and a second **Bestätigen** tries again.
+stays open with a hint and a second **Confirm** tries again.
 
 #### Volume state on test setups
 
@@ -625,7 +630,7 @@ backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
 
-In the frontend the switch is under Options → Map settings → Map (#35,
+In the frontend the switch is under Settings → Map settings → Map (#35,
 0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
 (`track_recording_available`), with the file being written or why nothing
 is written (replay, no position) below it. While a file is written, the map
@@ -932,14 +937,14 @@ does not change with the update (on carnine-pc 65 became 42, -17.80 dB then
 -18.00 dB).
 
 Since 0.23.0 the output can be chosen in the UI, on the
-expert page (**Optionen → System → Experten**, `audio.output_card`, #207);
+expert page (**Settings → System → Experts**, `audio.output_card`, #207);
 it takes effect at the next start of the backend.
 
 The `PCM` control on an HDMI card does not come from the driver, which has
 no mixer: `/usr/share/alsa/cards/vc4-hdmi.conf` (package `libasound2-data`)
 builds the card's `default` device as plug → softvol `PCM` → IEC958, since
 vc4 only accepts `IEC958_SUBFRAME_LE` (see
-[20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+[20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 No own `asound.conf` is needed for it. Two catches:
 
 - The softvol control only exists once the device has been opened. At boot
@@ -1186,7 +1191,7 @@ up to 31 % are the speech synthesis), ffmpeg 6.9 % (5.7–8.6 %), 31–39 °C,
 breaks off, because pause is silence inside the running AC-3 stream. That
 fits the finding that the pop comes from the Waveshare panel losing the HDMI
 carrier, not from the Pi
-([20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+([20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 
 On jeep-pi the panel runs with an EDID override that joins the 1024×600
 timings of the 7H to the audio block of the splitter
@@ -1217,7 +1222,7 @@ Secure Connections on (not `only`, with it a new phone hung at "pairing",
 #327; a test Pi set up before needs a reboot after the change), bluealsa
 as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth unblocked in
 rfkill at boot. The backend wants `bluetooth.service` but runs without it.
-`[bluetooth]` is off by default; the switch in the options is saved in the
+`[bluetooth]` is off by default; the switch in the settings is saved in the
 media database (schema 18). Details, the rules and the
 command-line client: [28 – Music from the Phone](28-music-from-phone.md).
 
@@ -1517,7 +1522,7 @@ The backend hands these texts to the user interface:
 (`maplibre-licenses.txt`, see 3.3; #312), Valhalla, voice. A file that is
 not installed is left out (in the WSL the list may be empty), one above
 4 MB or unreadable is left out with a warning. Titles are German. `media_grpc_client <endpoint> licenses [full]` lists them (with
-`full` the texts too). The frontend shows them under Options → System →
+`full` the texts too). The frontend shows them under Settings → System →
 **Lizenzen** (#123 point 4, 0.24.0), followed by its own Flutter and Dart
 licences, which it always has; known titles are translated, the texts stay
 as they are. User manual: [Optionen, Lizenzen](bedienung/optionen.md#lizenzen).
@@ -1596,7 +1601,7 @@ the steps are listed for provisioning a new build host.
    it in (`-D BUILD_ACCESSIBILITY=ON -D BUILD_MCP=ON` besides
    `DISABLE_PLUGINS`) and marks the frontend version with `+mcp`, for
    example `0.19.1+git20261017062742.7255dd5cdd14+mcp`, so `dpkg -l` and the version line
-   under Options → System show what is installed. The default `0` leaves it
+   under Settings → System show what is installed. The default `0` leaves it
    out: **customer packages never carry MCP.**
    - `emb.lock` pins the build inputs, the defines among them. The MCP build
      therefore keeps its own lock, `emb.lock.mcp` next to it (pinned on its
@@ -1671,7 +1676,7 @@ the steps are listed for provisioning a new build host.
    flutter_map, instead of jumping ahead of its place, and following does
    not pull the camera away while a finger is on the map.
 
-   Until the switch under Options exists (#261), a drop-in sets it:
+   Until the switch in the settings exists (#261), a drop-in sets it:
 
    ```ini
    # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
@@ -1819,7 +1824,7 @@ What the script does:
    they are, so `protoc-gen-dart` is not needed.
 3. Writes `build/linux-dev/config.toml` anew on every start: socket,
    database, covers, logs and volume state all in `build/linux-dev/`, voice
-   output off, the demo controls of the "Technik" page. Own settings go into
+   output off, the demo controls of the "Controls" page. Own settings go into
    `build/linux-dev/config.d/*.toml`, which the script does not touch.
 4. Starts the backend, waits for its socket and starts the frontend with
    `CARNINE_SOCKET_PATH`, `CARNINE_MAP_TILES` and `CARNINE_LOG_PATH`.

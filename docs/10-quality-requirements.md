@@ -6,36 +6,47 @@ List the quality attributes (performance, security, maintainability, etc.) and h
 
 | # | Quality Attribute | Target | Rationale |
 |---|-------------------|--------|-----------|
-| 1 | **Reliability** | Backend availability ≥ 99.5% | UI fully depends on backend; loss of backend = system failure |
-| 2 | **Responsiveness** | Connection loss detected within ≤ 500ms | User must immediately know of backend disconnect |
-| 3 | **Performance** | UI remains responsive during operations | Raspberry Pi 4 is resource-constrained |
-| 4 | **Security** | Encrypted and authenticated communication for network-exposed endpoints | Remote control and diagnostics can carry sensitive vehicle data |
-| 5 | **Maintainability** | Code follows style guides (Rust/Flutter) | Two separate Code bases need clear conventions |
-| 6 | **Robustness** | Graceful degradation on failures | Show error states instead of crashes |
+| 1 | **Safe power handling** | The Pi never loses power while it writes; it never drains the battery | A car cuts power without warning; an SD card can break on a hard power loss |
+| 2 | **Reliability** | A crashed backend is back within the power supply's watchdog (about 3 s); a lost backend shows on screen | The UI fully depends on the backend, and the supply cuts a silent Pi |
+| 3 | **Responsiveness** | The map and the UI do not stutter while driving with music; announcements come on time | The driver looks only briefly; a late "turn right" is useless |
+| 4 | **Start time** | Start page as soon as possible after power on (measured: about 13 s after the kernel) | The car starts and drives off |
+| 5 | **Maintainability** | Style checks and tests in CI; line coverage reported on every run | Two code bases, few people |
+| 6 | **Robustness** | A missing part (sound card, GPS, Bluetooth, IO board, power supply) never stops the rest | Every car is built differently |
+| 7 | **Security** | Nothing reachable from outside the car without the driver's choice | The car PC sits in a car park and on a phone hotspot |
 
 ---
 
 ## Quality Scenarios
 
 ### Scenario 1: Backend Connection Loss
-- **Trigger:** Backend process crashes or network disconnects
-- **Expected Response:** UI detects loss within 500ms and displays error banner
-- **Success Criterion:** User is informed immediately; no hanging UI or silent failures
+- **Trigger:** The backend crashes or freezes
+- **Expected Response:** systemd restarts a crashed backend after 1 s. The frontend's heartbeat notices a lost or frozen backend and shows a connection banner; the gRPC clients reconnect by themselves
+- **Success Criterion:** A frozen backend is shown after at most about 8 s (5 s interval plus 3 s deadline); a crashed one is back before the power supply's watchdog fires (about 3 s)
 
-### Scenario 2: Startup Dependency
-- **Trigger:** UI starts before backend is ready
-- **Expected Response:** UI waits/retries connection with visual feedback
-- **Success Criterion:** Clear error message; user knows what to do (restart backend)
+### Scenario 2: Startup Order
+- **Trigger:** The frontend starts before the backend listens (it does at every start, ADR-026)
+- **Expected Response:** The gRPC clients retry on their own; the boot logo stays until the first frame
+- **Success Criterion:** No black panel between logo and UI; no error shown for the normal start; start page at about 13 s after the kernel (carnine-pc, 2026-10-25)
 
-### Scenario 3: High-Frequency Updates
-- **Trigger:** Backend sends many sensor/state updates (10+ Hz)
-- **Expected Response:** UI stays responsive; no frame drops or stuttering
-- **Success Criterion:** Frame rate ≥ 60 FPS on Raspberry Pi 4
+### Scenario 3: Driving with Map, Music and Announcements
+- **Trigger:** Navigation with the map following the car, music playing, announcements due
+- **Expected Response:** The map keeps moving smoothly; announcements play on time; the music does not drop out
+- **Success Criterion:** Announcements come 2–51 ms after the map library asks for them ([26](26-turn-announcements.md)); the frontend's `ui` and `raster` threads hardly wait for a core (schedstat), and no page flip is lost (freeze-watch, §8.11). Frames per second are not the measure: ivi-homescreen draws only when something changes
 
-### Scenario 4: Security Threat
-- **Trigger:** Network sniffing or unauthorized access attempt on LAN-exposed control endpoints
-- **Expected Response:** Encrypted transport and authentication enforced; unauthorized requests rejected
-- **Success Criterion:** No sensitive data exposed in transit
+### Scenario 4: Power Loss and Battery
+- **Trigger:** Ignition off; or the battery voltage stays below the limit
+- **Expected Response:** The supply goes to POWEROFF and the backend shuts the Pi down; on its own power-off the backend announces it with `$`. Below the battery limit for 60 s the supply switches off and locks
+- **Success Criterion:** No power cut while the Pi still runs; no battery drained ([23](23-power-supply.md))
+
+### Scenario 5: Reversing Camera
+- **Trigger:** Reverse gear in
+- **Expected Response:** The camera page shows the picture
+- **Success Criterion:** Measured, no target set yet: 57–60 ms from the scene to the display through CarNine with an MJPEG camera; the STK1160 grabber alone 68–71 ms (to the Pi, without CarNine; see below)
+
+### Scenario 6: Unauthorized Access
+- **Trigger:** Someone in a car park or on the same hotspot tries to pair a phone or reach the device
+- **Expected Response:** Pairing only in a window the driver opens, with code comparison; the gRPC socket is not reachable from the network
+- **Success Criterion:** No pairing without the driver; no open port of CarNine itself. Known gaps: SSH with the default password, no firewall (11)
 
 ---
 
@@ -44,12 +55,12 @@ List the quality attributes (performance, security, maintainability, etc.) and h
 ### Reliability
 - **How:** Heartbeat from the frontend (`backend_heartbeat.dart`: every 5 s `GetServiceVersion` with a 3 s deadline; the first failure closes the channel hard and the reconnect loop takes over, #58); systemd restarts a failed backend. The long-lived channels run without HTTP/2 keepalive, which never noticed a frozen backend
 - **Tool:** Connection banner in Flutter; no separate timeout handler in the Rust backend. A frozen backend is noticed after at most about 8 s
-- **Success Metric:** 99.5% uptime in production over 30 days
+- **Success Metric:** Nothing measures uptime yet. What is checked: restart after a crash within the watchdog (`RestartSec=1`), the power-cycle test of #36, long runs on the test Pis
 
 ### Responsiveness
-- **How:** gRPC with a heartbeat call that has a deadline
-- **Metric:** Connection loss detected and UI updated within 500ms
-- **Testing:** Unit tests + integration tests with simulated network failure
+- **How:** Announcements prepared ahead and played from a cache; speech synthesis on its own core; map style kept light (§8.11)
+- **Metric:** Announcement delay (`late_ms` in the backend log); schedstat waits of the frontend's threads and lost page flips (`freeze-watch`)
+- **Testing:** The demo drive (`demo.sh`, [25](25-demo-and-touch-tools.md)) on the Pi
 
 #### Rear camera latency (measured 2026-10-21 and 2026-10-23, jeep-pi)
 
@@ -95,28 +106,29 @@ On 2026-10-21 in low light, on 2026-10-23 with more light.
 - Not included: the way from the display output to the light of the panel, up to 16 ms at 60 Hz.
 
 ### Performance
-- **How:** Monitor CPU/Memory usage on RPi4; profile hot paths
-- **Metric:** App startup < 3s; API responses < 200ms; UI frame rate ≥ 60 FPS
-- **Tools:** Flutter DevTools; Cargo profiling
+- **How:** Measure on the Pi: start time with screenshots of the scanout, CPU and memory from the backend's metrics (`SystemService`), temperature with the case fan
+- **Metric:** Start page after the kernel (about 13 s); CPU temperature below the warning at 75 °C in normal use; memory stays flat over long runs
+- **Tools:** `freeze-watch` (`resources/tools/freeze-watch/`), `touchload` and the demo drive ([25](25-demo-and-touch-tools.md)); the backend's `system health` log line. Temperatures so far are measured indoors, not in a car in summer
 
 ### Security
 - **How:**
-	- Local frontend-backend IPC uses Unix domain sockets with strict filesystem permissions
-	- LAN-exposed remote endpoints use TLS plus authentication/authorization
-	- No internet exposure of control interfaces (LAN-only policy)
+	- Local frontend-backend IPC uses a Unix domain socket (`0600`, directory `0700`)
+	- The backend opens no network port of its own (the TCP listener is a development opt-in)
+	- The only outgoing requests are NTP and the opt-in traffic feed (ADR-033)
+	- Bluetooth pairing only in a window the driver opens, with code comparison (ADR-029)
 	- Input validation on all RPC messages
 - **Metric:** No Critical finding with an available fix in the dependency scan (CI fails on it); other findings are reviewed from the report
 - **Tools:** SBOM with syft and CVE check with grype in CI and in `build_pi.sh` (#41, accepted findings in `.grype.yaml`); Flutter security best practices
 
 ### Maintainability
 - **How:** Code style enforcement; comprehensive tests
-- **Metric:** ≥ 80% line coverage (target; measured in CI since 2026-11-15: backend 89.8 %, frontend 88.1 %; reported, not enforced); CI checks `cargo fmt`, clippy and `flutter analyze` on each PR
+- **Metric:** ≥ 80 % line coverage (target; reported in the summary of every CI run since 2026-11-15, not enforced; then backend 89.8 %, frontend 88.1 %); CI checks `cargo fmt`, clippy and `flutter analyze` on each PR
 - **Tools:** `cargo llvm-cov`; `flutter test --coverage`; `cargo fmt`; `dart format` (run locally, not in CI)
 
 ### Robustness
 - **How:** Error handling with user-friendly messages; fallback UI states
-- **Metric:** No unhandled exceptions in production; all errors logged
-- **Tools:** Structured logging; error tracking
+- **Metric:** A missing part is reported as unavailable, never a crash (§8.2); all errors logged
+- **Tools:** Structured logging; the frontend's log viewer
 
 ### Communication Protocol Strategy (linked to ADR-015)
 - **Decision:** Use gRPC/protobuf as unified protocol for local IPC and future remote APIs
@@ -148,6 +160,10 @@ Revisit the protocol strategy only if all of the following are true on Raspberry
 
 #### Verification Plan for Protocol Fitness
 
+*Not carried out (December 2026):* there is no CAN workload yet, and no gRPC
+bottleneck showed up in the measurements of the map, the camera or the
+announcements.
+
 - **Test setup:** Run representative navigation/media/CAN workloads on target Raspberry Pi 4
 - **Metrics to record:** CPU%, RSS memory, p95/p99 local RPC latency, dropped/late telemetry updates, UI frame pacing
 - **Pass criteria (stay on gRPC):**
@@ -160,17 +176,17 @@ Revisit the protocol strategy only if all of the following are true on Raspberry
 
 ## Non-Functional Constraints
 
-- **Deployment Platform:** Raspberry Pi 4 (4 GB RAM, ARM processor)
+- **Deployment Platform:** Raspberry Pi 4 (tested with 4 GB RAM); released and tested only for the Pi 4. A BIGTREETECH Pi2 with 2 GB runs from the packages, not tested regularly ([27](27-bigtreetech-pi2.md))
 - **Backend Language:** Rust (must handle async I/O efficiently)
 - **Frontend Language:** Flutter (cross-platform; must work on ARM Linux)
-- **Network:** No guaranteed high-bandwidth connection; assume potential latency/packet loss
-- **Remote Access Boundary:** Remote control reachable only from local network (LAN), not from public internet
-- **Battery:** N/A (plugged into car power)
+- **Network:** Usually none in the car; sometimes a phone hotspot or WLAN. Nothing needed while driving depends on it
+- **Remote Access Boundary:** No remote control exists yet; when it comes, only from the local network
+- **Battery:** The car's battery. The power supply protects it: 60 s below the limit and it switches everything off and locks ([23](23-power-supply.md))
 
 ---
 
 ## Trade-offs & Decisions
 
 1. **UI depends 100% on backend** → Prioritize connection reliability over graceful offline mode
-2. **Immediate error notification** → Accept minimal latency cost for heartbeat mechanism
+2. **Error notification** → A heartbeat every 5 s with a 3 s deadline; fast enough to show a lost backend, cheap enough to run all the time
 3. **Resource constraints (RPi4)** → Optimize hot paths; prefer efficient algorithms over feature-richness

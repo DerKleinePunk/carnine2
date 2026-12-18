@@ -43,7 +43,9 @@ with the ignition, docs/23), systemd starts both services:
    it restarts on its own), `UiReadinessReporter` retries (250 ms, 500 ms,
    1 s, then every 2 s) for up to 20 s. In a normal start the socket listens
    by then (measured 0.1–0.6 s before the first frame); if not, the retries
-   cover it.
+   cover it. `ReportUiReady` also releases the amplifier: with a power supply
+   in RUN, the backend closes the amplifier relay Rel3 2 s later (`3`), so the
+   speakers come on only when the car PC is ready (Scenario 5, docs/23).
 4. The frontend sends `READY=1` to systemd, which completes its start.
 
 The boot logo stays up until the frontend's first frame (ADR-026): the
@@ -98,6 +100,11 @@ User starts playing audio:
    counts as finished only when the buffer has played out; then the next one
    starts.
 4. `StreamPlayerEvents` updates the UI's controls and progress.
+
+The phone is a second source next to the own music: when it starts sending
+sound, the own music pauses and the phone plays through the same mixer, so
+announcements lower it too. The last source started wins
+([28 – Music from the Phone](28-music-from-phone.md)).
 
 ### Scenario 3a: Media Library Rescan
 
@@ -180,7 +187,7 @@ language chosen last (#30):
    the page keeps the language and the other way round (`ui_state.language`,
    schema 8).
 6. The map's zoom while it follows the car is kept the same way
-   (`map_follow_zoom`, schema 14) for the options page (#131, Options →
+   (`map_follow_zoom`, schema 14) for the settings page (#131, Settings →
    Map settings → Map). While it is unset the frontend uses its default 16
    (local_map's `MapConfig.followZoom`, since 0.8.8); saving 0 clears it
    again, above 22 is refused. `media_grpc_client <endpoint> ui-state` shows
@@ -190,7 +197,7 @@ language chosen last (#30):
    sends requests out of the car. `GetUiState` always answers it, `false`
    while it was never saved; a database from before schema 15 stays off.
    `ui-state` shows it, `save-traffic <on|off>` sets it. The switch is on
-   the same options tab (#179). The backend only keeps it: with it on and a
+   the same settings tab (#179). The backend only keeps it: with it on and a
    route set, the frontend fetches the messages itself, through local_map's
    `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
    the route by severity and adds the delay to arrival and duration.
@@ -205,9 +212,9 @@ language chosen last (#30):
    as they are. `ui-state` shows them
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
-   meters the distance stays. The driver sets both in Options →
-   Karteneinstellungen → Karte, block "Spuranzeige" (#305, on
-   `feature/frontend` since 393caff, 2026-12-07): small or large, from 500 m,
+   meters the distance stays. The driver sets both in Settings →
+   Map settings → Map, block "Lane guidance" (#305, since 393caff,
+   2026-12-07): small or large, from 500 m,
    1 km or 2 km. Each choice applies to the map at once, also during a route;
    a failed save goes back.
 
@@ -220,15 +227,42 @@ flow once CAN data exists:
 2. Data is processed and sent via gRPC to Frontend.
 3. UI Widgets update displays in real-time.
 
-### Scenario 5: Relay Control (idea, not implemented)
+### Scenario 5: Switching a Relay or a Slider (page "Controls")
 
-There is no relay control in the backend; the relays on the power supply are
-switched by its own firmware (docs/23). Intended flow if it comes:
+The driver operates the relays and outputs of the IO board on the page
+"Controls" (in the German UI "Technik"); the backend switches them
+(`ControlService`, `src/backend/src/controls.rs`). What an id means in
+hardware comes from `[[controls]]` in the configuration; the UI only knows
+id, name, type and state.
 
-1. UI Widget sends toggle command via gRPC Client.
-2. gRPC Server forwards to I²C Relay Controller.
-3. Controller sends I²C command to activate/deactivate the specific relay.
-4. Physical relay switches the power consumer on/off.
+1. At start the backend builds the `ControlHub` from `[[controls]]` (and the
+   hidden backlight from `[display.backlight]`), takes each MCP23017 out of
+   reset where a GPIO holds it, sets up its pins as outputs and puts the
+   start values on them: the saved state from the table `control_state` for
+   controls with `restore` (sliders by default), off otherwise.
+2. The page "Controls" calls `GetControls` and follows `StreamControlStates`,
+   which starts with every state and then pushes each change, also those
+   made by another client or by the backend itself.
+3. The driver taps a switch or moves a slider; the frontend calls
+   `SetControlState`.
+4. The backend writes the pin of the MCP23017 over I²C (`/dev/i2c-1`) or the
+   duty cycle of the sysfs PWM channel, stores the new state in
+   `control_state` and pushes it to every stream. An unknown id answers
+   `NOT_FOUND`, a value that does not fit `INVALID_ARGUMENT`, a chip that does
+   not answer `UNAVAILABLE`.
+5. Every 5 s the backend checks that the chips still hold their setup, sets
+   up again those that lost it and tries the ones that did not answer; a chip
+   that comes back gets the current values.
+6. When the backend stops it puts every MCP23017 with a reset GPIO back into
+   reset, which turns all its outputs off, and stops the PWM outputs marked
+   to go off on exit (not the backlight).
+
+The amplifier relay Rel3 is not one of these controls: it sits on the power
+supply and the backend switches it with the commands `3` (on) and `6` (off).
+It goes on 2 s after the supply is in RUN and the UI has reported ready
+(Scenario 1, step 3), and off when RUN ends or the backend stops, before the
+audio output closes (docs/23). The other relays of the power supply are
+switched by its firmware alone.
 
 ### Scenario 6: System Health Sampling
 
@@ -255,17 +289,63 @@ Runs for the whole lifetime of the backend, independent of any client:
    instead of every 30 s. A missing reading changes nothing. It serves the
    status as `SystemService.GetThermalStatus`/`StreamThermalStatus`; the stream
    starts with the current status and logs only changes (#70).
-7. The frontend follows that stream and lays the warning "Gerät überhitzt"
+7. The frontend follows that stream and lays the warning "Device overheating"
    over whatever page is open until the user confirms it; it stays away while
    the CPU is still hot and comes back only after a cool-down and a new
    overheating.
 8. Controls with `boost_on_overheat = true` in `[[controls]]` (meant for the
    case fan) follow the same status: while the CPU is overheated they run at
-   full (on, 100 %), and the Technik page shows that. When the warning clears,
+   full (on, 100 %), and the Controls page shows that. When the warning clears,
    each gets its own value back. A value set during the warning is kept for
    afterwards; the boost itself is never stored, so after a restart during
    the warning the control starts with its own value and the next status
    boosts it again.
+
+### Scenario 7: Shutdown
+
+When systemd stops the backend (the Pi powers off or reboots, or only the
+service is restarted), the backend ends in this order
+(`src/backend/src/main.rs`, end of `main`):
+
+1. It tells systemd `STOPPING=1`.
+2. It switches the amplifier relay Rel3 off (`6`) and waits for it to drop,
+   so closing the audio output does not click in the speakers.
+3. It cancels running library scans, saves the resume state, stops playback
+   and closes the audio output; the volume is kept.
+4. It puts the MCP23017 chips into reset (all controls off) and stops the
+   PWM outputs marked to go off on exit (Scenario 5).
+5. Open gRPC streams end with `UNAVAILABLE`, so the server need not wait for
+   the frontend to hang up; the server gets 5 s to finish.
+6. As its last act, if a power supply is configured, it asks systemd whether
+   the Pi powers off. Only then does it send `$`: the supply keeps the power
+   for 15 s instead of cutting it about 8 s after the last sign of life. On a
+   reboot, or when it cannot tell, it sends nothing, because `$` on a restart
+   would cut the power (#36, docs/23).
+
+When the ignition goes off, the power supply goes to POWEROFF and the backend
+starts this itself by shutting the Pi down through logind. The frontend's
+stop starts the 5-second fallback timer for `getty@tty1` (Scenario 1).
+
+### Scenario 8: Reverse Gear Shows the Camera
+
+1. At start the backend opens the reverse gear source from `[reverse_gear]`:
+   a GPIO input (e.g. an optocoupler on the reversing light), the demo
+   source, or none (`src/backend/src/reverse_gear.rs`).
+2. The frontend follows `SystemService.StreamReverseGear`, which starts with
+   the status and then sends every change: `IN`, `OUT` or `UNKNOWN`.
+3. `IN`: the frontend remembers the open page and shows the camera page
+   (`ReverseGearController`, #191). The `video_grabber` platform view opens
+   the V4L2 device from the camera settings (`CameraService`) and draws the
+   picture itself; no video passes through gRPC.
+4. `OUT`: the frontend goes back to the remembered page, unless the driver
+   chose another page meanwhile.
+5. `UNKNOWN` (a source is set up but the line cannot be read): the frontend
+   switches nothing, and the camera page says that the signal is missing. The
+   backend tries the line again every 5 s.
+
+With the demo source, `SetReverseGear` sets the gear (for WSL and the trade
+fair); with any other source it answers `FAILED_PRECONDITION`, so no client
+can overrule the car.
 
 ## Diagrams
 
@@ -288,28 +368,31 @@ sequenceDiagram
         FF->>PL: plymouth deactivate (display free, logo stays)
         FF->>RB: connect via gRPC (retries until the socket listens)
     end
-    FF->>FF: wait for five rendered frames
+    FF->>FF: wait for the first rasterized frame (5 s at the latest)
     FF->>RB: SystemService.ReportUiReady()
     RB-->>FF: ok (retried only while the backend restarts)
+    RB->>RB: power supply in RUN: amplifier relay on after 2 s (command 3)
     FF->>SD: sd_notify READY=1
     SD->>PL: plymouth-quit.service: quit --retain-splash
 ```
 
-### Sequence Diagram: Relay Control (idea, not implemented)
+### Sequence Diagram: Switching a Relay (page "Controls")
 
 ```mermaid
 sequenceDiagram
-    participant UIW as UI Widget
-    participant GC as gRPC Client
-    participant GS as gRPC Server
-    participant IRC as I²C Relay Controller
-    participant Relay as Physical Relay
+    participant UI as Page "Controls"
+    participant GS as gRPC Server (ControlService)
+    participant CH as ControlHub
+    participant DB as SQLite (control_state)
+    participant IO as MCP23017 (I²C) / PWM
 
-    UIW->>GC: Send toggle command (e.g., light on/off)
-    GC->>GS: Forward via gRPC
-    GS->>IRC: Process and send to controller
-    IRC->>Relay: Send I²C command to activate/deactivate
-    Relay->>Relay: Switch power consumer on/off
+    UI->>GS: SetControlState(id, on/off or level)
+    GS->>CH: set(id, value)
+    CH->>IO: write pin over /dev/i2c-1 or PWM duty cycle
+    CH->>DB: save state
+    CH-->>GS: ControlState now in effect
+    GS-->>UI: ControlState
+    CH-->>UI: StreamControlStates pushes the change to every client
 ```
 
 (Additional diagrams for other scenarios can be added here.)
