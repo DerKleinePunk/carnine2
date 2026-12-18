@@ -175,6 +175,10 @@ impl Database {
         Ok(false)
     }
 
+    /// Brings the schema to [`CURRENT_SCHEMA_VERSION`]. Each step runs in
+    /// one transaction together with its version (#359): a step stopped
+    /// halfway, e.g. by a power cut, leaves nothing behind and runs again at
+    /// the next start. Dropping `step` before its commit rolls it back.
     fn migrate(&self) -> Result<()> {
         self.connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -188,6 +192,7 @@ impl Database {
             |row| row.get(0),
         )?;
         if version < 1 {
+            let step = self.connection.unchecked_transaction()?;
             self.connection.execute_batch(
                 "CREATE TABLE sources (
                     id INTEGER PRIMARY KEY,
@@ -224,14 +229,18 @@ impl Database {
                 );
                 INSERT INTO schema_migrations (version) VALUES (1);",
             )?;
+            step.commit()?;
         }
         if version < 2 {
+            let step = self.connection.unchecked_transaction()?;
             self.connection.execute_batch(
                 "ALTER TABLE media ADD COLUMN cover_path TEXT;
                 INSERT INTO schema_migrations (version) VALUES (2);",
             )?;
+            step.commit()?;
         }
         if version < 3 {
+            let step = self.connection.unchecked_transaction()?;
             self.connection.execute_batch(
                 "CREATE TABLE ui_state (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -239,16 +248,20 @@ impl Database {
                 );
                 INSERT INTO schema_migrations (version) VALUES (3);",
             )?;
+            step.commit()?;
         }
         if version < 4 {
+            let step = self.connection.unchecked_transaction()?;
             // Repeat and shuffle were lost on every backend restart (#29).
             self.connection.execute_batch(
                 "ALTER TABLE resume_state ADD COLUMN repeat_mode TEXT NOT NULL DEFAULT 'REPEAT_OFF';
                 ALTER TABLE resume_state ADD COLUMN shuffle_enabled INTEGER NOT NULL DEFAULT 0;
                 INSERT INTO schema_migrations (version) VALUES (4);",
             )?;
+            step.commit()?;
         }
         if version < 5 {
+            let step = self.connection.unchecked_transaction()?;
             // Navigation switches set over gRPC that must survive a restart.
             self.connection.execute_batch(
                 "CREATE TABLE navigation_state (
@@ -257,8 +270,10 @@ impl Database {
                 );
                 INSERT INTO schema_migrations (version) VALUES (5);",
             )?;
+            step.commit()?;
         }
         if version < 6 {
+            let step = self.connection.unchecked_transaction()?;
             // Size and modification time of the file a row was read from, so a
             // rescan skips unchanged files instead of running ffprobe and
             // ffmpeg on every one of them again (#43). NULL means "read again".
@@ -267,8 +282,10 @@ impl Database {
                 ALTER TABLE media ADD COLUMN file_mtime_ms INTEGER;
                 INSERT INTO schema_migrations (version) VALUES (6);",
             )?;
+            step.commit()?;
         }
         if version < 7 {
+            let step = self.connection.unchecked_transaction()?;
             // Each playlist keeps its own place, so a loose track from the
             // search no longer wipes it (#68); the place saved so far becomes
             // that playlist's. resume_state still says what played last, now
@@ -285,15 +302,19 @@ impl Database {
                 ALTER TABLE resume_state ADD COLUMN media_path TEXT;
                 INSERT INTO schema_migrations (version) VALUES (7);",
             )?;
+            step.commit()?;
         }
         if version < 8 {
+            let step = self.connection.unchecked_transaction()?;
             // The display language chosen last, so it survives a restart (#30).
             self.connection.execute_batch(
                 "ALTER TABLE ui_state ADD COLUMN language TEXT NOT NULL DEFAULT '';
                 INSERT INTO schema_migrations (version) VALUES (8);",
             )?;
+            step.commit()?;
         }
         if version < 9 {
+            let step = self.connection.unchecked_transaction()?;
             // Reversing camera settings saved from the settings page; NULL
             // means "the default from [camera]".
             self.connection.execute_batch(
@@ -305,16 +326,20 @@ impl Database {
                 );
                 INSERT INTO schema_migrations (version) VALUES (9);",
             )?;
+            step.commit()?;
         }
         if version < 10 {
+            let step = self.connection.unchecked_transaction()?;
             // The grabber's picture width, a setting since the camera page
             // showed only about 10 frames per second at 720.
             self.connection.execute_batch(
                 "ALTER TABLE camera_settings ADD COLUMN width INTEGER;
                 INSERT INTO schema_migrations (version) VALUES (10);",
             )?;
+            step.commit()?;
         }
         if version < 11 {
+            let step = self.connection.unchecked_transaction()?;
             // Last value of each switch and slider of the "Technik" page, by
             // the id from [[controls]], for the ones that restore it.
             self.connection.execute_batch(
@@ -325,8 +350,10 @@ impl Database {
                 );
                 INSERT INTO schema_migrations (version) VALUES (11);",
             )?;
+            step.commit()?;
         }
         if version < 12 {
+            let step = self.connection.unchecked_transaction()?;
             // Spoken turn announcements switched and set loud in the options;
             // NULL means "as [voice] in the configuration says".
             // Only the columns still missing, so it runs again safely.
@@ -339,8 +366,10 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (12);")?;
+            step.commit()?;
         }
         if version < 13 {
+            let step = self.connection.unchecked_transaction()?;
             // The music's level during an announcement, set in the options;
             // NULL means "as [voice] music_under_percent says".
             if !self.has_column("navigation_state", "voice_music_under")? {
@@ -350,8 +379,10 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (13);")?;
+            step.commit()?;
         }
         if version < 14 {
+            let step = self.connection.unchecked_transaction()?;
             // Zoom of the map while it follows the car, set in the options;
             // NULL means "the frontend's default".
             if !self.has_column("ui_state", "map_follow_zoom")? {
@@ -360,8 +391,10 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (14);")?;
+            step.commit()?;
         }
         if version < 15 {
+            let step = self.connection.unchecked_transaction()?;
             // Traffic from the internet on the map; NULL means "never
             // switched", which is off.
             if !self.has_column("ui_state", "traffic_enabled")? {
@@ -370,8 +403,10 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (15);")?;
+            step.commit()?;
         }
         if version < 16 {
+            let step = self.connection.unchecked_transaction()?;
             // Spoken lane hints switched in the options (#159); NULL means
             // "as [voice] lane_hints says".
             if !self.has_column("navigation_state", "voice_lane_hints")? {
@@ -381,15 +416,19 @@ impl Database {
             }
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (16);")?;
+            step.commit()?;
         }
         if version < 17 {
+            let step = self.connection.unchecked_transaction()?;
             // How and from how far the lanes before a maneuver are shown
             // (#304); NULL means "the frontend's default".
             self.add_lane_guidance_columns()?;
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (17);")?;
+            step.commit()?;
         }
         if version < 18 {
+            let step = self.connection.unchecked_transaction()?;
             // Bluetooth switched in the options and the phone connected
             // last (#225); NULL means "as [bluetooth] says" and "none".
             self.connection.execute_batch(
@@ -405,6 +444,7 @@ impl Database {
             self.add_lane_guidance_columns()?;
             self.connection
                 .execute_batch("INSERT INTO schema_migrations (version) VALUES (18);")?;
+            step.commit()?;
         }
         if version > CURRENT_SCHEMA_VERSION {
             anyhow::bail!(
@@ -1412,6 +1452,54 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    // #359: a step of the migration that stops halfway (power cut, here an
+    // obstacle late in step 1) must leave nothing behind. Before, the tables
+    // created up to that point stayed without their version, and every later
+    // start failed on "table sources already exists".
+    #[test]
+    fn a_migration_step_that_stops_halfway_leaves_nothing_behind() {
+        let path = std::env::temp_dir().join(format!(
+            "carnine-migration-halfway-{}.sqlite3",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            // Step 1 creates sources, media, playlists and playlist_entries,
+            // then fails on this table, before its version is recorded.
+            connection
+                .execute_batch("CREATE TABLE resume_state (obstacle INTEGER);")
+                .unwrap();
+        }
+        assert!(Database::open(&path).is_err(), "the obstacle stops step 1");
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            let left: i64 = connection
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE name IN
+                     ('sources', 'media', 'playlists', 'playlist_entries')",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(left, 0, "nothing of the stopped step is left");
+            connection
+                .execute_batch("DROP TABLE resume_state;")
+                .unwrap();
+        }
+
+        let database = Database::open(&path).expect("the next start migrates from scratch");
+        let version: i64 = database
+            .connection
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, CURRENT_SCHEMA_VERSION);
+        drop(database);
+        let _ = std::fs::remove_file(&path);
+    }
 
     /// Counts reads; fails for paths in `fail`, panics at `panic_at`, and
     /// sets `cancel_after_first` once the first file was read.
