@@ -69,21 +69,40 @@ fetch() {
 
 mkdir -p "$WORK/download"
 PLUGIN_COPY="$WORK/ihs_maplibre_view"
+# Where the plugin's tools/fetch_maplibre.sh puts MapLibre Native: up to
+# 0.2.1 third_party/maplibre, since 639cf51 (upstream maplibre-native-ffi)
+# third_party/maplibre-mln-rs. Both are handled.
+MLN_LAYOUTS=(maplibre-mln-rs maplibre)
 # The downloaded MapLibre packages survive a fresh copy of the sources.
-if [[ -d "$PLUGIN_COPY/third_party/maplibre/download" ]]; then
-  mv "$PLUGIN_COPY/third_party/maplibre/download" "$WORK/download/maplibre"
-fi
+for layout in "${MLN_LAYOUTS[@]}"; do
+  if [[ -d "$PLUGIN_COPY/third_party/$layout/download" ]]; then
+    rm -rf "$WORK/download/$layout"
+    mv "$PLUGIN_COPY/third_party/$layout/download" "$WORK/download/$layout"
+  fi
+done
 rm -rf "$PLUGIN_COPY"
 cp -a "$PLUGIN_SRC/." "$PLUGIN_COPY/"
 chmod -R u+w "$PLUGIN_COPY"
-if [[ -d "$WORK/download/maplibre" ]]; then
-  mkdir -p "$PLUGIN_COPY/third_party/maplibre"
-  mv "$WORK/download/maplibre" "$PLUGIN_COPY/third_party/maplibre/download"
-fi
+for layout in "${MLN_LAYOUTS[@]}"; do
+  if [[ -d "$WORK/download/$layout" ]]; then
+    mkdir -p "$PLUGIN_COPY/third_party/$layout"
+    mv "$WORK/download/$layout" "$PLUGIN_COPY/third_party/$layout/download"
+  fi
+done
 
 echo "[maplibre] MapLibre Native ($ARCH)..."
 sh "$PLUGIN_COPY/tools/fetch_maplibre.sh" "$ARCH"
-MLN_DIR="$PLUGIN_COPY/third_party/maplibre/$ARCH"
+MLN_DIR=""
+for layout in "${MLN_LAYOUTS[@]}"; do
+  if [[ -f "$PLUGIN_COPY/third_party/$layout/$ARCH/lib/libmaplibre-native-c.so" ]]; then
+    MLN_DIR="$PLUGIN_COPY/third_party/$layout/$ARCH"
+    break
+  fi
+done
+if [[ -z "$MLN_DIR" ]]; then
+  echo "[maplibre] ERROR: fetch_maplibre.sh left no MapLibre Native for $ARCH under $PLUGIN_COPY/third_party" >&2
+  exit 1
+fi
 
 echo "[maplibre] Building the plugin..."
 cmake_args=(-S "$PLUGIN_COPY/native" -B "$WORK/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
