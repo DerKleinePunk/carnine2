@@ -101,6 +101,11 @@ User starts playing audio:
    starts.
 4. `StreamPlayerEvents` updates the UI's controls and progress.
 
+The phone is a second source next to the own music: when it starts sending
+sound, the own music pauses and the phone plays through the same mixer, so
+announcements lower it too. The last source started wins
+([28 – Music from the Phone](28-music-from-phone.md)).
+
 ### Scenario 3a: Media Library Rescan
 
 The frontend explicitly starts a complete rescan after a confirmed USB import:
@@ -182,7 +187,7 @@ language chosen last (#30):
    the page keeps the language and the other way round (`ui_state.language`,
    schema 8).
 6. The map's zoom while it follows the car is kept the same way
-   (`map_follow_zoom`, schema 14) for the options page (#131, Options →
+   (`map_follow_zoom`, schema 14) for the settings page (#131, Settings →
    Map settings → Map). While it is unset the frontend uses its default 16
    (local_map's `MapConfig.followZoom`, since 0.8.8); saving 0 clears it
    again, above 22 is refused. `media_grpc_client <endpoint> ui-state` shows
@@ -192,7 +197,7 @@ language chosen last (#30):
    sends requests out of the car. `GetUiState` always answers it, `false`
    while it was never saved; a database from before schema 15 stays off.
    `ui-state` shows it, `save-traffic <on|off>` sets it. The switch is on
-   the same options tab (#179). The backend only keeps it: with it on and a
+   the same settings tab (#179). The backend only keeps it: with it on and a
    route set, the frontend fetches the messages itself, through local_map's
    `AutobahnTrafficService` from the Autobahn GmbH every 5 minutes, colours
    the route by severity and adds the delay to arrival and duration.
@@ -207,7 +212,7 @@ language chosen last (#30):
    as they are. `ui-state` shows them
    (`lane_guidance=… lane_guidance_meters=…`, `-` while unset),
    `save-lane-guidance <banner|large|default> [meters]` sets them; without
-   meters the distance stays. The driver sets both in Options →
+   meters the distance stays. The driver sets both in Settings →
    Map settings → Map, block "Lane guidance" (#305, since 393caff,
    2026-12-07): small or large, from 500 m,
    1 km or 2 km. Each choice applies to the map at once, also during a route;
@@ -284,7 +289,7 @@ Runs for the whole lifetime of the backend, independent of any client:
    instead of every 30 s. A missing reading changes nothing. It serves the
    status as `SystemService.GetThermalStatus`/`StreamThermalStatus`; the stream
    starts with the current status and logs only changes (#70).
-7. The frontend follows that stream and lays the warning "Gerät überhitzt"
+7. The frontend follows that stream and lays the warning "Device overheating"
    over whatever page is open until the user confirms it; it stays away while
    the CPU is still hot and comes back only after a cool-down and a new
    overheating.
@@ -295,6 +300,52 @@ Runs for the whole lifetime of the backend, independent of any client:
    afterwards; the boost itself is never stored, so after a restart during
    the warning the control starts with its own value and the next status
    boosts it again.
+
+### Scenario 7: Shutdown
+
+When systemd stops the backend (the Pi powers off or reboots, or only the
+service is restarted), the backend ends in this order
+(`src/backend/src/main.rs`, end of `main`):
+
+1. It tells systemd `STOPPING=1`.
+2. It switches the amplifier relay Rel3 off (`6`) and waits for it to drop,
+   so closing the audio output does not click in the speakers.
+3. It cancels running library scans, saves the resume state, stops playback
+   and closes the audio output; the volume is kept.
+4. It puts the MCP23017 chips into reset (all controls off) and stops the
+   PWM outputs marked to go off on exit (Scenario 5).
+5. Open gRPC streams end with `UNAVAILABLE`, so the server need not wait for
+   the frontend to hang up; the server gets 5 s to finish.
+6. As its last act, if a power supply is configured, it asks systemd whether
+   the Pi powers off. Only then does it send `$`: the supply keeps the power
+   for 15 s instead of cutting it about 8 s after the last sign of life. On a
+   reboot, or when it cannot tell, it sends nothing, because `$` on a restart
+   would cut the power (#36, docs/23).
+
+When the ignition goes off, the power supply goes to POWEROFF and the backend
+starts this itself by shutting the Pi down through logind. The frontend's
+stop starts the 5-second fallback timer for `getty@tty1` (Scenario 1).
+
+### Scenario 8: Reverse Gear Shows the Camera
+
+1. At start the backend opens the reverse gear source from `[reverse_gear]`:
+   a GPIO input (e.g. an optocoupler on the reversing light), the demo
+   source, or none (`src/backend/src/reverse_gear.rs`).
+2. The frontend follows `SystemService.StreamReverseGear`, which starts with
+   the status and then sends every change: `IN`, `OUT` or `UNKNOWN`.
+3. `IN`: the frontend remembers the open page and shows the camera page
+   (`ReverseGearController`, #191). The `video_grabber` platform view opens
+   the V4L2 device from the camera settings (`CameraService`) and draws the
+   picture itself; no video passes through gRPC.
+4. `OUT`: the frontend goes back to the remembered page, unless the driver
+   chose another page meanwhile.
+5. `UNKNOWN` (a source is set up but the line cannot be read): the frontend
+   switches nothing, and the camera page says that the signal is missing. The
+   backend tries the line again every 5 s.
+
+With the demo source, `SetReverseGear` sets the gear (for WSL and the trade
+fair); with any other source it answers `FAILED_PRECONDITION`, so no client
+can overrule the car.
 
 ## Diagrams
 

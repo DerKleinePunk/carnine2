@@ -112,6 +112,22 @@ einer Fehlermeldung ab und ändert nichts.
   **einmal**, beim allerersten Start (`carnine-hostname.service`, gemerkt in
   `/var/lib/carnine/hostname-set`). Danach fasst es ihn nicht mehr an.
 
+### Bluetooth-Name
+
+Am Handy heißt CarNine ab Werk **carnine**, auch nach `carnine-rename`: Den
+Bluetooth-Namen setzt das Backend aus seiner Konfiguration. Stehen zwei
+CarNine in Reichweite, zeigt das Handy zweimal denselben Namen und erwischt
+leicht das falsche. Dann einem davon einen eigenen Namen geben, z. B.
+`carnine-jeep`:
+
+```sh
+printf '[bluetooth]\nname = "carnine-jeep"\n' | sudo tee /etc/carnine/config.d/50-bluetooth-name.toml
+sudo systemctl restart carnine-backend
+```
+
+Der Name darf nicht leer sein, höchstens 248 Bytes. Gekoppelte Handys bleiben
+gekoppelt; am Handy steht der alte Name, bis es neu verbindet oder neu sucht.
+
 ### Fester Name im Router
 
 Hängt im Router eine feste Adresse am **Namen** (z. B. `carnine-pc`), passt
