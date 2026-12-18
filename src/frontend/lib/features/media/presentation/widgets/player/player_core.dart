@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/media/presentation/audio_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/player_controller.dart';
 import 'package:carnine_frontend/features/media/presentation/widgets/player/album_art.dart';
@@ -13,6 +14,7 @@ class PlayerCore extends StatelessWidget {
     required this.controller,
     required this.audio,
     required this.isQueueExpanded,
+    this.phone,
     super.key,
   });
 
@@ -40,11 +42,16 @@ class PlayerCore extends StatelessWidget {
   final AudioController audio;
   final bool isQueueExpanded;
 
+  /// Set while the phone is the source (#284): its track, its progress and
+  /// its buttons instead of the own music's; the volume stays.
+  final PhonePlayer? phone;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scale = isQueueExpanded ? 1.0 : _expandedScale;
     final track = controller.currentTrack;
+    final phone = this.phone;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _maxTextScale,
@@ -62,24 +69,45 @@ class PlayerCore extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    AlbumArt(
-                      size: _albumArtSize * scale,
-                      coverArt: controller.currentTrackCoverArt,
-                    ),
+                    if (phone != null)
+                      AlbumArt(
+                        key: const ValueKey('phone-album-art'),
+                        size: _albumArtSize * scale,
+                        placeholderIcon: Icons.bluetooth_audio,
+                      )
+                    else
+                      AlbumArt(
+                        size: _albumArtSize * scale,
+                        coverArt: controller.currentTrackCoverArt,
+                      ),
                     const SizedBox(height: _gap),
-                    TrackInfo(
-                      title:
-                          track?.title ??
+                    if (phone != null)
+                      TrackInfo(
+                        title: _orUnknown(
+                          phone.track.title,
                           l10n.text(AppTextKey.mediaUnknownTitle),
-                      artist:
-                          track?.artist ??
+                        ),
+                        artist: _orUnknown(
+                          phone.track.artist,
                           l10n.text(AppTextKey.mediaUnknownArtist),
-                      contextLine: controller.showsModeHint
-                          ? l10n.text(AppTextKey.mediaShuffleNoEffectHint)
-                          : _contextLine(l10n),
-                      highlightContext: controller.showsModeHint,
-                      scale: scale,
-                    ),
+                        ),
+                        contextLine: _phoneLine(l10n, phone),
+                        scale: scale,
+                      )
+                    else
+                      TrackInfo(
+                        title:
+                            track?.title ??
+                            l10n.text(AppTextKey.mediaUnknownTitle),
+                        artist:
+                            track?.artist ??
+                            l10n.text(AppTextKey.mediaUnknownArtist),
+                        contextLine: controller.showsModeHint
+                            ? l10n.text(AppTextKey.mediaShuffleNoEffectHint)
+                            : _contextLine(l10n),
+                        highlightContext: controller.showsModeHint,
+                        scale: scale,
+                      ),
                     const SizedBox(height: _gap),
                     AnimatedContainer(
                       duration: _animationDuration,
@@ -88,17 +116,19 @@ class PlayerCore extends StatelessWidget {
                         maxWidth: PlaybackControls.totalWidth * scale,
                       ),
                       child: PlayerTimeline(
-                        position: controller.position,
-                        duration: controller.duration,
+                        position: phone?.position ?? controller.position,
+                        duration: phone?.duration ?? controller.duration,
                       ),
                     ),
                     const SizedBox(height: _gap),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: PlaybackControls(
-                        controller: controller,
-                        scale: scale,
-                      ),
+                      child: phone != null
+                          ? PhonePlaybackControls(phone: phone, scale: scale)
+                          : PlaybackControls(
+                              controller: controller,
+                              scale: scale,
+                            ),
                     ),
                     const SizedBox(height: _gap),
                     ConstrainedBox(
@@ -115,6 +145,20 @@ class PlayerCore extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _orUnknown(String value, String unknown) =>
+      value.isEmpty ? unknown : value;
+
+  /// "Handy (S23+) · Album": where the sound comes from, and the album when
+  /// the phone names it.
+  String _phoneLine(AppLocalizations l10n, PhonePlayer phone) {
+    final name = controller.phoneName.isNotEmpty
+        ? controller.phoneName
+        : phone.connectedDevice;
+    final source = l10n.mediaPhoneSource(name);
+    final album = phone.track.album;
+    return album.isEmpty ? source : '$source · $album';
   }
 
   String _contextLine(AppLocalizations l10n) {

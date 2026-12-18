@@ -139,9 +139,9 @@ Wortteile findet.
 | Was | Verhalten |
 |---|---|
 | Nach dem Einschalten | Das Auto steht am Start, bis die Route berechnet ist (höchstens 30 Sekunden), dann fährt es los. So kommt die erste Ansage rechtzeitig. |
-| Ziel im Suchfeld | Während die Tour fährt, steht dort der Name des Ziels. Mit **X** löscht man ihn und kann suchen. |
+| Ziel im Suchfeld | Während die Tour fährt, steht dort der Name des Ziels, grau und mit einem Schloss: Das Feld ist gesperrt, es öffnet keine Tastatur. Ein Tipp darauf zeigt kurz „Im Messe-Modus sind keine eigenen Ziele möglich.“ (#174) |
 | **ABBRECHEN** | Löscht die Route bis zum Ende der Runde. Danach lädt die Karte die Tour wieder. |
-| Eigenes Ziel | Geht im Messe-Modus nicht. Wählt jemand ein Ziel, zeigt die Karte „Route konnte nicht berechnet werden“, und die Tour fährt weiter. |
+| Eigenes Ziel | Geht im Messe-Modus nicht: Das Suchfeld ist gesperrt, und das Backend lehnt ein eigenes Ziel ab. Kommt eine Ablehnung trotzdem an (z. B. wenn der Messe-Modus erst später angeht), steht oben „Im Messe-Modus sind keine eigenen Ziele möglich.“, und die Tour fährt weiter. |
 | Zurück zur Karte | Nach **60 Sekunden ohne Berührung** wechselt die Oberfläche zur Seite **Karten**. Jede Berührung, auch auf der Tastatur und in Dialogen, beginnt die 60 Sekunden neu. |
 
 Die Rückkehr zur Karte wartet, solange etwas offen ist, in das jemand gerade
@@ -169,8 +169,8 @@ Sichtbar, aber ohne Funktion:
 - Springen in der Zeitleiste des Players (dafür −30 s / +30 s)
 - **Nach Updates suchen** (#20)
 - Der Reiter **Darstellung** in den Optionen
-- **Audio-Ausgang**, **Handy-App** und **Netzteil** auf der Seite Geräte (nur
-  eine Vorschau, nicht antippbar)
+- **Audio-Ausgang** und **Netzteil** auf der Seite Geräte (nur eine Vorschau,
+  nicht antippbar)
 
 ## Dauertest einrichten
 

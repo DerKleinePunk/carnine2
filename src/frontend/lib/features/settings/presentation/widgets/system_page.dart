@@ -9,9 +9,10 @@ import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/material.dart';
 
-/// "System": seven tiles in two groups. "Wartung" holds what a technician
+/// "System": eight tiles in two groups. "Wartung" holds what a technician
 /// uses (logs, updates, the exit password, the expert page), "Oberfläche"
-/// what concerns the running interface (restart, exit, version). "Beenden" is marked in the
+/// what concerns the running interface (restart, exit, licences, version).
+/// "Beenden" is marked in the
 /// warning color: it closes the interface, and only a password gets it back.
 class SystemPage extends StatelessWidget {
   const SystemPage({
@@ -21,6 +22,7 @@ class SystemPage extends StatelessWidget {
     required this.onExit,
     this.powerSupplyController,
     this.onOpenExperts,
+    this.onOpenLicenses,
     super.key,
   });
 
@@ -37,6 +39,9 @@ class SystemPage extends StatelessWidget {
   /// Asks for the exit password and opens the expert page (#207); without a
   /// backend (`null`) the tile only shows.
   final VoidCallback? onOpenExperts;
+
+  /// Opens "Lizenzen" (#123); without it the tile only shows.
+  final VoidCallback? onOpenLicenses;
 
   static const double _gap = 16;
 
@@ -216,8 +221,15 @@ class SystemPage extends StatelessWidget {
                 icon: Icons.power_settings_new,
                 title: l10n.text(AppTextKey.settingsDiagnosticsExit),
                 subtitle: l10n.text(AppTextKey.settingsDiagnosticsExitSubtitle),
-                isWarning: true,
                 onTap: () => _confirmExit(context),
+              ),
+              _SystemTile(
+                icon: Icons.gavel,
+                title: l10n.text(AppTextKey.settingsDiagnosticsLicenses),
+                subtitle: l10n.text(
+                  AppTextKey.settingsDiagnosticsLicensesSubtitle,
+                ),
+                onTap: onOpenLicenses,
               ),
               _versionTile(l10n, date),
             ],
@@ -279,19 +291,18 @@ class _SystemTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.onTap,
-    this.isWarning = false,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final bool isWarning;
 
   @override
   Widget build(BuildContext context) {
     final isActive = onTap != null;
-    final accent = isWarning ? AppColors.error : AppColors.primary;
+    // Exit too: red is for errors, the password guards it (#310).
+    const accent = AppColors.primary;
 
     return Semantics(
       button: isActive,
@@ -303,9 +314,7 @@ class _SystemTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          splashColor: isWarning
-              ? AppColors.errorContainer
-              : AppColors.primary20,
+          splashColor: AppColors.primary20,
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),

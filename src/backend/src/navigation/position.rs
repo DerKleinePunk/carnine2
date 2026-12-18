@@ -758,4 +758,33 @@ $GPRMC,141502.000,A,5024.5968,N,00921.8742,E,22.35,184.27,010518,,,A*5C
         assert_eq!(receiver.borrow().fix, Some(step.fix));
         assert_eq!(receiver.borrow().source, SourceKind::Replay);
     }
+
+    /// A tour without a single RMC sentence (only GGA, or the wrong file)
+    /// cannot drive, and a missing file says which one.
+    #[test]
+    fn a_replay_without_rmc_sentences_is_refused() {
+        let path = std::env::temp_dir().join(format!(
+            "carnine-replay-without-rmc-{}.nmea",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            "$GPGGA,141502.00,5041.0000,N,00922.0000,E,1,08,1.0,250.0,M,47.0,M,,*00\n",
+        )
+        .expect("write");
+
+        let error = load_replay(&path).expect_err("no RMC, no tour");
+        let missing = load_replay(&path.with_extension("missing"));
+
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            error.to_string().contains("has no RMC sentences"),
+            "{error}"
+        );
+        let missing = missing.expect_err("no file, no tour");
+        assert!(
+            format!("{missing:#}").contains("reading position replay"),
+            "{missing:#}"
+        );
+    }
 }

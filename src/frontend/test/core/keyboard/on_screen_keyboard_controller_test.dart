@@ -195,4 +195,66 @@ void main() {
     expect(submitted, 'Drive');
     expect(keyboard.isOpen, isFalse);
   });
+
+  group('a word back (#309)', () {
+    void bind(String text, {bool obscureText = false}) {
+      field.text = text;
+      field.selection = TextSelection.collapsed(offset: text.length);
+      keyboard.requestKeyboard(
+        controller: field,
+        focusNode: focusNode,
+        obscureText: obscureText,
+      );
+    }
+
+    test('deletes the last word', () {
+      bind('Hauptstraße 12');
+      keyboard.backspaceWord();
+      expect(field.text, 'Hauptstraße ');
+      expect(field.selection, const TextSelection.collapsed(offset: 12));
+    });
+
+    test('with the spaces behind it', () {
+      bind('Bad Soden  ');
+      keyboard.backspaceWord();
+      expect(field.text, 'Bad ');
+    });
+
+    test('a single word goes whole', () {
+      bind('Frankfurt');
+      keyboard.backspaceWord();
+      expect(field.text, isEmpty);
+    });
+
+    test('only before the cursor', () {
+      bind('eins zwei drei');
+      field.selection = const TextSelection.collapsed(offset: 9);
+      keyboard.backspaceWord();
+      expect(field.text, 'eins  drei');
+      expect(field.selection, const TextSelection.collapsed(offset: 5));
+    });
+
+    test('a selection goes as a whole', () {
+      bind('eins zwei drei');
+      field.selection = const TextSelection(baseOffset: 0, extentOffset: 4);
+      keyboard.backspaceWord();
+      expect(field.text, ' zwei drei');
+    });
+
+    test('in a password one character', () {
+      bind('geheim wort', obscureText: true);
+      keyboard.backspaceWord();
+      expect(field.text, 'geheim wor');
+    });
+
+    test('something to delete: text before the cursor or a selection', () {
+      expect(keyboard.canBackspace, isFalse, reason: 'no field');
+      bind('ab');
+      expect(keyboard.canBackspace, isTrue);
+      field.selection = const TextSelection.collapsed(offset: 0);
+      expect(keyboard.canBackspace, isFalse);
+      field.selection = const TextSelection(baseOffset: 0, extentOffset: 1);
+      expect(keyboard.canBackspace, isTrue);
+    });
+  });
 }

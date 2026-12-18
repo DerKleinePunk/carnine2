@@ -5,8 +5,8 @@ reports the supply's state since v0.6.0, shuts the Pi down on POWEROFF
 since e1aa949 and switches the amplifier on Rel3 since 9730edf. Since
 #232 (1c75fd1, after v0.23.0) it also sends `$` when the Pi powers off by itself
 and holds the supply in its service mode on request (#36); the user
-interface does not ask for it yet (#233, see
-[What carnine2 needs for it](#what-carnine2-needs-for-it)).
+interface asks for it before "Exit" and ends it at its next start (#233,
+see [What carnine2 needs for it](#what-carnine2-needs-for-it)).
 The hardware and its firmware
 come from the predecessor project
 [DerKleinePunk/carnine](https://github.com/DerKleinePunk/carnine); the
@@ -31,6 +31,13 @@ Drawings: [board](hardware/power-supply/AuPrV1_1-board.pdf),
 `MichaelNenninger_Power_a3.pdf`, `RaspberryNetzteil*.jpg`). The old project
 also has a UPS board and a "MicroPower" board; both were experiments that did
 not work out and are not used.
+
+**CarNine motherboard** (MichaelMotherboard_a1, Marcus Borst, 2026-10): the
+board the Pi sits on in the case. It has the same job and the same
+bootloader, but an **ATmega168** that runs at 3.3 V, FETs instead of relays,
+and other controller pins; it needs its own build of the firmware (see
+[On the motherboard](#on-the-motherboard)). It has no fuses and no 9 V
+output (Marcus, 2026-12-01).
 
 ![AuPrV1_1 from above, installed, terminal strip on the right](hardware/power-supply/AuPrV1_1-photo-top.jpg)
 
@@ -258,13 +265,25 @@ drawing current. Without the parameter the line is in `config.txt` commented
 out. `active_low` also pulls GPIO 5 low on a reboot and early in the boot;
 the firmware only looks at Dig3 in POWEROFF, so that does no harm.
 
-## Firmware (V2.4.1)
+## Firmware (V2.4.1, motherboard V2.4.2)
 
 [firmware/powersupply/](../firmware/powersupply/README.md), taken over from
 the old project (V2.2.12); V2.3.0 gives the Pi more time to boot (see
-[What carnine2 needs for it](#what-carnine2-needs-for-it)). ATmega88P at 8 MHz. `./build.sh` builds it on
-Linux (with a container when `avr-gcc` is not installed) into
-`build/RaspberryPower.bin`.
+[What carnine2 needs for it](#what-carnine2-needs-for-it)). 8 MHz. `./build.sh` builds it on
+Linux (with a container when `avr-gcc` is not installed), for each board on
+its own (commit 925eadb):
+
+| Board | Chip | Build | Output | CI artifact `powersupply-firmware` |
+|---|---|---|---|---|
+| AuPrV1_1 | ATmega88P | `./build.sh` | `build/RaspberryPower.bin` | `RaspberryPower-auprv1-atmega88p.bin` |
+| Motherboard | ATmega168 | `./build.sh BOARD=motherboard` | `build/motherboard/RaspberryPower.bin` | `RaspberryPower-motherboard-atmega168.bin` |
+
+The CI builds both and puts them, with a `SHA256SUMS`, into the artifact.
+**Flash the file that matches the chip.** The bootloader's `GetInfo` names
+the chip (`ATMega88` or `ATMega168`). A file for the 88 runs on the 168
+until the first interrupt and then hangs: the 168's vector table has 4-byte
+entries (`jmp`), the 88's 2-byte ones (`rjmp`). Seen on 2026-12-01 as
+`Start` → `OK` and then silence.
 
 **V2.4.0** (2026-10-16, commits 3cd9fb0 and b71f6f3) closes gaps that could
 cut the Pi's power without a shutdown, and adds a battery protection:
@@ -298,6 +317,12 @@ each PIBOOT: the alive counter often still stands at 3 from the last run,
 because the backend sends `+` until it stops, and would otherwise end the
 next PIBOOT before the Pi has booted. Line noise such as `3`, `#` or `v`
 does not end it either. A silent Pi still gets the full 60 s.
+
+**V2.4.2** (2026-12-02, PR #267, merge 6f3a550), **motherboard build only**:
+a fifth telegram, `0x16`, with the board temperature (see
+[On the motherboard](#on-the-motherboard)). The AuPrV1_1 build stays
+V2.4.1 and is byte for byte the same as before (compared in the CI); the
+motherboard binary grew from 5240 to 5592 bytes.
 
 **On carnine-pc** (V2.4.0 flashed 2026-10-16, the flashing tool's `v` showed
 V2.4.0): the supply talks, PIBOOT → RUN, Rel3 on 0.6 s after RUN; the debug
@@ -336,7 +361,7 @@ switched on afterwards, nothing flashed):
 | Pi sends | Bootloader answers |
 |---|---|
 | an empty line (CR) | `Error`; a line every 0.5 s keeps the bootloader waiting |
-| `GetInfo` | `CarPC Powerunit`, `ATMega88`, `v0.1` (one line each) |
+| `GetInfo` | `CarPC Powerunit`, `ATMega88`, `v0.1` (one line each); the motherboard answers `ATMega168` |
 | `Start` | `OK`; the firmware starts at once and sends its first line 6 ms later |
 
 Flashing uses further commands that only the Windows program sends: one to
@@ -344,6 +369,25 @@ start writing, the program in blocks with a checksum per block, one to end,
 and one to read the flash back. They are known from that program, not tried
 from the Pi. Its read-back only checks that the bootloader answers, not that
 the content matches; the checksum per block while writing does check it.
+
+**On the motherboard** (ATmega168, flashing V2.4.2 on 2026-12-02, Michael;
+read back with a script of carnine2, not with the Windows program):
+
+- The Windows program reports **"No Checksum used"** at the end. The
+  168's bootloader apparently sends no checksum after a block, or too late
+  for the program, which then writes on without one. The flash was right
+  anyway: the read-back gave the first 5592 bytes exactly as in the file.
+  Whether this bootloader sends a checksum at all is not measured yet.
+- The read-back always returns **65535 values**, about 770 a second, so it
+  takes **about 85 s** whatever the size of the file. The Windows program
+  sends `Start` only after the line has gone quiet, so with its verify on
+  the board stays in the bootloader for about 1.5 minutes and the LED does
+  not blink. That is not a hang: wait, or switch verify off and keep
+  autostart on (its verify only counts the answers anyway). `Start` is
+  answered with `OK` and the firmware runs; it sends no text, since the
+  debug output is off by default.
+- On the bench the programming USB socket and the USB-TTL adapter are two
+  COM ports (on Michael's PC COM6 and COM7); flash over the first.
 
 **The bootloader waits for a quiet line** (found 2026-10-21 on carnine-pc):
 after every reset (power on, watchdog) the bootloader runs first and starts
@@ -414,6 +458,7 @@ reports in small binary telegrams `STX <id> <payload> ETX` (STX 0x02, ETX
 | `STX 0x11 … ETX` | alive counter, decimal digits |
 | `STX 0x12 … ETX` | state as a digit: `0` IDLE, `1` POWERON, `2` PIBOOT, `3` RUN, `4` POWEROFF |
 | `STX 0x14 … ETX` | supply voltage in 0.1 V, decimal digits |
+| `STX 0x16 … ETX` | board temperature in whole °C, decimal digits with a `-` when below zero (`-5`, `42`), or `E` for a sensor fault; **motherboard only, since V2.4.2** |
 
 Every command is answered with `STX 0x13 <ACK 0x06 | NACK 0x15> ETX`. With
 debug output on (a switch kept in the EEPROM, **off by default since
@@ -440,7 +485,7 @@ stream; a receiver must skip them.
 
 | State | Entered when | Does | Leaves when |
 |---|---|---|---|
-| IDLE | power-off finished | microcontroller sleeps (not while the battery lock holds) | KL15 on → POWERON; not while the battery lock holds |
+| IDLE | power-off finished | microcontroller sleeps (not while the battery lock holds; with USB the watchdog resets it after ≤125 ms); on the motherboard it releases the self-hold and waits for the power to go | KL15 on → POWERON; not while the battery lock holds |
 | POWERON | KL15 on | relay 0 on (display) | after the power-on delay → PIBOOT; KL15 off → IDLE |
 | PIBOOT | delay over | relay 1 on (Pi power), boot timer 60 s (V2.2.12: 30 s) | two `+` from the Pi (V2.4.1) or timer over → RUN; KL15 off at that point → POWEROFF with 15 s (before V2.4.0: power cut at once) |
 | RUN | Pi booted | watchdog active | KL15 off → POWEROFF (15 s); no alive → POWEROFF (5 s); 60 s below the battery limit → POWEROFF (15 s) and lock |
@@ -449,8 +494,10 @@ stream; a receiver must skip them.
 - **Watchdog:** the alive counter is capped at 3 and drops by one per second
   in RUN (not in service mode). `+` raises it, and so do most other
   commands (not `4`, `!`, `?`, `*`, `B`, `U`, `v`). Without a `+` for
-  about 3 seconds the supply cuts the Pi hard. After a crash systemd
-  restarts the backend after 1 s (`RestartSec=1` in
+  about 3 seconds the supply cuts the Pi hard. Telegram `0x11` comes right
+  after the countdown, so a `+` sent on its own one-second clock shows 2 or
+  1 depending on the phase (seen on 2026-12-02); only 0 cuts the Pi. After
+  a crash systemd restarts the backend after 1 s (`RestartSec=1` in
   `carnine-backend.service`, commit 3c65b77; 5 s before), so it is back
   within those 3 s (on carnine-pc since 2026-10-16 19:41). Five crashes within 10 s make systemd give up; then
   the watchdog cuts the Pi and, with the ignition on, it starts again.
@@ -463,13 +510,112 @@ stream; a receiver must skip them.
   the supply switches off at once instead of waiting the full 15 s. Another
   GPIO works too; Dig3 is fixed unless the firmware changes.
 
+### On the motherboard
+
+The build with `BOARD=motherboard` (`BOARD_MOTHERBOARD` in
+`RaspberryPower.c`, commits 925eadb, b40dc83, 76f0149) has the same states,
+commands and telegrams. The pins were read from the schematic
+MichaelMotherboard_a1 (2026-10-08) and are not yet confirmed by
+Marcus:
+
+| What | AuPrV1_1 | Motherboard |
+|---|---|---|
+| Relay 0 (on in POWERON) | PB0, display (hub and HDMI splitter) | PB0, `P_HUB`: terminal 4, hub and splitter |
+| Relay 1 (Pi power) | PB1 | PB1, `P_PIPWR`; **PB2, the fan (`P_FAN`), switches with it** |
+| Relay 2 (amplifier, `3`/`6`) | PB2 | **PD4**, `P_VERSTAERKER` |
+| Dig3 (Pi halted) | PD4 | **PD6** (`DIG3`, through R12 1 kΩ) |
+| KL15 | PC4, digital, pull-up on | **PC4 read as ADC4**, on from 256 (about 6 V at KL15), no pull-up |
+| USB attached (PC0) | read | **not read** |
+| Switching off in IDLE | sleep with USB, otherwise wait for the power to go | always wait for the power to go; KL15 back while it waits (USB keeps the chip alive) → restart |
+| LED (PD7) | blinks | LED2 blinks the same; LED1 is on +5 V |
+
+Why the three last rows differ:
+
+- **KL15:** the divider R20/R19, R21/R22 brings 12 V down to about 1.65 V
+  at PC4 (0.14 × KL15). The ATmega168 at 3.3 V needs 0.6 × VCC ≈ 2.0 V for a
+  high, so the firmware never saw the ignition. ADC4 with AVCC as reference
+  reads it fine. Changing R22 to 22 kΩ would make the pin readable again
+  (12 V → about 2.4 V); the firmware works either way.
+- **PC0:** its divider R1/R2 sits behind D5, on the board's own +5 V, not on
+  the USB socket. It reads high whenever the converter runs, so the firmware
+  took every switch-off for "USB attached", slept, was reset by the watchdog
+  and set the self-hold again: the board never switched off.
+- **12 V reading:** 3.3 V reference and divider 1:11 give 35.4 mV per step;
+  the firmware counts 35. Telegram `0x14` shows 1.3 % too little (12.0 V →
+  `118`), and the battery protection starts at about 11.95 V instead of
+  11.8 V.
+
+**Board temperature** (V2.4.2, PR #267): the NTC R44 sits on ADC7 under
+R32 10 kΩ from 3.3 V, with AVCC as reference. Each second the firmware
+reads it, turns it into whole degrees and sends telegram `0x16`. The
+conversion is a table of ADC values in 5-degree steps from −40 to +125 °C
+with linear interpolation, no floating point; `ntc_table.py` in the
+firmware folder generates it. Outside that range (sensor open or shorted)
+the telegram carries `E`. **The table assumes 10 kΩ at 25 °C and B 3950**
+until Marcus names the part (question 11). With other values, change the
+two numbers in `ntc_table.py`, run it and paste its output into
+`RaspberryPower.c`. The host tests check the whole ADC range against the
+B equation (at most 1 °C apart). The fan does not follow the temperature;
+it stays on with the Pi's power. On the board (2026-12-02, see below) it
+read 21 °C at room temperature, steady over the whole run. With a finger
+on the group R32/R44/C11 it rose to 25 °C within a few seconds and fell
+back to 23 °C after the finger was taken away; an IR thermometer agreed
+with the readings (Michael, 2026-12-02). So the sensor works; whether
+B 3950 is right over the whole range is still open (question 11). Near
+25 °C it hardly matters: any B from 3435 to 4250 is less than 1 °C off at
+room temperature; the error grows far from 25 °C.
+
+Not used by the firmware yet: DIG1 (PD2) and AN1–AN3 (PC1–PC3).
+
+**Tested on the bench** (2026-12-01, Michael, firmware from c49ad00, no Pi,
+a USB-TTL adapter at pins 32/33 instead): bootloader `ATMega168`, `v` →
+`V2.4.1`, telegrams every second at 38400 baud (so the clock is 8 MHz);
+12 V read as 11.9–12.0 V; KL15 on → POWERON → PIBOOT after 3 s → RUN after
+two `+`; `3`/`6` switch the amplifier output (measured); KL15 off → POWEROFF
+15 s → the board is off, LED1 dark. A silent adapter (no `+`) gives the
+"hung Pi" POWEROFF of 5 s.
+
+**Again with V2.4.2** (2026-12-02, Michael, same setup, the adapter's TX
+through 10 kΩ): every second five telegrams, `0x16` at 21 °C throughout,
+`0x14` at 11.9–12.0 V. Only V2.4.2 sends `0x16`, so that is what runs
+(the `v` went out before the board had power, so it got no answer). KL15
+on → POWERON → PIBOOT after 3 s → RUN after two `+`; KL15 off → POWEROFF →
+**the board went off about 14.6 s later with the adapter still
+connected**, so 10 kΩ in TX stops the back-feeding (see below). Not done
+yet: the Pi fed by the board, and the car.
+
+**Back-feeding over the serial line.** The 220 Ω resistors between the
+controller and the Pi header (R4 to pin 32, R9 to pin 33; R5/R6 to pins
+8/10) are too small when one side has no power:
+
+- A 3.3 V TX that idles high (a USB-TTL adapter, or a Pi on its own USB-C
+  supply) feeds up to about 12 mA through R4 and the protection diode of PD0
+  into the board's 3.3 V rail, and probably back through the regulator IC2
+  onto +5 V. LED1 glows, the controller neither starts nor stops cleanly.
+  With the adapter's TX unplugged LED1 went fully dark (Michael,
+  2026-12-01). Dig3 does the same through R12 (1 kΩ) from a Pi on its own
+  supply.
+- The other way, the controller's TX feeds up to about 12 mA through R9 into
+  a Pi that has no power yet, for the few seconds of POWERON. In the car the
+  Pi only gets power from the board, so only this direction happens there.
+- **On the bench:** connect only RX and GND of the adapter for listening; to
+  send, put a Schottky diode in the adapter's TX (cathode to the adapter,
+  anode to pin 32; the firmware's pull-up on PD0 pulls the line high) or a
+  10 kΩ resistor (tested 2026-12-02: with 10 kΩ in TX the board switches
+  off with the adapter connected). Feed a Pi through the board, not from
+  USB-C.
+- **For the next board** (asked from Marcus): 10 kΩ instead of 220 Ω, a
+  Schottky diode with a 10 kΩ pull-up on the receiving side, or a buffer
+  with Ioff (e.g. 74LVC1G125); R12 likewise.
+
 ## What carnine2 needs for it
 
 The image is prepared, the backend sends the sign of life, reports the
 supply's state up to the user interface, shuts the Pi down when the
 supply goes to POWEROFF, switches the amplifier on Rel3, sends `$` when the
-Pi powers off by itself and holds the service mode on request. Still to be
-built: the user interface asking for the service mode (#233).
+Pi powers off by itself and holds the service mode on request. The user
+interface asks for it before "Exit" and ends it at its next start
+(#233).
 
 - **Image:** done – `uart5`, optional `gpio-poweroff`, `/dev/powersupply`
   (see [Wiring to the Pi 4](#wiring-to-the-pi-4)). The serial console is not
@@ -520,6 +666,21 @@ built: the user interface asking for the service mode (#233).
       `connected=true ignition=on state=run voltage=13.2V alive=2
       firmware=V2.4.1`. A module of unknown firmware tells its version
       this way once it hangs on a Pi with this backend.
+    - **Board temperature** (PR #267, merge 6f3a550): telegram `0x16`
+      goes into `PowerSupplyStatus.board_temperature_celsius` (field 9,
+      optional). It stays empty on the AuPrV1_1 module, with older
+      firmware, and while the firmware reports `E` (an `E` empties it, the
+      old value is not kept). A sensor fault logs one warning,
+      `power supply board temperature sensor fault (NTC open or shorted)`,
+      once per fault: a valid reading ends the fault, the next `E` warns
+      again, and so does the first `E` after the serial line was opened
+      again. The value goes to the log at info level when it first
+      arrives, after a sensor fault, and when it has moved by 5 °C or more
+      since the last info line; other changes go to debug, equal values
+      are not logged. `media_grpc_client … power-supply`
+      prints `temperature=…°C` (`temperature=-` without a value). The
+      backend takes −60 … +150 °C and drops other readings. Backends before
+      this one drop the unknown telegram, so V2.4.2 also works with 0.23.0.
   - **Shutdown on POWEROFF** (commit e1aa949, #36): when the supply reports
     POWEROFF, the backend runs `systemctl poweroff --no-wall` once, **at
     once**, because the firmware finishes POWEROFF even when the ignition
@@ -624,6 +785,23 @@ built: the user interface asking for the service mode (#233).
       already because it started the power-off itself.
     - The POWEROFF that follows our own `$` does not start a second
       shutdown.
+    - The query needs the D-Bus: the backend runs as user `carnine`, and
+      `systemctl` reaches systemd over the bus. The unit is therefore
+      ordered `After=dbus.service`, so on the way down it stops before
+      the D-Bus does (#36, commit 28ba09a). Without that order the bus
+      was already gone on the device test of 2026-12-11, the query failed
+      silently and `$` never went out; the supply cut the power through
+      its watchdog instead.
+    - If the query fails anyway, nothing goes out either (a `$` on a
+      mere backend restart would cut the power), but the log now says
+      `could not ask systemd whether the Pi powers off: the power supply
+      is not told ($)`.
+    - **Tested on carnine-pc on 2026-12-11** (firmware V2.4.1): first
+      with the order as a drop-in, `systemctl poweroff` at 13:12:28, one
+      second later the log said `power supply told the Pi powers off ($):
+      POWEROFF, power for 15 s`; after switching on again the Pi booted
+      normally (PIBOOT → RUN). The same evening again with the unit from
+      the package (test packages 18948bb).
   - **Service mode** (#232, commit 1c75fd1, #36): `SystemService` has
     `SetPowerSupplyServiceMode`. `true` holds the supply in its service
     mode (`!`, watchdog off), `false` ends it (`?`). The firmware keeps
@@ -635,17 +813,19 @@ built: the user interface asking for the service mode (#233).
     - `PowerSupplyStatus.service_mode` (field 8) shows the wish;
       `media_grpc_client <endpoint> power-supply-service <on|off>` sets
       it, and `power-supply` prints `service_mode=…`.
-    - Meant for the maintenance mode: **Beenden** is to switch it on
+    - Meant for the maintenance mode: **Exit** is to switch it on
       before the user interface ends, and the next start of the user
-      interface switches it off again. That part is the frontend's
-      (#233) and not built yet. Until then
-      `power-supply-service on` does it by hand.
+      interface switches it off again (#233, frontend
+      `power_supply_hold.dart`). After the right password the frontend
+      asks for the service mode and waits at most 2 s, then ends even
+      without an answer; without a supply nothing changes. **Neustart**
+      leaves the supply alone. By hand: `power-supply-service on`.
     - **Restarting only the backend** (package update, `systemctl
       restart`) with a supply connected: send `!` to `/dev/powersupply`
       first (as root) and `?` afterwards. Otherwise the gap without `+`
       can lead to POWEROFF, and the new backend shuts the Pi down. Done
-      this way on carnine-pc on 2026-11-27, with a gap under 1 s. Once
-      #233 is built, `power-supply-service on|off` does it without root.
+      this way on carnine-pc on 2026-11-27, with a gap under 1 s.
+      `power-supply-service on|off` does it without root.
     - **Tested:** unit tests, two of them over a pseudo-terminal (sent
       again after silence, `$` exactly once). Not yet on the device: the
       test Pi still runs from its own power supply, the shutdown test

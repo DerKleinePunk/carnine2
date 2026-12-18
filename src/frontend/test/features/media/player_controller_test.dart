@@ -4,6 +4,7 @@ import 'package:carnine_frontend/features/media/domain/media_backend_exception.d
 import 'package:carnine_frontend/features/media/domain/models/media_availability.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_library_track.dart';
 import 'package:carnine_frontend/features/media/domain/models/media_playlist.dart';
+import 'package:carnine_frontend/features/media/domain/models/media_queue.dart';
 import 'package:carnine_frontend/features/media/domain/models/player_event_update.dart';
 import 'package:carnine_frontend/features/media/domain/models/player_snapshot.dart';
 import 'package:carnine_frontend/features/media/presentation/player_controller.dart';
@@ -326,7 +327,9 @@ void main() {
     expect(repository.commands, [
       'playPlaylist:5',
       'play:',
-      'playQueueEntry:1',
+      // With the playlist the list shows, so the backend can refuse an
+      // index from a list that no longer plays (#252).
+      'playQueueEntry:1@5',
     ]);
   });
 
@@ -361,6 +364,7 @@ void main() {
             status: PlaybackStatus.playing,
             mediaPath: '/music/a.mp3',
             position: Duration.zero,
+            playlistId: 5,
           ),
           message: 'playback started',
         ),
@@ -551,6 +555,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/a.mp3',
           position: Duration.zero,
+          playlistId: 5,
         ),
         message: 'playback started',
       ),
@@ -574,6 +579,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/cover.mp3',
           position: Duration.zero,
+          playlistId: 5,
           shuffleEnabled: true,
         ),
         message: 'track changed',
@@ -594,6 +600,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/b.mp3',
           position: Duration.zero,
+          playlistId: 5,
           shuffleEnabled: true,
         ),
         message: 'track changed',
@@ -614,6 +621,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/a.mp3',
           position: Duration.zero,
+          playlistId: 5,
         ),
         message: 'playback started',
       ),
@@ -628,6 +636,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/b.mp3',
           position: Duration.zero,
+          playlistId: 5,
           shuffleEnabled: true,
         ),
         message: 'track changed',
@@ -647,6 +656,7 @@ void main() {
           status: PlaybackStatus.playing,
           mediaPath: '/music/a.mp3',
           position: Duration.zero,
+          playlistId: 5,
           shuffleEnabled: true,
         ),
         message: 'track changed',
@@ -935,6 +945,127 @@ void main() {
         // Repeat queue does not wrap backwards through the shuffled order.
         expect(controller.canGoPrevious, isFalse);
       });
+    });
+  });
+
+  group('the queue follows the backend (#252)', () {
+    void report(String path, {int? playlistId}) {
+      repository.playerEventsController.add(
+        PlayerEventUpdate(
+          kind: PlayerEventKind.trackChanged,
+          state: PlayerSnapshot(
+            status: PlaybackStatus.playing,
+            mediaPath: path,
+            position: Duration.zero,
+            playlistId: playlistId,
+          ),
+          message: '',
+        ),
+      );
+    }
+
+    Future<void> playDrive() async {
+      await controller.start();
+      await controller.playPlaylist(
+        const MediaPlaylist(id: 5, name: 'Drive', entries: []),
+        [_trackA, _trackB],
+      );
+      report('/music/a.mp3', playlistId: 5);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('a loose track after a playlist: the list shows just it', () async {
+      await playDrive();
+      expect(controller.queue.tracks, hasLength(2));
+
+      report('/music/b.mp3');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.queue.origin, MediaQueueOrigin.singleTrack);
+      expect(controller.queue.tracks, [_trackB]);
+      expect(controller.queue.playlistId, isNull);
+      expect(controller.activeQueueIndex, 0);
+    });
+
+    test(
+      'a loose track the library does not know: the list is empty',
+      () async {
+        await playDrive();
+
+        report('/elsewhere/x.mp3');
+        await Future<void>.delayed(Duration.zero);
+
+        expect(controller.queue.isEmpty, isTrue);
+      },
+    );
+
+    test('a tap in the list of a loose track sends no playlist', () async {
+      await controller.start();
+      report('/music/b.mp3');
+      await Future<void>.delayed(Duration.zero);
+
+      await controller.playQueueEntry(0);
+
+      expect(repository.commands, ['playQueueEntry:0']);
+    });
+
+    test(
+      'a tap in a list that no longer plays reloads it, without a word',
+      () async {
+        await playDrive();
+        // The backend's playlist 5 holds other tracks by now.
+        repository.playlistDetails[5] = const MediaPlaylist(
+          id: 5,
+          name: 'Drive',
+          entries: [
+            MediaPlaylistEntry(
+              id: 1,
+              playlistId: 5,
+              mediaId: 2,
+              position: 0,
+              track: _trackB,
+            ),
+          ],
+        );
+        repository.nextError = const MediaBackendException(
+          MediaErrorKind.precondition,
+          'the queue changed: playlist 5 no longer plays, reload the list',
+        );
+
+        await controller.playQueueEntry(1);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(repository.commands.last, 'playQueueEntry:1@5');
+        expect(controller.queue.tracks, [_trackB]);
+        expect(controller.transientMessageKey, isNull);
+      },
+    );
+  });
+
+  group('play without a track (#252)', () {
+    test('asks the backend; "nothing to play" is said', () async {
+      await controller.start();
+      repository.nextError = const MediaBackendException(
+        MediaErrorKind.precondition,
+        'nothing to play: choose a track or a playlist',
+      );
+
+      await controller.togglePlayPause();
+
+      expect(repository.commands, ['play:']);
+      expect(controller.transientMessageKey, AppTextKey.mediaNothingToPlay);
+    });
+
+    test('another refusal stays "command failed"', () async {
+      await controller.start();
+      repository.nextError = const MediaBackendException(
+        MediaErrorKind.precondition,
+        'no audio output',
+      );
+
+      await controller.togglePlayPause();
+
+      expect(controller.transientMessageKey, AppTextKey.mediaCommandFailed);
     });
   });
 }

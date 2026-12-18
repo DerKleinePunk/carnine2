@@ -381,7 +381,7 @@ jeep-pi).
 
 | Field | Meaning |
 |---|---|
-| `NavigationStatus.replay_lap` | round of the tour now driving, from 1; 0 without a replay and while the first round waits at its start for the route. It rises with every new round, so a map that dropped the route after "Abbrechen" takes it up with the next one. |
+| `NavigationStatus.replay_lap` | round of the tour now driving, from 1; 0 without a replay and while the first round waits at its start for the route. It rises with every new round, so a map that dropped the route after "Cancel" takes it up with the next one. |
 | `NavigationStatus.demo_mode` | `[navigation] demo_mode` |
 | `Route.destination_name` | the end of the replay route, for the search field; empty for other routes |
 
@@ -399,30 +399,33 @@ jeep-pi `.3`.
 **What the frontend does with it** (Jonas, eaa6317 and c8ebf8a; the user
 guide describes it in `verhalten.md`, section „Messe-Modus“, and `karte.md`):
 
-- **"Abbrechen" lasts until the round ends**
+- **"Cancel" lasts until the round ends**
   ([#126](https://github.com/DerKleinePunk/carnine2/issues/126)). When
   `replay_lap` rises, the map fetches `GetReplayRoute` again and follows with
   the heading up, as at the start. When `replay_lap` falls below the last value
   seen (backend restarted, trade fair mode switched on by drop-in), the old
-  replay route is dropped and the new one fetched, also after "Abbrechen", so
-  a stale "Ziel erreicht" no longer comes. A route the user picked is left
+  replay route is dropped and the new one fetched, also after "Cancel", so
+  a stale spoken "Ziel erreicht" ("destination reached") no longer comes. A route the user picked is left
   alone. There is no `setRoute` per round (local_map 0.8.8).
 - **Destination in the search field**
   ([#127](https://github.com/DerKleinePunk/carnine2/issues/127)):
   `Route.destination_name` stands there like a chosen destination, without a
   search, with **X** to clear it; typing goes to the search as before. After
-  "Abbrechen" the field is empty again; a destination the user picked is not
+  "Cancel" the field is empty again; a destination the user picked is not
   overwritten.
 - **No own destination** in trade fair mode
   ([#174](https://github.com/DerKleinePunk/carnine2/issues/174), since
   0.23.0): with `demo_mode` on and the replay as position source,
-  `ComputeRoute` answers `PERMISSION_DENIED`. The map shows "Route konnte nicht
-  berechnet werden" and the tour drives on. Before, a chosen destination was
+  `ComputeRoute` answers `PERMISSION_DENIED`. The map shows "Own destinations are
+  not possible in trade fair mode." and the tour drives on (until 0.23.0:
+  "Route could not be calculated"). Before, a chosen destination was
   left at once and computed again and again (11 times in 4 min at the trade
   fair on 07.11.). Other replays stay free to route anywhere: the image's
-  default tour, `run_wsl.sh` and `standstill-nmea.sh`. Locking the
-  destination search itself in trade fair mode is still open in the frontend
-  (#174).
+  default tour, `run_wsl.sh` and `standstill-nmea.sh`. Since 0.24.0 the
+  frontend locks the destination search as well while `demo_mode` is on and
+  the replay drives (#174, `MapsController.destinationLocked`): the field is
+  grey with a lock, without **X**, opens no keyboard, and a tap shows the
+  message above for a few seconds. "Cancel" stays.
 - **Back to the map after 60 s without a touch** while `demo_mode` is on
   ([#128](https://github.com/DerKleinePunk/carnine2/issues/128),
   `idle_return.dart`). Every touch, also on the keyboard and in dialogs,
@@ -432,19 +435,19 @@ guide describes it in `verhalten.md`, section „Messe-Modus“, and `karte.md`)
 - **Zoom in the log**
   ([#130](https://github.com/DerKleinePunk/carnine2/issues/130)): each change
   of the whole zoom level writes a line like `[map] Zoom 16 (15.7)` to the
-  frontend log: the log viewer (Optionen → System → Logansicht öffnen) and
+  frontend log: the log viewer (Settings → System → Open log viewer) and
   `/var/log/carnine/frontend.log` on the Pi, not the journal.
 - **No replay route** ([#100](https://github.com/DerKleinePunk/carnine2/issues/100)):
   when `GetReplayRoute` fails (for example `NOT_FOUND` while Valhalla still
   starts), the frontend waits 3, 6, 15, 30 and then 60 s between tries
   (`MapsController.defaultReplayRetryDelays`) and logs the reason once
   („No replay route yet: …“). A new round, a backend restart or another
-  position source tries again at once; after "Abbrechen" it does not ask.
+  position source tries again at once; after "Cancel" it does not ask.
 
 The password before leaving the app
 ([#51](https://github.com/DerKleinePunk/carnine2/issues/51), 530609a) is
 checked by the backend:
-[07 – Deployment, "Exit password"](07-deployment.md#exit-password-beenden).
+[07 – Deployment, "Exit password"](07-deployment.md#exit-password-exit).
 
 Tests: `sh resources/config/messe/tests/messe-einrichten-test.sh` (also in CI,
 with shellcheck), the `nmea` tests in `test_demo_gps.py`, and backend tests for

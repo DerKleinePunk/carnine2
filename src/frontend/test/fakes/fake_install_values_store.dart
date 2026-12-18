@@ -28,7 +28,13 @@ class FakeInstallValuesStore implements InstallValuesStore {
   Completer<void>? saveGate;
 
   int loads = 0;
-  final List<({String password, List<InstallValueChange> changes})> saves = [];
+
+  /// The language of every load, in order.
+  final List<String> loadLanguages = [];
+  final List<
+    ({String password, List<InstallValueChange> changes, String language})
+  >
+  saves = [];
 
   InstallValues get _current => InstallValues(
     settings: values,
@@ -38,8 +44,9 @@ class FakeInstallValuesStore implements InstallValuesStore {
   );
 
   @override
-  Future<InstallValues> loadInstallSettings() async {
+  Future<InstallValues> loadInstallSettings({String language = ''}) async {
     loads++;
+    loadLanguages.add(language);
     final failure = loadError;
     if (failure != null) {
       throw failure;
@@ -51,8 +58,9 @@ class FakeInstallValuesStore implements InstallValuesStore {
   Future<InstallValues> saveInstallSettings({
     required String password,
     required List<InstallValueChange> changes,
+    String language = '',
   }) async {
-    saves.add((password: password, changes: changes));
+    saves.add((password: password, changes: changes, language: language));
     await saveGate?.future;
     final failure = saveError;
     if (failure != null) {

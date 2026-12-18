@@ -21,6 +21,7 @@ class InstallValuesPage extends StatefulWidget {
   const InstallValuesPage({
     required this.controller,
     required this.askPassword,
+    this.languageChanges,
     super.key,
   });
 
@@ -29,6 +30,11 @@ class InstallValuesPage extends StatefulWidget {
   /// Asks for the exit password again when the backend refused the one given
   /// on opening (changed in the meantime); `null` on cancel.
   final Future<String?> Function() askPassword;
+
+  /// Notifies when the interface's language changes: the page loads its
+  /// texts again in the new one (#217). Unsaved changes stay, they belong
+  /// to the keys, not to the texts.
+  final Listenable? languageChanges;
 
   /// Up to this many choices stand as buttons in the row; more open a list.
   static const int maxInlineChoices = 4;
@@ -41,8 +47,17 @@ class _InstallValuesPageState extends State<InstallValuesPage> {
   @override
   void initState() {
     super.initState();
+    widget.languageChanges?.addListener(_reload);
     unawaited(widget.controller.load());
   }
+
+  @override
+  void dispose() {
+    widget.languageChanges?.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() => unawaited(widget.controller.load());
 
   Future<void> _save() async {
     final controller = widget.controller;

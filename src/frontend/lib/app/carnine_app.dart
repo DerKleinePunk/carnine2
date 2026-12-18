@@ -8,10 +8,13 @@ import 'package:carnine_frontend/core/keyboard/on_screen_keyboard_scope.dart';
 import 'package:carnine_frontend/features/dashboard/data/ui_state_store.dart';
 import 'package:carnine_frontend/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:carnine_frontend/features/maps/data/map_follow_zoom_store.dart';
+import 'package:carnine_frontend/features/bluetooth/data/bluetooth_backend.dart';
+import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
@@ -30,8 +33,11 @@ class CarnineApp extends StatefulWidget {
     this.announcementSettingsStore,
     this.mapFollowZoomStore,
     this.trafficSettingStore,
+    this.laneGuidanceStore,
+    this.bluetoothBackend,
     this.displayBrightnessStore,
     this.installValuesStore,
+    this.licenseSource,
     this.controlsRepository,
     super.key,
   });
@@ -56,12 +62,19 @@ class CarnineApp extends StatefulWidget {
   /// Where the switch for traffic from the internet is kept; tests leave it
   /// out, then traffic stays off.
   final TrafficSettingStore? trafficSettingStore;
+  final LaneGuidanceStore? laneGuidanceStore;
+
+  /// Bluetooth (#284); `null` in tests, where there is none.
+  final BluetoothBackend? bluetoothBackend;
 
   /// Where the display brightness is read and set; tests leave it out.
   final DisplayBrightnessStore? displayBrightnessStore;
 
   /// Where the expert page reads and saves the installation values.
   final InstallValuesStore? installValuesStore;
+
+  /// The licence texts of the system for "Lizenzen" (#123).
+  final LicenseSource? licenseSource;
 
   /// Where the Technik page gets its controls from; tests leave it out.
   final ControlsRepository? controlsRepository;
@@ -139,8 +152,11 @@ class _CarnineAppState extends State<CarnineApp> {
             announcementSettingsStore: widget.announcementSettingsStore,
             mapFollowZoomStore: widget.mapFollowZoomStore,
             trafficSettingStore: widget.trafficSettingStore,
+            laneGuidanceStore: widget.laneGuidanceStore,
+            bluetoothBackend: widget.bluetoothBackend,
             displayBrightnessStore: widget.displayBrightnessStore,
             installValuesStore: widget.installValuesStore,
+            licenseSource: widget.licenseSource,
             controlsRepository: widget.controlsRepository,
           ),
         );

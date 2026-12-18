@@ -2,12 +2,14 @@ import 'package:carnine_frontend/core/platform/grpc_endpoint.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/camera/domain/video_device.dart';
 import 'package:carnine_frontend/features/dashboard/data/ui_state_store.dart';
+import 'package:carnine_frontend/features/maps/data/lane_guidance_store.dart';
 import 'package:carnine_frontend/features/maps/data/map_follow_zoom_store.dart';
 import 'package:carnine_frontend/features/maps/data/traffic_setting_store.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/lib/carnine.pbgrpc.dart';
 import 'package:grpc/grpc.dart';
 import 'package:logging/logging.dart';
@@ -28,7 +30,9 @@ class CarnineGrpcService
         DisplayBrightnessStore,
         MapFollowZoomStore,
         TrafficSettingStore,
-        InstallValuesStore {
+        LaneGuidanceStore,
+        InstallValuesStore,
+        LicenseSource {
   CarnineGrpcService({Logger? logger, ClientChannelFactory? channelFactory})
     : _logger = logger ?? Logger('CarnineGrpcService'),
       _channelFactory = channelFactory ?? _createDefaultChannel;
@@ -47,6 +51,33 @@ class CarnineGrpcService
         throw StateError(response.message);
       }
       _logger.info('Backend acknowledged UI readiness');
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Holds the car power supply in its service mode or lets it go (#233).
+  /// Answered also without a supply.
+  Future<void> setPowerSupplyServiceMode({required bool enabled}) async {
+    final channel = _channelFactory();
+    try {
+      await SystemServiceClient(channel).setPowerSupplyServiceMode(
+        PowerSupplyServiceModeRequest(enabled: enabled),
+      );
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  @override
+  Future<List<LicenseText>> loadLicenses() async {
+    final channel = _channelFactory();
+    try {
+      final list = await SystemServiceClient(channel).getLicenses(Empty());
+      return [
+        for (final d in list.documents)
+          LicenseText(package: d.package, title: d.title, text: d.text),
+      ];
     } finally {
       await channel.shutdown();
     }
@@ -265,6 +296,64 @@ class CarnineGrpcService
   }
 
   @override
+  Future<LaneGuidanceSetting> loadLaneGuidance() async {
+    final channel = _channelFactory();
+    try {
+      final state = await SystemServiceClient(channel).getUiState(Empty());
+      return LaneGuidanceSetting(
+        size: switch (state.laneGuidanceStyle) {
+          LaneGuidanceStyle.LANE_GUIDANCE_STYLE_BANNER =>
+            LaneGuidanceSize.small,
+          LaneGuidanceStyle.LANE_GUIDANCE_STYLE_LARGE => LaneGuidanceSize.large,
+          _ => null,
+        },
+        meters: state.laneGuidanceMeters,
+      );
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Sends only the size, so everything else saved stays.
+  @override
+  Future<void> saveLaneGuidanceSize(LaneGuidanceSize size) async {
+    final channel = _channelFactory();
+    try {
+      final response = await SystemServiceClient(channel).saveUiState(
+        UiState(
+          laneGuidanceStyle: switch (size) {
+            LaneGuidanceSize.small =>
+              LaneGuidanceStyle.LANE_GUIDANCE_STYLE_BANNER,
+            LaneGuidanceSize.large =>
+              LaneGuidanceStyle.LANE_GUIDANCE_STYLE_LARGE,
+          },
+        ),
+      );
+      if (!response.success) {
+        throw StateError(response.message);
+      }
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  /// Sends only the distance, so everything else saved stays.
+  @override
+  Future<void> saveLaneGuidanceMeters(int meters) async {
+    final channel = _channelFactory();
+    try {
+      final response = await SystemServiceClient(
+        channel,
+      ).saveUiState(UiState(laneGuidanceMeters: meters));
+      if (!response.success) {
+        throw StateError(response.message);
+      }
+    } finally {
+      await channel.shutdown();
+    }
+  }
+
+  @override
   Future<DisplayBrightnessSetting> loadDisplayBrightness() async {
     final channel = _channelFactory();
     try {
@@ -327,6 +416,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) async {
     final channel = _channelFactory();
     try {
@@ -335,6 +425,7 @@ class CarnineGrpcService
           enabled: enabled,
           volumePercent: volumePercent,
           musicUnderPercent: musicUnderPercent,
+          laneHints: laneHints,
         ),
         options: CallOptions(timeout: _voiceCallTimeout),
       );
@@ -367,6 +458,7 @@ class CarnineGrpcService
       volumePercent: settings.volumePercent,
       musicUnderPercent: settings.musicUnderPercent,
       voice: settings.voice,
+      laneHints: settings.laneHints,
     );
   }
 
@@ -376,6 +468,7 @@ class CarnineGrpcService
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) {
     final request = SetVoiceSettingsRequest();
     if (enabled != null) {
@@ -387,6 +480,9 @@ class CarnineGrpcService
     if (musicUnderPercent != null) {
       request.musicUnderPercent = musicUnderPercent;
     }
+    if (laneHints != null) {
+      request.laneHints = laneHints;
+    }
     return request;
   }
 
@@ -395,11 +491,11 @@ class CarnineGrpcService
   static const Duration _installCallTimeout = Duration(seconds: 10);
 
   @override
-  Future<InstallValues> loadInstallSettings() async {
+  Future<InstallValues> loadInstallSettings({String language = ''}) async {
     final channel = _channelFactory();
     try {
       final settings = await ConfigServiceClient(channel).getInstallSettings(
-        GetInstallSettingsRequest(),
+        GetInstallSettingsRequest(language: language),
         options: CallOptions(timeout: _installCallTimeout),
       );
       return installValuesFrom(settings);
@@ -414,12 +510,14 @@ class CarnineGrpcService
   Future<InstallValues> saveInstallSettings({
     required String password,
     required List<InstallValueChange> changes,
+    String language = '',
   }) async {
     final channel = _channelFactory();
     try {
       final settings = await ConfigServiceClient(channel).saveInstallSettings(
         SaveInstallSettingsRequest(
           password: password,
+          language: language,
           changes: [
             for (final change in changes)
               change.reset

@@ -164,7 +164,7 @@ void main() {
 
     tearDown(() => controller.dispose());
 
-    const hint = 'TITEL WIRD WIEDERHOLT, ZUFALL OHNE WIRKUNG';
+    const hint = 'Titel wird wiederholt, Zufall ohne Wirkung';
 
     ControlButton shuffleButton(WidgetTester tester) => tester
         .widgetList<ControlButton>(find.byType(ControlButton))

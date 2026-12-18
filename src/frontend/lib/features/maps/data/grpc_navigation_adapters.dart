@@ -216,6 +216,13 @@ class NavigationStatusClient {
     options: CallOptions(timeout: const Duration(seconds: 2)),
   );
 
+  /// Switches recording the drive (#35); answers with the status after it.
+  Future<pb.NavigationStatus> setTrackRecording({required bool enabled}) =>
+      _channel.stub.setTrackRecording(
+        pb.SetTrackRecordingRequest(enabled: enabled),
+        options: CallOptions(timeout: const Duration(seconds: 2)),
+      );
+
   /// The running replay's route, map-matched by the backend.
   Future<ReplayRoute> replayRoute(String language) async {
     try {

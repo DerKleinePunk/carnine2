@@ -1,6 +1,7 @@
 import 'package:carnine_frontend/core/keyboard/on_screen_keyboard_controller.dart';
 import 'package:carnine_frontend/core/keyboard/on_screen_keyboard_overlay.dart';
 import 'package:carnine_frontend/core/keyboard/on_screen_keyboard_scope.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/media/presentation/media_content.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
@@ -16,7 +17,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// `LibrarySearchField` bind their fields to it - with the same
 /// `Stack`+overlay mount `CarnineApp` uses, so tests can drive the keyboard
 /// exactly like on a real screen.
-Widget mediaHarness(MediaController controller) {
+///
+/// [phone] is the connected phone for the source "Handy" (#284).
+Widget mediaHarness(MediaController controller, {PhonePlayer? phone}) {
   final keyboardController = OnScreenKeyboardController();
   addTearDown(keyboardController.dispose);
 
@@ -38,7 +41,9 @@ Widget mediaHarness(MediaController controller) {
         ],
       ),
     ),
-    home: Scaffold(body: MediaContent(controller: controller)),
+    home: Scaffold(
+      body: MediaContent(controller: controller, phone: phone),
+    ),
   );
 }
 

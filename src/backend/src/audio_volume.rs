@@ -424,9 +424,11 @@ fn parse_first_percent(text: &str) -> Option<u8> {
 mod tests {
     use std::cell::RefCell;
 
+    use std::sync::Mutex;
+
     use super::{
         check_tool, convert_raw_to_mapped, format_state, initial_percent, parse_first_percent,
-        parse_state, select_backend, Mixer, SavedVolume, VolumeBackend,
+        parse_state, read_state, select_backend, AudioVolume, Mixer, SavedVolume, VolumeBackend,
     };
     use crate::audio_output::OutputChoice;
 
@@ -639,5 +641,95 @@ mod tests {
     #[test]
     fn returns_none_without_any_percent_token() {
         assert_eq!(parse_first_percent("no volume information here"), None);
+    }
+
+    /// A volume file of its own in the temp directory, removed when dropped.
+    struct StateFile(std::path::PathBuf);
+
+    impl StateFile {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("carnine-volume-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_file(&path);
+            Self(path)
+        }
+
+        fn saved(&self) -> Option<SavedVolume> {
+            read_state(&self.0)
+        }
+    }
+
+    impl Drop for StateFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    /// A volume at `percent` on `backend`, without probing any tool.
+    fn volume(state: &StateFile, backend: VolumeBackend, percent: u8) -> AudioVolume {
+        AudioVolume {
+            state_path: state.0.clone(),
+            mixer: Mixer::of(&OutputChoice::default()),
+            backend,
+            percent: Mutex::new(percent),
+            migrate_raw: Mutex::new(None),
+        }
+    }
+
+    #[test]
+    fn a_volume_above_100_percent_is_refused_and_nothing_changes() {
+        let state = StateFile::new("above-100");
+        let volume = volume(&state, VolumeBackend::Unavailable, 40);
+
+        let error = volume.set(101).expect_err("101 % is no volume");
+
+        assert!(error.to_string().contains("between 0 and 100"), "{error}");
+        assert_eq!(volume.current(), 40);
+        assert_eq!(state.saved(), None);
+    }
+
+    /// Without a backend a new volume cannot be set: the error says so and
+    /// the old volume stays, in memory and on disk.
+    #[test]
+    fn without_a_backend_a_volume_is_not_taken() {
+        let state = StateFile::new("no-backend-set");
+        let volume = volume(&state, VolumeBackend::Unavailable, 40);
+
+        let error = volume.set(70).expect_err("nothing to set it on");
+
+        assert!(error.to_string().contains("no usable audio volume backend"));
+        assert_eq!(volume.current(), 40);
+        assert_eq!(state.saved(), None);
+    }
+
+    /// The shutdown saves the volume first; that the mute fails afterwards
+    /// (no backend) does not lose it (#47).
+    #[test]
+    fn the_shutdown_saves_the_volume_even_when_it_cannot_mute() {
+        let state = StateFile::new("shutdown");
+        let volume = volume(&state, VolumeBackend::Unavailable, 40);
+
+        volume.shutdown();
+
+        assert_eq!(state.saved(), Some(SavedVolume::Mapped(40)));
+        assert_eq!(volume.current(), 40, "the mute is not the volume");
+    }
+
+    /// A pre-#65 value on PulseAudio keeps its number, now marked as mapped;
+    /// without any backend it stays as it was, for the next start to try.
+    #[test]
+    fn an_old_volume_converts_on_pulseaudio_and_waits_without_a_backend() {
+        let state = StateFile::new("migrate-pactl");
+        let pulse = volume(&state, VolumeBackend::Pactl, 50);
+        pulse.migrate(65);
+        assert_eq!(pulse.current(), 65);
+        assert_eq!(state.saved(), Some(SavedVolume::Mapped(65)));
+
+        let state = StateFile::new("migrate-none");
+        std::fs::write(&state.0, "65\n").unwrap();
+        let none = volume(&state, VolumeBackend::Unavailable, 50);
+        none.migrate(65);
+        assert_eq!(none.current(), 50);
+        assert_eq!(state.saved(), Some(SavedVolume::Raw(65)));
     }
 }

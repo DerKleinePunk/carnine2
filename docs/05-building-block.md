@@ -9,39 +9,55 @@ The CarPC system runs as a standalone unit on the Raspberry Pi 4. It consists of
 - **Flutter Frontend**: Responsible for the user interface and interaction.
 - **Rust Backend**: Handles business logic, data processing, and external interfaces.
 
-Relationship: Communication via gRPC over local sockets.
+Relationship: Communication via gRPC over a local Unix domain socket.
+
+Next to them run helpers the backend or the frontend uses, each in its own process: a local Valhalla for routing, BlueZ and bluez-alsa for the phone ([28 – Music from the Phone](28-music-from-phone.md)), and the firmware of the car power supply ([23 – Power Supply](23-power-supply.md)).
 
 ## Level 2: Flutter Frontend (Whitebox View)
 
-The Flutter Frontend is a Dart application running in a Linux window and utilizing the touchscreen.
+The Flutter Frontend is a Dart application. On the Pi it runs in ivi-homescreen (emb), on a PC as a Linux window ([19 – ivi-homescreen](19-ivi-homescreen-evaluation.md)).
 
-- **UI Widgets** (`lib/features/`): dashboard, maps (map, routing), media player, settings.
-- **State Management**: Manages application state and synchronizes with the backend.
-- **gRPC Client**: Sends requests to the backend and receives responses.
+- **Features** (`lib/features/`): `dashboard`, `maps` (map, search, routing, guidance, lane hints), `media` (player, library, playlists, the phone as a source), `camera` (reversing camera), `controls` (switches and sliders of the page "Controls", in the German UI "Technik"), `bluetooth` (pairing, paired phones) and `settings` (including the expert page and the licences).
+- **State**: one controller per feature, built on Flutter's own `ChangeNotifier`; no state management package (provider, riverpod, bloc).
+- **gRPC Client** (`lib/data/services/carnine_grpc_service.dart`): the one connection to the backend. When the backend restarts, the controllers open their streams again.
+- **Map**: drawn by the map library local_map, with flutter_map or, when `CARNINE_MAP_RENDERER` says so, MapLibre Native as a platform view (#270).
+- **Reversing camera**: the plugin video_grabber, a platform view that reads the V4L2 device itself; the backend only says when reverse gear is in and which device to use.
 
-Relationships: Widgets interact with state management; gRPC client connects to the backend.
+Relationships: Widgets listen to their controller; controllers call the gRPC client. Map and camera are the two places where the frontend draws outside Flutter's own rendering.
 
 ## Level 2: Rust Backend (Whitebox View)
 
 The Rust Backend is a headless service executing the core logic.
 
-- **gRPC Server** (`main.rs`, `server_transport.rs`): Serves `MediaService`, `AudioService`, `ConfigService`, `SystemService`, `NavigationService` and `CarnineService` (src/proto/carnine.proto) on a Unix domain socket, with an optional TCP fallback.
-- **Media Player** (`media_player.rs`): Queue, playlists, repeat and shuffle, seek, resume after restart (each playlist keeps its own place, a loose track comes back too); publishes `PlayerEvent`s.
-- **Audio Engine** (`audio_engine.rs`, `cpal_audio_engine.rs`, `audio_source.rs`, `audio_mixer.rs`, `audio_volume.rs`): Decodes with FFmpeg into a ring buffer and plays through ALSA via cpal. `RetryingAudioEngine` keeps the backend running without an audio device, and the player reports a missing or returning output as `AUDIO_OUTPUT_UNAVAILABLE`/`AUDIO_OUTPUT_AVAILABLE` (#56). A track counts as finished only when the buffer has played out. Volume goes through the ALSA softvol control (`amixer -M`).
+- **gRPC Server** (`main.rs`, `server_transport.rs`): Serves `CarnineService`, `MediaService`, `AudioService`, `ConfigService`, `SystemService`, `NavigationService`, `CameraService`, `ControlService` and `BluetoothService` (src/proto/carnine.proto) on a Unix domain socket. A TCP listener exists only as an opt-in for development (`[server] tcp_address`, `CARNINE_TCP_ADDRESS`).
+- **Media Player** (`media_player.rs`): Queue, playlists, repeat and shuffle, seek, resume after restart (each playlist keeps its own place, a loose track comes back too); publishes `PlayerEvent`s. Knows which source plays: the own music or the phone.
+- **Audio Engine** (`audio_engine.rs`, `cpal_audio_engine.rs`, `audio_source.rs`, `audio_mixer.rs`, `audio_volume.rs`): Decodes with FFmpeg into a ring buffer and plays through ALSA via cpal. The mixer puts the turn announcements over the music or the phone and turns those down meanwhile; a new announcement fades out the one it replaces (#234). With four channels the announcements play only in front, and the music goes down only there. `RetryingAudioEngine` keeps the backend running without an audio device, and the player reports a missing or returning output as `AUDIO_OUTPUT_UNAVAILABLE`/`AUDIO_OUTPUT_AVAILABLE` (#56). A track counts as finished only when the buffer has played out. Volume goes through the ALSA softvol control (`amixer -M`).
+- **Audio Output** (`audio_output.rs`): Picks the sound card by its ALSA name (`[audio] output_card`) before any thread runs (#48).
+- **Voice** (`voice.rs`): Turns the texts of the turn announcements into speech with sherpa-onnx and a Piper voice, loaded at run time; without them the backend runs on without speech ([26 – Turn Announcements](26-turn-announcements.md)).
+- **Bluetooth** (`bluetooth/`): The phone as a music source. Talks to BlueZ over D-Bus (zbus) for pairing and AVRCP, takes the audio from bluez-alsa with the `alsa` crate and paces it into the mixer; serves `BluetoothService` ([28 – Music from the Phone](28-music-from-phone.md)).
 - **Media Library** (`database.rs`, `storage_events.rs`): Scans music folders and USB sticks (UDisks2 over D-Bus) into SQLite and reports progress as `LibraryEvent`s.
-- **Data Storage** (`database.rs`, schema 8): SQLite for the media library, playlists and their places, resume state, UI state (page and language) and navigation state.
-- **Configuration** (`config.rs`): Loads `/etc/carnine/config.toml` and its `config.d` drop-ins, applies `CARNINE_*` overrides and serves `ConfigService`.
-- **Navigation** (`navigation/`): GPS mouse over NMEA, clock from GPS, place search, route calculation with a local Valhalla, track recording.
-- **Power Supply Link** (`power_supply.rs`, `serial_line.rs`): Talks to the car power supply AuPrV1_1 on `/dev/powersupply` (USB serial or UART), sends the sign of life and publishes its state (docs/23).
+- **Data Storage** (`database.rs`, schema 18): SQLite for the media library, playlists and their places, resume state, UI state (page and language), navigation and voice settings, camera settings, the state of the controls and the Bluetooth switch. A database newer than the backend is refused, so a downgrade does not damage it.
+- **Configuration** (`config.rs`, `install_settings.rs`, `exit_password.rs`): Loads `/etc/carnine/config.toml` and its `config.d` drop-ins and applies `CARNINE_*` overrides. The expert page reads and changes installation values over `ConfigService`; they are written to `config.d/99-ui.toml` and take effect after a restart. The exit password is kept as an Argon2id hash in `config.d/30-exit-password.toml`.
+- **Navigation** (`navigation/`): GPS mouse over NMEA (`nmea.rs`, `position.rs`), system clock from GPS (`clock.rs`), place search with FTS5 and a typo-tolerant word index (`places.rs`, `word_index.rs`), location names (`location_name.rs`), route calculation with a local Valhalla (`valhalla.rs`) that stays inside the installed countries (`border.rs`), spoken lane hints (`lane_hint.rs`) and track recording (`track.rs`).
+- **Controls** (`controls.rs`): Switches and sliders of the page "Controls" (`ControlService`). Switches are pins of an MCP23017 port expander on I²C, sliders are sysfs PWM channels (e.g. the case fan); a `demo` chip keeps only the state. Devices at an MQTT broker (`chip = "mqtt"`) are controls as well. The display backlight is a hidden PWM control behind `SystemService.Get/SetDisplayBrightness`. The state is kept in the database and set again at start.
+- **MQTT Link** (`mqtt.rs`, `mqtt_discovery.rs`, `mqtt_foreign.rs`, #134): One connection to the broker of `[mqtt]`. It sends what the MQTT controls are set to and follows their state topics. It reads the Home Assistant discovery configs of other devices (`discovery_id`). With `publish_controls` it announces our own controls and hands commands for them to the controls like a touch (ADR-040).
+- **Reverse Gear and Camera** (`reverse_gear.rs`, `camera.rs`): Reverse gear from a GPIO input or a demo source (#137), served as one status; the camera settings and the list of video devices for the frontend (`CameraService`).
+- **Power Supply Link** (`power_supply.rs`, `serial_line.rs`): Talks to the car power supply AuPrV1_1 on `/dev/powersupply` (USB serial or UART), sends the sign of life, publishes its state, holds the service mode and switches the amplifier relay Rel3 (docs/23).
 - **System Metrics Sampler** (`system_metrics.rs`): Reads CPU temperature, CPU utilisation and load average from `/sys` and `/proc` on a short cadence, and disk usage per filesystem on a slower one. Holds the latest snapshot for `SystemService.GetSystemMetrics` and pushes it to `StreamSystemMetrics` subscribers. Decides with hysteresis whether the CPU is overheated and serves it as `GetThermalStatus`/`StreamThermalStatus` (#70).
+- **Licences** (`licenses.rs`): Reads the licence texts the packages install under `/usr/share/doc` and serves them as `SystemService.GetLicenses` (#123).
+- **Process plumbing** (`systemd_notify.rs`, `size_capped_log.rs`, `stream_stop.rs`): readiness and watchdog for systemd, the log file with its size cap, ending the streams at shutdown.
 - **CAN-Bus Handler** (planned): `CarnineService.GetCanData` returns a fixed placeholder today. Prepared: pins for an MCP2515 on SPI0 with its interrupt on GPIO 25 ([24 – CAN Adapter](24-can-adapter-mcp2515.md)); the adapter itself depends on the vehicle.
 
-Relationships: The gRPC server connects to the frontend and delegates to the other blocks. The audio engine, media library, navigation and power supply link access hardware (sound card, USB storage, GPS mouse, serial line). Relays on the power supply are switched by its own firmware, not by the backend.
+Relationships: The gRPC server connects to the frontend and delegates to the other blocks. The audio engine, media library, Bluetooth, navigation, controls, reverse gear and power supply link access hardware (sound card, USB storage, Bluetooth adapter, GPS mouse, I²C and PWM, GPIO, serial line). The MQTT link is the controls' way to an MQTT broker in the LAN.
+
+Who switches which relay: the backend switches the pins of the MCP23017 directly over I²C, and the amplifier relay Rel3 on the power supply with the commands `3` and `6`. The other relays of the power supply (the Pi's own power) are switched by its firmware alone.
 
 ## Level 3: Detailed Components (Examples)
 
-- **Navigation Service** (`navigation/service.rs`): Serves `NavigationService`; calculates routes with Valhalla, searches places, streams positions.
+- **Navigation Service** (`navigation/service.rs`): Serves `NavigationService`; calculates routes with Valhalla, searches places, streams positions, prepares and plays the spoken announcements, keeps the voice settings.
 - **Media Library** (`database.rs`, `media_player.rs`): Indexes local media and plays it.
-- **Settings** (`config.rs`, `ConfigService`): Loads the configuration at start (`carnine.toml` plus the drop-ins in `config.d`); `ConfigService` only reads it (`GetConfiguration`). Configuration changes go into a drop-in and take effect after a restart of the backend; what the UI itself saves goes to the service it belongs to and is kept in the database (the volume in its state file `/var/lib/carnine/audio-volume`, the exit password in `config.d/30-exit-password.toml`).
+- **Settings**: Two kinds, kept in two places.
+  - *Installation values* (set once per car: audio output, reverse gear source, power supply, …) live in TOML: `carnine.toml` plus the drop-ins in `config.d`. The expert page changes them with `ConfigService.SaveInstallSettings`, which checks the whole configuration with the new values, keeps the previous file as `99-ui.toml.bak` and needs the exit password. They take effect after a restart of the backend.
+  - *Driver settings* (camera, voice, controls, Bluetooth on/off, page and language) live in SQLite and are saved by the service they belong to; they take effect at once. The volume has its own state file `/var/lib/carnine/audio-volume`.
 
 This level can be further refined depending on implementation complexity.

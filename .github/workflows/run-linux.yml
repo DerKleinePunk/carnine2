@@ -1,0 +1,101 @@
+name: run_linux.sh (Debian 13)
+
+# Builds and starts CarNine with run_linux.sh the way a user does on a
+# Debian 13 desktop (docs/07-deployment.md 3.5), so the script cannot break
+# unnoticed. Fresh debian:trixie, the script's own apt line, rustup and
+# Flutter as the guide says, Xvfb as the screen.
+#
+# Unlike ci.yml it runs only when something the script builds or starts
+# changes: the job builds backend and frontend in release mode and takes much
+# longer than the rest of CI.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - run_linux.sh
+      - resources/tools/run-linux/**
+      - src/backend/**
+      - src/frontend/**
+      - VERSION
+      - .github/workflows/run-linux.yml
+  pull_request:
+    paths:
+      - run_linux.sh
+      - resources/tools/run-linux/**
+      - src/backend/**
+      - src/frontend/**
+      - VERSION
+      - .github/workflows/run-linux.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run-linux:
+    name: Build, start and stop on Debian 13
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Base system (only what checkout needs)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates procps
+
+      - uses: actions/checkout@v7
+
+      - name: --check on the bare system names the missing packages
+        run: |
+          if ./run_linux.sh --check > check.log 2>&1; then
+            cat check.log
+            echo "--check passed on a system without the packages"
+            exit 1
+          fi
+          cat check.log
+          grep -q "sudo apt install" check.log
+
+      - name: Install the apt line from run_linux.sh
+        run: |
+          packages="$(sed -n 's/^APT_PACKAGES="\(.*\)"/\1/p' run_linux.sh)"
+          test -n "$packages"
+          # xvfb and xauth only stand in for the desktop's screen.
+          # shellcheck disable=SC2086
+          apt-get install -y $packages xvfb xauth
+
+      - name: Rust with rustup
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/backend
+          key: run-linux-trixie
+
+      - name: Flutter 3.47.5
+        run: |
+          git clone --depth 1 -b 3.47.5 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: --check with everything installed
+        run: ./run_linux.sh --check
+
+      - name: Build, start, Ctrl+C, --no-build, close
+        env:
+          CARNINE_BUILD_JOBS: 4
+          RUN_LINUX_SMOKE_OUT: ${{ github.workspace }}/smoke-logs
+        run: xvfb-run -a -s "-screen 0 1280x800x24" resources/tools/run-linux/run-linux-smoke.sh
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: run-linux-logs
+          path: smoke-logs/
+          if-no-files-found: ignore
+          retention-days: 7

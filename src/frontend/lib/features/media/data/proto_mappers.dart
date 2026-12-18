@@ -62,6 +62,10 @@ PlayerSnapshot snapshotFromProto(PlayerState state) {
         : idFrom(state.playlistId),
     repeatMode: repeatModeFrom(state.repeatMode),
     shuffleEnabled: state.shuffleEnabled,
+    source: state.source == PlaybackSource.PLAYBACK_SOURCE_PHONE
+        ? MediaSource.phone
+        : MediaSource.library,
+    phoneName: state.phoneName,
   );
 }
 

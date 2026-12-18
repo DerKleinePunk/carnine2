@@ -14,7 +14,9 @@
 //! (see [`start_due`]).
 //!
 //! Every second the supply sends four telegrams `STX <id> <payload> ETX`:
-//! ignition, alive counter, state and input voltage. With its debug output on
+//! ignition, alive counter, state and input voltage; the motherboard's
+//! firmware (V2.4.2) adds a fifth, the board temperature from its NTC
+//! (`0x16`, whole degrees, `E` for a sensor fault). With its debug output on
 //! (`#`) text lines come in between; they go to the debug log. What the supply
 //! reports is kept in a [`PowerSupplyHub`] for SystemService. When the supply
 //! goes to POWEROFF (ignition off), [`shut_down_on_poweroff`] shuts the Pi
@@ -61,6 +63,12 @@ const ID_ALIVE: u8 = 0x11;
 const ID_STATE: u8 = 0x12;
 const ID_COMMAND_RESULT: u8 = 0x13;
 const ID_VOLTAGE: u8 = 0x14;
+/// Motherboard only: board temperature in whole °C (`-5`, `42`), or `E` when
+/// the NTC is open or shorted.
+const ID_BOARD_TEMPERATURE: u8 = 0x16;
+/// The firmware's NTC table spans −40 … +125 °C; anything far outside is a
+/// torn telegram.
+const BOARD_TEMPERATURE_RANGE: std::ops::RangeInclusive<i16> = -60..=150;
 /// The longest telegram payload is a voltage in tenths ("300" for 30.0 V);
 /// anything longer is a torn telegram.
 const MAX_PAYLOAD: usize = 8;
@@ -115,6 +123,9 @@ const ALIVE_LOW: u8 = 1;
 /// The input voltage is logged at info when it moved this far (tenths of a
 /// volt) since last logged, e.g. when the engine is started.
 const VOLTAGE_LOG_STEP: u16 = 5;
+/// The board temperature is logged at info when it moved this far (°C)
+/// since last logged.
+const TEMPERATURE_LOG_STEP: u16 = 5;
 
 /// The supply's state machine (`STATE_*` in the firmware).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,6 +165,9 @@ pub enum Telegram {
     State(SupplyState),
     /// Input voltage in tenths of a volt.
     Voltage(u16),
+    /// Board temperature in °C (motherboard only); `None` when the firmware
+    /// reports a sensor fault.
+    BoardTemperature(Option<i16>),
     /// Answer to a command: ACK or NACK.
     CommandResult(bool),
     /// A line of the firmware's debug output, outside any telegram.
@@ -207,6 +221,10 @@ impl TelegramParser {
                 _ => None,
             },
             ID_VOLTAGE => number(payload).map(|tenths| Telegram::Voltage(tenths.min(65535) as u16)),
+            ID_BOARD_TEMPERATURE => match payload {
+                b"E" => Some(Telegram::BoardTemperature(None)),
+                _ => celsius(payload).map(|value| Telegram::BoardTemperature(Some(value))),
+            },
             ID_COMMAND_RESULT => match payload {
                 [result] => Some(Telegram::CommandResult(*result == ACK)),
                 _ => None,
@@ -241,6 +259,20 @@ fn number(digits: &[u8]) -> Option<u32> {
         return None;
     }
     std::str::from_utf8(digits).ok()?.parse().ok()
+}
+
+/// Whole degrees with an optional `-`, within [`BOARD_TEMPERATURE_RANGE`].
+fn celsius(text: &[u8]) -> Option<i16> {
+    let (negative, digits) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        _ => (false, text),
+    };
+    if digits.len() > 3 {
+        return None;
+    }
+    let magnitude = i16::try_from(number(digits)?).ok()?;
+    let value = if negative { -magnitude } else { magnitude };
+    BOARD_TEMPERATURE_RANGE.contains(&value).then_some(value)
 }
 
 /// The supply's firmware version, as `v` reports it (`V2.4.1`).
@@ -331,6 +363,10 @@ pub struct PowerSupplyStatus {
     /// Input voltage in tenths of a volt.
     pub voltage_tenths: Option<u16>,
     pub alive: Option<u8>,
+    /// Board temperature in °C from the motherboard's NTC (telegram `0x16`).
+    /// `None` on the AuPrV1_1 and older firmware, before the first report,
+    /// and while the firmware reports a sensor fault.
+    pub board_temperature_celsius: Option<i16>,
     /// From the answer to `v`, per connection.
     pub firmware_version: Option<FirmwareVersion>,
     /// The backend holds the supply in its service mode (watchdog off, for
@@ -654,6 +690,8 @@ impl PowerSupplyHub {
 #[derive(Debug, Default)]
 struct TelegramLog {
     voltage_logged: Option<u16>,
+    temperature_logged: Option<i16>,
+    temperature_fault: bool,
     alive_low: bool,
 }
 
@@ -693,6 +731,25 @@ impl TelegramLog {
                     );
                 }
             }
+            Telegram::BoardTemperature(Some(celsius)) => {
+                let moved = self.temperature_fault
+                    || self
+                        .temperature_logged
+                        .is_none_or(|logged| logged.abs_diff(*celsius) >= TEMPERATURE_LOG_STEP);
+                self.temperature_fault = false;
+                if moved {
+                    self.temperature_logged = Some(*celsius);
+                    info!(celsius, "power supply board temperature");
+                } else if before.board_temperature_celsius != Some(*celsius) {
+                    debug!(celsius, "power supply board temperature");
+                }
+            }
+            Telegram::BoardTemperature(None) => {
+                if !self.temperature_fault {
+                    warn!("power supply board temperature sensor fault (NTC open or shorted)");
+                }
+                self.temperature_fault = true;
+            }
             Telegram::CommandResult(false) => warn!("power supply refused a command"),
             Telegram::Text(line) => debug!(line = %line, "power supply debug output"),
             _ => {}
@@ -707,6 +764,7 @@ fn apply(status: &mut PowerSupplyStatus, telegram: &Telegram) {
         Telegram::State(state) => status.state = Some(state),
         Telegram::Voltage(tenths) => status.voltage_tenths = Some(tenths),
         Telegram::Alive(count) => status.alive = Some(count),
+        Telegram::BoardTemperature(celsius) => status.board_temperature_celsius = celsius,
         Telegram::CommandResult(_) | Telegram::Text(_) => {}
     }
 }
@@ -878,15 +936,38 @@ pub fn system_stop_from_jobs(jobs: &str) -> Option<SystemStop> {
     })
 }
 
-/// Whether the system is shutting down and how, asked from systemd. Anything
-/// unclear counts as no.
-pub fn system_stop() -> Option<SystemStop> {
+/// Reads systemd's answer to `systemctl list-jobs`. A failed query is an
+/// error, not "no shutdown": as user `carnine` systemctl needs the D-Bus,
+/// and on 11.12.2026 it was already gone when the backend asked, so `$`
+/// silently never went out (#36).
+pub fn system_stop_from_answer(
+    success: bool,
+    stdout: &str,
+    stderr: &str,
+) -> Result<Option<SystemStop>, String> {
+    if !success {
+        let reason = stderr.trim();
+        return Err(if reason.is_empty() {
+            "systemctl list-jobs failed".to_string()
+        } else {
+            format!("systemctl list-jobs failed: {reason}")
+        });
+    }
+    Ok(system_stop_from_jobs(stdout))
+}
+
+/// Whether the system is shutting down and how, asked from systemd. Err when
+/// systemd could not be asked; the caller then tells the supply nothing.
+pub fn system_stop() -> Result<Option<SystemStop>, String> {
     let output = std::process::Command::new("systemctl")
         .args(["list-jobs", "--no-legend", "--plain"])
-        .stderr(std::process::Stdio::null())
         .output()
-        .ok()?;
-    system_stop_from_jobs(&String::from_utf8_lossy(&output.stdout))
+        .map_err(|error| format!("running systemctl list-jobs: {error}"))?;
+    system_stop_from_answer(
+        output.status.success(),
+        &String::from_utf8_lossy(&output.stdout),
+        &String::from_utf8_lossy(&output.stderr),
+    )
 }
 
 /// Whether the frontend's unit is already active, i.e. it reported ready
@@ -1100,6 +1181,50 @@ mod tests {
     use super::*;
     use crate::serial_line::pseudo_terminal;
 
+    /// The board temperature goes to info only when it moved by
+    /// [`TEMPERATURE_LOG_STEP`] since the last info line, and again right
+    /// after a sensor fault; a fault warns once until a reading comes back.
+    #[test]
+    fn board_temperature_logs_steps_and_a_fault_once() {
+        let mut log = TelegramLog::default();
+        let before = PowerSupplyStatus::default();
+        let step = i16::try_from(TEMPERATURE_LOG_STEP).unwrap();
+        let reading = |log: &mut TelegramLog, celsius| {
+            log.log(&Telegram::BoardTemperature(celsius), &before);
+            (log.temperature_logged, log.temperature_fault)
+        };
+
+        assert_eq!(
+            reading(&mut log, Some(30)),
+            (Some(30), false),
+            "first reading"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30 + step - 1)),
+            (Some(30), false),
+            "below the step: debug only"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30 + step)),
+            (Some(30 + step), false),
+            "a full step: info"
+        );
+        assert_eq!(
+            reading(&mut log, Some(30)),
+            (Some(30), false),
+            "a full step down: info"
+        );
+
+        assert_eq!(reading(&mut log, None), (Some(30), true), "sensor fault");
+        assert_eq!(reading(&mut log, None), (Some(30), true), "still faulty");
+        assert_eq!(
+            reading(&mut log, Some(31)),
+            (Some(31), false),
+            "back after a fault: info although it hardly moved"
+        );
+        assert_eq!(reading(&mut log, Some(32)), (Some(31), false));
+    }
+
     #[test]
     fn a_line_failing_the_same_way_warns_once_then_hourly() {
         let mut retries = RetryLog::default();
@@ -1199,6 +1324,76 @@ mod tests {
                 Telegram::CommandResult(true),
             ]
         );
+    }
+
+    #[test]
+    fn the_motherboard_adds_the_board_temperature() {
+        let mut bytes = status_telegrams(b'1', "2", b'3', "131");
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'4', b'2', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'-', b'7', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'0', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'1', b'2', b'5', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'-', b'4', b'0', ETX]);
+        bytes.extend_from_slice(&[STX, ID_BOARD_TEMPERATURE, b'E', ETX]);
+        assert_eq!(
+            parse(&bytes),
+            [
+                Telegram::Ignition(true),
+                Telegram::Alive(2),
+                Telegram::State(SupplyState::Run),
+                Telegram::Voltage(131),
+                Telegram::BoardTemperature(Some(42)),
+                Telegram::BoardTemperature(Some(-7)),
+                Telegram::BoardTemperature(Some(0)),
+                Telegram::BoardTemperature(Some(125)),
+                Telegram::BoardTemperature(Some(-40)),
+                Telegram::BoardTemperature(None),
+            ]
+        );
+    }
+
+    #[test]
+    fn broken_board_temperatures_are_dropped() {
+        for payload in [
+            &b""[..],
+            b"-",
+            b"--5",
+            b"+5",
+            b"4x",
+            b"e",
+            b"EE",
+            b"151",
+            b"-61",
+            b"0151",
+            b"-1234",
+            b"99999",
+        ] {
+            let mut bytes = vec![STX, ID_BOARD_TEMPERATURE];
+            bytes.extend_from_slice(payload);
+            bytes.push(ETX);
+            assert_eq!(
+                parse(&bytes),
+                [],
+                "payload {:?}",
+                String::from_utf8_lossy(payload)
+            );
+        }
+    }
+
+    #[test]
+    fn the_board_temperature_lands_in_the_status_and_a_fault_clears_it() {
+        let mut status = PowerSupplyStatus::default();
+        apply(&mut status, &Telegram::Voltage(131));
+        assert_eq!(status.board_temperature_celsius, None);
+        apply(&mut status, &Telegram::BoardTemperature(Some(38)));
+        assert_eq!(status.board_temperature_celsius, Some(38));
+        assert!(status.connected);
+        apply(&mut status, &Telegram::BoardTemperature(None));
+        assert_eq!(status.board_temperature_celsius, None);
+        // A client sees the temperature change (unlike the alive counter).
+        let before = status.watched();
+        apply(&mut status, &Telegram::BoardTemperature(Some(39)));
+        assert_ne!(status.watched(), before);
     }
 
     #[test]
@@ -2075,6 +2270,28 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_job_query_is_an_error_not_no_shutdown() {
+        assert_eq!(
+            system_stop_from_answer(true, "1203 poweroff.target start waiting\n", ""),
+            Ok(Some(SystemStop::PowerOff))
+        );
+        assert_eq!(system_stop_from_answer(true, "", ""), Ok(None));
+        // The D-Bus already gone (11.12.2026): systemctl fails, and before
+        // the fix that read as "no shutdown", so `$` never went out (#36).
+        assert_eq!(
+            system_stop_from_answer(false, "", "Failed to list jobs: Connection reset by peer\n"),
+            Err(
+                "systemctl list-jobs failed: Failed to list jobs: Connection reset by peer"
+                    .to_string()
+            )
+        );
+        assert_eq!(
+            system_stop_from_answer(false, "", "  "),
+            Err("systemctl list-jobs failed".to_string())
+        );
+    }
+
+    #[test]
     fn the_service_mode_goes_out_on_every_connection() {
         let mut request = LineRequest::default();
         assert_eq!(request.decide_service(false), None, "silent: nothing");
@@ -2191,5 +2408,205 @@ mod tests {
             .expect("the watcher ends")
             .unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    /// One telegram `STX id payload ETX`.
+    fn frame(id: u8, payload: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![STX, id];
+        bytes.extend_from_slice(payload);
+        bytes.push(ETX);
+        bytes
+    }
+
+    /// Every state digit the firmware sends, and nothing else.
+    #[test]
+    fn every_state_digit_is_read_and_others_are_not() {
+        for (digit, state) in [
+            (b'0', SupplyState::Idle),
+            (b'1', SupplyState::PowerOn),
+            (b'2', SupplyState::PiBoot),
+            (b'3', SupplyState::Run),
+            (b'4', SupplyState::PowerOff),
+        ] {
+            assert_eq!(
+                parse(&frame(ID_STATE, &[digit])),
+                [Telegram::State(state)],
+                "digit {}",
+                digit as char
+            );
+        }
+        assert!(parse(&frame(ID_STATE, b"5")).is_empty());
+        assert!(parse(&frame(ID_STATE, b"33")).is_empty());
+    }
+
+    /// Telegrams with a payload the firmware never sends, and an unknown id,
+    /// are dropped without disturbing the next one.
+    #[test]
+    fn malformed_telegrams_are_dropped() {
+        let mut bytes = Vec::new();
+        bytes.extend(frame(ID_KL15, b"2"));
+        bytes.extend(frame(ID_KL15, b"10"));
+        bytes.extend(frame(ID_COMMAND_RESULT, &[ACK, ACK]));
+        bytes.extend(frame(ID_COMMAND_RESULT, b""));
+        bytes.extend(frame(0x7f, b"1"));
+        bytes.extend(frame(ID_KL15, b"1"));
+
+        assert_eq!(parse(&bytes), [Telegram::Ignition(true)]);
+    }
+
+    #[test]
+    fn a_command_result_is_ack_or_anything_else() {
+        assert_eq!(
+            parse(&frame(ID_COMMAND_RESULT, &[ACK])),
+            [Telegram::CommandResult(true)]
+        );
+        assert_eq!(
+            parse(&frame(ID_COMMAND_RESULT, &[0x15])),
+            [Telegram::CommandResult(false)]
+        );
+    }
+
+    /// The voltage goes to info only when it moved by [`VOLTAGE_LOG_STEP`]
+    /// since the last info line.
+    #[test]
+    fn the_voltage_logs_steps_only() {
+        let mut log = TelegramLog::default();
+        let before = PowerSupplyStatus::default();
+        let step = VOLTAGE_LOG_STEP;
+        let mut reading = |tenths| {
+            log.log(&Telegram::Voltage(tenths), &before);
+            log.voltage_logged
+        };
+
+        assert_eq!(reading(134), Some(134), "first reading");
+        assert_eq!(reading(134 + step - 1), Some(134), "below the step");
+        assert_eq!(reading(134 - step + 1), Some(134), "below the step down");
+        assert_eq!(reading(134 + step), Some(134 + step), "a full step");
+        assert_eq!(reading(134), Some(134), "a full step down");
+    }
+
+    /// A low alive counter warns once while the supply runs, and again only
+    /// after it was back up; outside RUN a low counter is normal.
+    #[test]
+    fn a_low_alive_counter_counts_only_in_run() {
+        let mut log = TelegramLog::default();
+        let running = PowerSupplyStatus {
+            state: Some(SupplyState::Run),
+            ..PowerSupplyStatus::default()
+        };
+        let booting = PowerSupplyStatus {
+            state: Some(SupplyState::PiBoot),
+            ..PowerSupplyStatus::default()
+        };
+        let mut alive = |count, before: &PowerSupplyStatus| {
+            log.log(&Telegram::Alive(count), before);
+            log.alive_low
+        };
+
+        assert!(!alive(3, &running));
+        assert!(alive(ALIVE_LOW, &running), "late sign of life");
+        assert!(alive(0, &running), "still low");
+        assert!(!alive(ALIVE_LOW + 1, &running), "back up");
+        assert!(!alive(0, &booting), "low before RUN is normal");
+    }
+
+    /// Runs `work` in a thread and waits at most `limit` for it; `None`
+    /// when it did not come back, so a hang fails the test instead of the
+    /// suite.
+    fn within<T: Send + 'static>(
+        limit: Duration,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = done.send(work());
+        });
+        result.recv_timeout(limit).ok()
+    }
+
+    /// Nobody takes the `6` off the line (the supply is gone): the backend
+    /// still stops after [`AMPLIFIER_OFF_WAIT`] instead of hanging.
+    #[test]
+    fn switching_the_amplifier_off_gives_up_after_the_wait() {
+        let hub = PowerSupplyHub::new(true).with_amplifier_relay(true);
+        hub.amplifier_sent(true);
+        let switching = hub.clone();
+
+        let returned = within(AMPLIFIER_OFF_WAIT * 3, move || {
+            switching.switch_amplifier_off()
+        });
+
+        assert!(returned.is_some(), "switch_amplifier_off hung");
+        let request = hub.requests.lock();
+        assert!(request.stopping);
+        assert_eq!(request.sent, Some(true), "the 6 never went out");
+    }
+
+    /// Nobody takes the `$` off the line: the shutdown goes on after
+    /// [`AMPLIFIER_OFF_WAIT`], and the `$` stays due for a line that comes
+    /// back.
+    #[test]
+    fn announcing_the_power_off_gives_up_after_the_wait() {
+        let hub = PowerSupplyHub::new(true);
+        let announcing = hub.clone();
+
+        let returned = within(AMPLIFIER_OFF_WAIT * 3, move || {
+            announcing.announce_power_off()
+        });
+
+        assert!(returned.is_some(), "announce_power_off hung");
+        assert!(hub.power_off_due());
+        assert!(hub.powering_off());
+    }
+
+    /// A file that is not a terminal (a test pipe, a socat link) is used as
+    /// it is.
+    #[test]
+    fn a_line_that_is_not_a_terminal_is_used_as_it_is() {
+        let path =
+            std::env::temp_dir().join(format!("carnine-power-supply-file-{}", std::process::id()));
+        std::fs::write(&path, b"").unwrap();
+
+        let opened = open_line(&path, 38400);
+
+        let _ = std::fs::remove_file(&path);
+        assert!(opened.is_ok(), "{:?}", opened.err());
+    }
+
+    /// A new connection forgets what the last one knew about the relay and
+    /// the firmware, sends a sign of life first, and ends when the line goes
+    /// away.
+    #[test]
+    fn a_connection_starts_afresh_and_ends_with_its_line() {
+        let (mut master, slave_path) = pseudo_terminal();
+        let hub = PowerSupplyHub::new(true);
+        hub.amplifier_sent(true);
+        hub.update(|status| {
+            status.firmware_version = Some(FirmwareVersion {
+                major: 2,
+                minor: 4,
+                patch: 1,
+            })
+        });
+        let line = open_line(Path::new(&slave_path), 38400).expect("open the pseudo-terminal");
+        let running = hub.clone();
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = done.send(run_line(&running, line));
+        });
+
+        let mut first = [0u8; 1];
+        master.read_exact(&mut first).expect("a first byte");
+        assert_eq!(&first, ALIVE, "a sign of life first");
+        assert_eq!(hub.requests.lock().sent, None, "relay state unknown");
+        assert_eq!(hub.current().firmware_version, None);
+
+        // Whether the closed line reads as an error (EIO) or as its end
+        // depends on the moment; either way the connection is over.
+        drop(master);
+        result
+            .recv_timeout(Duration::from_secs(5))
+            .expect("run_line should end when the line goes away")
+            .ok();
     }
 }

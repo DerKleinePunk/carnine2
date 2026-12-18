@@ -5,7 +5,8 @@ The CarPC system runs as a standalone unit inside the vehicle. Its primary actor
 * **Driver/Passenger** – interacts with the touchscreen UI for navigation, media, and settings.
 * **Vehicle** – switches the system on and off through the ignition (via the power supply AuPrV1_1); later provides sensor data via the CAN bus (planned, not implemented).
 * **GPS mouse** – provides position and time over NMEA.
-* **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. Update servers and streaming sources over Wi‑Fi or tethering are possible later.
+* **MQTT broker** (optional, #134) – a broker in the car's LAN with home automation devices behind it (lights, pumps, awnings); the backend switches them as controls and can announce its own controls there (ADR-040). The backend connects to it, it opens no port of its own for this.
+* **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. Update servers and streaming sources over Wi‑Fi or tethering are possible later. The one optional exception today: traffic messages for German motorways from the Autobahn GmbH API (no account), off until the user turns it on; the frontend then fetches them through local_map every 5 minutes while a route is active (#179).
 
 Scope of this documentation is limited to the software architecture; hardware details (mounts, wiring) are out of scope. It also focuses on the on‑device components; companion mobile apps or cloud backend are not covered.
 
@@ -35,3 +36,4 @@ flowchart LR
 3. All LAN-exposed control endpoints require authentication and authorization.
 4. On-device frontend-backend communication uses local IPC with strict socket permissions.
 5. OTA and external API communication are outbound-initiated by the device; inbound internet control is out of scope.
+6. The MQTT broker (ADR-040) is outbound too, but with `publish_controls` it is a control path from the LAN: whoever may publish on the control topics switches the car's relays. The broker's access control takes the place of rule 3; there is no TLS yet.

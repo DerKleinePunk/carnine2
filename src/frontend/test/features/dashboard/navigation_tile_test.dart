@@ -54,6 +54,7 @@ NavigationTrip _trip({
   double remainingMeters = 46000,
   int remainingSeconds = 2340,
   DateTime? now,
+  int delaySeconds = 0,
 }) => NavigationTrip(
   notice: notice,
   maneuverType: maneuverType,
@@ -62,6 +63,7 @@ NavigationTrip _trip({
   remainingMeters: remainingMeters,
   remainingSeconds: remainingSeconds,
   now: now ?? DateTime(2026, 10, 14, 13, 27),
+  delaySeconds: delaySeconds,
 );
 
 Color? _color(WidgetTester tester, String text) =>
@@ -188,6 +190,24 @@ void main() {
         tester.widget<Icon>(find.byIcon(Icons.warning_amber_rounded)).color,
         AppColors.error,
       );
+    });
+  });
+
+  group('traffic on the route (#179)', () {
+    testWidgets('the arrival includes the delay, noted under it', (
+      tester,
+    ) async {
+      await _show(tester, _tile(trip: _trip(delaySeconds: 720)));
+
+      // 13:27 + 39 min + 12 min.
+      expect(find.text('14:18', findRichText: true), findsOneWidget);
+      expect(find.text('+12 min Stau'), findsOneWidget);
+    });
+
+    testWidgets('without a delay nothing is noted', (tester) async {
+      await _show(tester, _tile(trip: _trip()));
+
+      expect(find.textContaining('Stau'), findsNothing);
     });
   });
 

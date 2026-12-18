@@ -2,12 +2,14 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-USAGE="Usage: package-deb.sh <ivi-homescreen-bundle> <output-deb> <version> <ivi-homescreen-licenses>"
+USAGE="Usage: package-deb.sh <ivi-homescreen-bundle> <output-deb> <version> <ivi-homescreen-licenses> [<maplibre-licenses>]"
 BUNDLE_DIR="${1:?$USAGE}"
 OUTPUT_DEB="${2:?$USAGE}"
 VERSION="${3:?$USAGE}"
 # From gen_sbom.py --licenses-output (#123).
 IHS_LICENSES="${4:?$USAGE}"
+# From src/frontend/maplibre/stage-maplibre.sh, when the bundle has the map.
+MAPLIBRE_LICENSES="${5:-}"
 PACKAGE_ROOT="$(mktemp -d)"
 trap 'rm -rf "$PACKAGE_ROOT"' EXIT
 
@@ -25,6 +27,9 @@ cp "$ROOT_DIR/debian/plymouth-quit-carnine-frontend.conf" \
 cp -a "$BUNDLE_DIR/." "$PACKAGE_ROOT/opt/carnine/frontend/"
 cp "$ROOT_DIR/debian/copyright" "$PACKAGE_ROOT/usr/share/doc/carnine-frontend/copyright"
 cp "$IHS_LICENSES" "$PACKAGE_ROOT/usr/share/doc/carnine-frontend/ivi-homescreen-licenses.txt"
+if [[ -n "$MAPLIBRE_LICENSES" ]]; then
+  install -m 0644 "$MAPLIBRE_LICENSES" "$PACKAGE_ROOT/usr/share/doc/carnine-frontend/maplibre-licenses.txt"
+fi
 
 chmod 0755 "$PACKAGE_ROOT/DEBIAN/postinst" "$PACKAGE_ROOT/usr/bin/carnine-frontend"
 chmod 0644 "$PACKAGE_ROOT/lib/systemd/system/carnine-frontend.service" \

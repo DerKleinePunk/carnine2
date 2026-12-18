@@ -22,6 +22,14 @@ Carnine (CarPC) ist ein selbstgebautes In-Vehicle-Infotainment-System auf einem 
 
 Gearbeitet wird **nur am Frontend** (`src/frontend/`). Am Backend (`src/backend/`, `src/proto/`) werden keine Änderungen gemacht. Die Bedienungsanleitung (`docs/bedienung/`) wird mitgepflegt, wenn sich die Bedienung ändert.
 
+## Nach jedem Push: GitHub-Tests prüfen
+
+Nach jedem Push die GitHub-Läufe prüfen (`gh run list`, `gh run view <id> --log-failed`), bis sie fertig sind. Das Warten und Prüfen läuft **immer in einem Hintergrund-Agenten**, nie im Hauptgespräch, damit die Arbeit weitergehen kann. Der Agent meldet das Ergebnis zurück, ich gebe es an Jonas weiter. Dazu gehören die Läufe des eigenen Zweigs und die auf anderen Zweigen (z. B. `feature/backend`, `main`, `test/*`). Ist ein Test neu rot geworden, sofort Jonas Bescheid geben: welcher Test, welcher Zweig, vermutliche Ursache. Das gilt für Frontend- und Backend-Tests.
+- **Frontend-Test:** direkt fragen, ob ich ihn beheben soll.
+- **Backend-Test:** nur melden, nicht beheben. Das Backend ist nicht unser Bereich (siehe „Arbeitsumfang“), es geht an Michael.
+
+Hintergrund: Am 06.12.2026 lief ein Sprachtest aus #179 mit der echten Uhrzeit. Am Abend wurde er rot, Michael fiel es in seinen Zweigen zuerst auf.
+
 ## Test-Pi (echtes Gerät)
 
 Merker für die Arbeit am echten Raspberry Pi, Stand 2026-10-02:

@@ -1,3 +1,4 @@
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
 import 'package:carnine_frontend/core/navigation/page_guard.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/camera/presentation/camera_content.dart';
@@ -13,9 +14,12 @@ import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart
 import 'package:carnine_frontend/features/media/presentation/media_content.dart';
 import 'package:carnine_frontend/features/media/presentation/media_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
 import 'package:carnine_frontend/features/settings/presentation/settings_content.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
@@ -37,8 +41,12 @@ class DashboardContent extends StatelessWidget {
     this.exitPasswordStore,
     this.announcementSettingsStore,
     this.followZoomController,
+    this.trafficController,
+    this.laneGuidanceController,
+    this.bluetoothController,
     this.displayBrightnessStore,
     this.installValuesStore,
+    this.licenseSource,
     this.onPageGuard,
     this.cameraSourceFactory,
     this.reverseGearSignalMissing,
@@ -64,8 +72,16 @@ class DashboardContent extends StatelessWidget {
 
   /// The zoom of following the car; shared by the map and the options.
   final MapFollowZoomController? followZoomController;
+
+  /// The switch for traffic from the internet, for the options (#179).
+  final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
   final DisplayBrightnessStore? displayBrightnessStore;
   final InstallValuesStore? installValuesStore;
+
+  /// The licence texts of the system for "Lizenzen" (#123).
+  final LicenseSource? licenseSource;
 
   /// Where a page with unsaved work registers itself (#207).
   final ValueChanged<PageGuard?>? onPageGuard;
@@ -89,8 +105,13 @@ class DashboardContent extends StatelessWidget {
         exitPasswordStore: exitPasswordStore,
         announcementSettingsStore: announcementSettingsStore,
         followZoomController: followZoomController,
+        trafficController: trafficController,
+        laneGuidanceController: laneGuidanceController,
+        bluetoothController: bluetoothController,
+        trackRecording: mapsController,
         displayBrightnessStore: displayBrightnessStore,
         installValuesStore: installValuesStore,
+        licenseSource: licenseSource,
         onPageGuard: onPageGuard,
         onShowCamera: onShowCamera,
         powerSupplyController: powerSupplyController,
@@ -98,13 +119,17 @@ class DashboardContent extends StatelessWidget {
     }
 
     if (selectedItem.destination == DashboardDestination.media) {
-      return MediaContent(controller: mediaController);
+      return MediaContent(
+        controller: mediaController,
+        phone: bluetoothController?.phone,
+      );
     }
 
     if (selectedItem.destination == DashboardDestination.maps) {
       return MapsContent(
         controller: mapsController,
         followZoom: followZoomController,
+        laneGuidance: laneGuidanceController,
       );
     }
 
@@ -125,6 +150,7 @@ class DashboardContent extends StatelessWidget {
     return HomeContent(
       mapsController: mapsController,
       mediaController: mediaController,
+      phone: bluetoothController?.phone,
       powerSupplyController: powerSupplyController,
       thermalWarningController: thermalWarningController,
       cpuTemperatureController: cpuTemperatureController,

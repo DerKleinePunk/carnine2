@@ -109,9 +109,29 @@ erreichbar“ (Backend weg, rot).
 
 - **Abbiegekarte** oben links: Manöver-Symbol, Entfernung, „NÄCHSTE
   ABBIEGUNG“ und Straßenname.
+  - **Spuren:** In den letzten 2 km vor einer Ausfahrt, Gabelung oder
+    Kreuzung stehen unten in der Abbiegekarte die Fahrspuren als Pfeile, von links
+    nach rechts wie auf dem Wegweiser. Hell ist die Spur, auf der man ohne
+    weiteren Wechsel durchkommt; nur wenn es die nicht gibt, die Spuren, von
+    denen es überhaupt geht. Trägt eine Spur mehrere Pfeile, ist nur der hell,
+    dem die Route folgt.
+  - Die Spuren kommen nur, wo die Karte sie kennt (auf Autobahnen fast
+    überall, in der Stadt seltener) und wo eine davon zur Route passt. Sonst
+    bleibt die Abbiegekarte wie sonst. Bei sehr vielen Spuren werden die Pfeile
+    kleiner.
+  - Unter **Optionen → Karteneinstellungen → Karte → Spuranzeige** lassen
+    sich die Spuren stattdessen **groß über der Karte** zeigen, mittig unter
+    dem Suchfeld, und der Abstand auf 500 m oder 1 km verkürzen (#305), siehe
+    [Optionen](optionen.md#karteneinstellungen).
+
+    ![Große Spuranzeige auf der A 5, 1,2 km vor „Auf A 661 Richtung Oberursel/Bad Homburg“: fünf Spuren mittig unter dem Suchfeld, die vierte von links hell mit Pfeil nach rechts, die Abbiegekarte oben links ohne Spuren](bilder/karte-spuren-gross.png)
 - **Leiste unten:** ANKUNFT (Uhrzeit aus der GPS-Zeit; nach Mitternacht
   „ANKUNFT MORGEN“, ab zwei Tagen „+2“ hinter der Uhrzeit), DAUER („35 min“,
-  „4 h 49 min“, „2 h“), Fortschritt, DISTANZ.
+  „4 h 49 min“, „2 h“), Fortschritt, DISTANZ. Mit Verkehrsmeldungen enthalten
+  Ankunft und Dauer die Verzögerung durch Staus, siehe
+  [Verkehr auf der Route](#verkehr-auf-der-route).
+- **REC** oben rechts (klein, rot): Die Fahrt wird gerade in eine Datei
+  geschrieben ([Optionen, Fahrt aufzeichnen](optionen.md#karteneinstellungen)).
 - **Entfernungen** überall gleich: unter 1 km in Metern auf 10 m gerundet
   („350 m“), bis 10 km mit einer Nachkommastelle („3,2 km“), darüber ganze
   Kilometer („498 km“). Das Dezimalzeichen folgt der Sprache (Englisch,
@@ -149,6 +169,33 @@ erreichbar“ (Backend weg, rot).
 Die Fahranweisungen erscheinen in der unter [Optionen → Darstellung & Sprache](optionen.md#darstellung--sprache)
 gewählten Sprache.
 
+
+## Verkehr auf der Route
+
+Nur wenn unter **Optionen → Karteneinstellungen → Karte** die
+**Verkehrsmeldungen (Internet)** eingeschaltet sind und eine Route besteht
+(#179). Die Meldungen kommen von der Autobahn GmbH, also nur für Autobahnen,
+und werden alle 5 Minuten neu geholt.
+
+- **Auf der Route:** Staus und Sperrungen färben die Linie ein: gelb
+  (zähfließend), orange (Stau oder ab 5 Minuten Verlust), rot (ab 15 Minuten
+  Verlust oder Stillstand),
+  dunkelrot (gesperrt). Baustellen und Warnungen stehen als Symbole an der
+  Route.
+- **Ankunft und Dauer** in der Leiste unten rechnen die Verzögerung schon
+  ein. Unter der Ankunft steht dann orange, wie viel es ausmacht, z. B.
+  „+12 min Stau“. Dasselbe steht auf der Startseite in der Kachel Navigation.
+- **Über der Leiste**, bündig mit ihrem linken Ende, steht der nächste Stau
+  oder die nächste Sperrung vor einem, mit einem Punkt in der Farbe der
+  Linie: „Stau in 4,2 km · 3,1 km lang · +8 min“ (ohne Angabe der Quelle
+  fehlt der Verlust), „Sperrung in 4,2 km“, im Stau „Im Stau, noch 1,2 km“.
+  Der Hinweis kommt erst, wenn man nah genug ist, um noch über eine
+  Ausfahrt auszuweichen: bei einem Stau ab 10 km plus seiner Länge davor
+  (3 km Stau ab 13 km, höchstens ab 25 km), bei einer Sperrung ab 25 km,
+  bei zähfließendem Verkehr erst ab 3 km. Die Farbe auf der Linie und die
+  Verzögerung bei der Ankunft gibt es schon vorher.
+- Ohne Schalter, ohne Route oder ohne Meldung ändert sich an der Karte nichts.
+
 ## Sprachansagen
 
 Während der Navigation sagt CarNine die Abbiegungen an, zum Beispiel
@@ -166,10 +213,10 @@ im Gerät selbst, Internet braucht es dafür nicht.
   es eindeutig weiß, sonst kommt die Ansage ohne den Satz. Möglich sind „Die
   rechte/linke Spur“, „Die rechten/linken zwei Spuren“, „Die mittlere Spur“,
   „Die mittleren Spuren“ und „Die zweite Spur von links“ (oder von rechts).
-  Ab Werk sind sie an. Der Schalter in den Optionen kommt mit #256; bis dahin
-  schaltet man sie nur über die Kommandozeile ab
-  ([26 – Spoken Turn Announcements, „Lane hints“](../26-turn-announcements.md#lane-hints)).
-  Ein- oder Ausschalten gilt ab der nächsten Route.
+  Ab Werk sind sie an. Abschalten kann man sie unter **Optionen →
+  Karteneinstellungen → Ansagen** mit
+  [Spurhinweise ansagen](optionen.md#karteneinstellungen). Ein- oder Ausschalten gilt ab der
+  nächsten Route.
 - **Neu berechnen:** Kommt das Auto von der Route ab, sagt CarNine einmal „Die
   Route wird neu berechnet.“
 - Im Stand und neben der Route gibt es keine Ansagen. Jede Ansage kommt
@@ -213,6 +260,10 @@ nach dem Ende von vorn.
   siehe [Messe-Modus](verhalten.md#messe-modus)), steht er im Suchfeld wie ein
   gewähltes Ziel, mit **X** zum Löschen. Ins Feld tippen öffnet nur die
   Tastatur, eine Suche beginnt erst mit dem ersten getippten Zeichen (#211).
+  Im **Messe-Modus** ist das Feld gesperrt, solange die Tour fährt (#174): Es
+  steht grau mit einem Schloss da, ohne **X**, und öffnet keine Tastatur. Ein
+  Tipp darauf zeigt für ein paar Sekunden „Im Messe-Modus sind keine eigenen
+  Ziele möglich.“ **ABBRECHEN** bleibt.
   Nach **ABBRECHEN** ist das Feld wieder leer. Eine selbst gewählte Route bleibt, wenn das Backend neu startet.
 - Fehlt die Tour oder liefert das Backend keine Route, fragt die Oberfläche in
   wachsenden Pausen wieder nach (3, 6, 15, 30, danach alle 60 Sekunden) und

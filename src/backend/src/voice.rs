@@ -61,6 +61,11 @@ const FIXED_TEXTS_WAIT: std::time::Duration = std::time::Duration::from_secs(20)
 #[cfg(test)]
 const FIXED_TEXTS_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
 
+/// How long dropping the voice waits for its thread to put the voice away.
+/// A sentence being synthesized is finished first (about a second on a
+/// Pi 4); a voice stuck longer is left behind so the backend still stops.
+const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 enum Command {
     Prepare(Vec<String>),
     /// The fixed texts, sent whenever the voice is switched on.
@@ -123,6 +128,8 @@ pub struct Voice {
     shared: Arc<Shared>,
     announced: AtomicU64,
     fixed_texts: Vec<String>,
+    /// Disconnects once the voice thread ended and put the voice away.
+    thread_ended: Mutex<Receiver<()>>,
 }
 
 impl Voice {
@@ -149,16 +156,27 @@ impl Voice {
             played_direct: Mutex::new(None),
         });
         let thread_shared = Arc::clone(&shared);
+        let thread_enabled = Arc::clone(&enabled);
+        let (ended_sender, thread_ended) = mpsc::channel::<()>();
         thread::Builder::new()
             .name("carnine-voice".to_string())
             .spawn(move || {
+                // Declared first, dropped last: after the synthesizer.
+                let _ended = ended_sender;
                 if let Some(cpu) = cpu {
-                    pin_to_cpu(cpu);
+                    let _ = pin_to_cpu(cpu);
                 }
                 let synthesizer = match factory() {
                     Ok(synthesizer) => synthesizer,
                     Err(error) => {
-                        warn!(error = %format!("{error:#}"), "no speech output: the voice did not load");
+                        let error = format!("{error:#}");
+                        if load_failure_is_a_warning(thread_enabled.load(Ordering::Acquire)) {
+                            warn!(%error, "no speech output: the voice did not load");
+                        } else {
+                            // Speech is off (e.g. run_linux.sh): no voice is
+                            // expected, so this is no fault (#339).
+                            info!(%error, "voice not loaded; speech output is off");
+                        }
                         // Keep taking commands so callers never block or fail.
                         while receiver.recv().is_ok() {}
                         return;
@@ -176,6 +194,7 @@ impl Voice {
             shared,
             announced: AtomicU64::new(0),
             fixed_texts,
+            thread_ended: Mutex::new(thread_ended),
         };
         if voice.enabled() {
             voice.send_fixed_texts();
@@ -245,6 +264,37 @@ impl Voice {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .send(command);
+    }
+}
+
+impl Drop for Voice {
+    /// Ends the voice thread and waits (up to `STOP_WAIT`) until it put the
+    /// voice away. Unwaited, the thread tore sherpa-onnx down while the
+    /// process was already running onnxruntime's static destructors at exit:
+    /// SEGV on stopping, after hours of running (2026-12-16/17).
+    fn drop(&mut self) {
+        // Replacing the sender drops the only one: the thread sees the
+        // channel closed once it finished what it is doing.
+        let (closed, _) = mpsc::channel();
+        drop(std::mem::replace(
+            self.commands
+                .get_mut()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            closed,
+        ));
+        let thread_ended = self
+            .thread_ended
+            .get_mut()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match thread_ended.recv_timeout(STOP_WAIT) {
+            Err(RecvTimeoutError::Disconnected) => {}
+            Ok(()) | Err(RecvTimeoutError::Timeout) => {
+                warn!(
+                    wait_ms = STOP_WAIT.as_millis() as u64,
+                    "the voice thread did not end in time"
+                );
+            }
+        }
     }
 }
 
@@ -591,18 +641,63 @@ fn normalized(mut speech: Speech) -> Speech {
     speech
 }
 
-/// Pins the calling thread to one core; logs and goes on when it fails.
-fn pin_to_cpu(cpu: usize) {
+/// A voice that did not load is a fault only while speech is on; with speech
+/// off nothing will be spoken, so it is logged as information (#339).
+fn load_failure_is_a_warning(speech_enabled: bool) -> bool {
+    speech_enabled
+}
+
+/// What [`pin_to_cpu`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pinning {
+    Pinned,
+    /// The core is not one this process may run on (e.g. `[voice] cpu = 3`
+    /// on a machine with fewer cores); the thread runs unpinned.
+    NoSuchCore {
+        available: usize,
+    },
+    Failed,
+}
+
+/// Pins the calling thread to one core; logs and goes on when it cannot. A
+/// core the machine does not have is expected on a PC with fewer cores than
+/// the Pi 4 and logged as information, not as a warning (#339).
+fn pin_to_cpu(cpu: usize) -> Pinning {
+    // SAFETY: cpu_set_t is plain data; sched_getaffinity(0, ..) only reads
+    // the calling thread's mask into it.
+    let mut allowed: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::cpu_set_t>();
+    // SAFETY: `allowed` is a valid cpu_set_t of `size` bytes.
+    let read = unsafe { libc::sched_getaffinity(0, size, &mut allowed) };
+    // CPU_ISSET panics past the set's size, so check the index first.
+    let in_set = cpu < 8 * size
+        // SAFETY: the index is inside the set (checked above).
+        && (read != 0 || unsafe { libc::CPU_ISSET(cpu, &allowed) });
+    if !in_set {
+        // SAFETY: as above; CPU_COUNT only reads the set.
+        let available = if read == 0 {
+            (unsafe { libc::CPU_COUNT(&allowed) }) as usize
+        } else {
+            0
+        };
+        info!(
+            cpu,
+            available, "voice thread not pinned: no such core here, it runs on any core"
+        );
+        return Pinning::NoSuchCore { available };
+    }
     // SAFETY: cpu_set_t is plain data; sched_setaffinity(0, ..) changes only
     // the calling thread.
     let result = unsafe {
         let mut set: libc::cpu_set_t = std::mem::zeroed();
         libc::CPU_SET(cpu, &mut set);
-        libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set)
+        libc::sched_setaffinity(0, size, &set)
     };
     if result != 0 {
         warn!(cpu, error = %std::io::Error::last_os_error(), "voice thread not pinned");
+        return Pinning::Failed;
     }
+    Pinning::Pinned
 }
 
 /// Writes mono speech as 16-bit PCM WAV.
@@ -788,10 +883,19 @@ pub mod sherpa {
                 bail!("{} lacks tokens.txt or espeak-ng-data", voice_dir.display());
             }
             let library_path = library_dir.join(LIBRARY);
+            // RTLD_NODELETE: the library (and onnxruntime with it) stays
+            // loaded until the process ends. Unloaded while the process
+            // exits, its static destructors ran on code already unmapped.
             // SAFETY: loading runs the library's initialisers; it is the
             // sherpa-onnx release we package.
-            let library = unsafe { libloading::Library::new(&library_path) }
-                .with_context(|| format!("cannot load {}", library_path.display()))?;
+            let library: libloading::Library = unsafe {
+                libloading::os::unix::Library::open(
+                    Some(&library_path),
+                    libc::RTLD_NOW | libc::RTLD_LOCAL | libc::RTLD_NODELETE,
+                )
+            }
+            .with_context(|| format!("cannot load {}", library_path.display()))?
+            .into();
             // SAFETY: the symbols have these signatures in v1.13.8.
             let (create, destroy, generate, destroy_audio) = unsafe {
                 (
@@ -879,6 +983,54 @@ pub mod sherpa {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_core_the_machine_does_not_have_is_skipped_not_a_fault() {
+        // Far beyond any machine and beyond the size of cpu_set_t: neither
+        // a panic nor a warning, the thread just runs unpinned (#339).
+        let pinning = std::thread::spawn(|| (pin_to_cpu(100_000), pin_to_cpu(1023)))
+            .join()
+            .expect("pinning never panics");
+        assert!(
+            matches!(pinning.0, Pinning::NoSuchCore { .. }),
+            "{:?}",
+            pinning.0
+        );
+        assert!(
+            matches!(pinning.1, Pinning::NoSuchCore { available } if available >= 1),
+            "{:?}",
+            pinning.1
+        );
+    }
+
+    #[test]
+    fn a_core_the_thread_may_run_on_is_pinned() {
+        // Core 0 is not always allowed (cgroups, taskset), so take the
+        // first core of the current mask.
+        let pinning = std::thread::spawn(|| {
+            // SAFETY: reads the calling thread's mask into a zeroed set.
+            let first = unsafe {
+                let mut set: libc::cpu_set_t = std::mem::zeroed();
+                assert_eq!(
+                    libc::sched_getaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &mut set),
+                    0
+                );
+                (0..1024)
+                    .find(|&cpu| libc::CPU_ISSET(cpu, &set))
+                    .expect("one allowed core")
+            };
+            pin_to_cpu(first)
+        })
+        .join()
+        .unwrap();
+        assert_eq!(pinning, Pinning::Pinned);
+    }
+
+    #[test]
+    fn a_voice_that_did_not_load_warns_only_while_speech_is_on() {
+        assert!(load_failure_is_a_warning(true));
+        assert!(!load_failure_is_a_warning(false));
+    }
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::Duration;
 
@@ -1245,6 +1397,67 @@ mod tests {
         voice.prepare(vec!["a".into()]);
         voice.announce("b".into(), AnnouncementPriority::Maneuver);
         assert!(played.recv_timeout(Duration::from_millis(300)).is_err());
+    }
+
+    /// Takes 300 ms to be put away, like sherpa-onnx after hours of running.
+    struct SlowToDrop {
+        dropped: Arc<AtomicBool>,
+    }
+
+    impl Synthesizer for SlowToDrop {
+        fn synthesize(&mut self, _text: &str) -> Result<Speech> {
+            anyhow::bail!("not needed")
+        }
+    }
+
+    impl Drop for SlowToDrop {
+        fn drop(&mut self) {
+            thread::sleep(Duration::from_millis(300));
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn dropping_the_voice_waits_until_its_thread_put_the_voice_away() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let thread_dropped = Arc::clone(&dropped);
+        let (loaded_sender, loaded) = mpsc::channel();
+        let voice = Voice::start(
+            Box::new(move || {
+                let _ = loaded_sender.send(());
+                Ok(Box::new(SlowToDrop {
+                    dropped: thread_dropped,
+                }) as Box<dyn Synthesizer>)
+            }),
+            std::env::temp_dir().join("carnine-voice-drop"),
+            None,
+            false,
+            Vec::new(),
+            Box::new(|_, _| {}),
+        );
+        loaded.recv_timeout(Duration::from_secs(5)).unwrap();
+        let started = std::time::Instant::now();
+        drop(voice);
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "the voice thread was still putting the voice away"
+        );
+        assert!(started.elapsed() < STOP_WAIT);
+    }
+
+    #[test]
+    fn dropping_a_voice_that_did_not_load_returns_at_once() {
+        let voice = Voice::start(
+            Box::new(|| anyhow::bail!("no voice")),
+            std::env::temp_dir().join("carnine-voice-none-drop"),
+            None,
+            false,
+            Vec::new(),
+            Box::new(|_, _| {}),
+        );
+        let started = std::time::Instant::now();
+        drop(voice);
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 
     fn voice_control(

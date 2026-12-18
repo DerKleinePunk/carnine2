@@ -88,7 +88,17 @@ class _FakeNavigationService extends pb.NavigationServiceBase {
   Future<pb.NavigationStatus> setTrackRecording(
     ServiceCall call,
     pb.SetTrackRecordingRequest request,
-  ) => throw GrpcError.unimplemented();
+  ) async {
+    final failure = recordingError;
+    if (failure != null) {
+      throw failure;
+    }
+    status.trackRecordingEnabled = request.enabled;
+    return status;
+  }
+
+  /// Thrown by [setTrackRecording] while set.
+  GrpcError? recordingError;
 
   @override
   Future<pb.Empty> prepareAnnouncements(
@@ -439,6 +449,96 @@ void main() {
       service.replay(lap: 1, demo: false);
       await poll();
       expect(controller.demoMode, isFalse);
+    });
+
+    test('the destination is locked while the tour drives (#174)', () async {
+      expect(controller.destinationLocked, isFalse, reason: 'no status yet');
+
+      service.replay(lap: 1);
+      await poll();
+      expect(controller.destinationLocked, isTrue);
+
+      service.replay(lap: 1, demo: false);
+      await poll();
+      expect(controller.destinationLocked, isFalse, reason: 'a replay alone');
+
+      service.status = pb.NavigationStatus(
+        positionSource: pb.PositionSourceKind.POSITION_SOURCE_SERIAL,
+        demoMode: true,
+      );
+      await poll();
+      expect(controller.destinationLocked, isFalse, reason: 'no tour drives');
+    });
+  });
+
+  group('recording the drive (#35)', () {
+    test(
+      'the status says whether it can, whether it is on, and the file',
+      () async {
+        service.status = pb.NavigationStatus(
+          trackRecordingAvailable: true,
+          trackRecordingEnabled: true,
+          trackFile: '/var/lib/carnine/tracks/a.nmea',
+        );
+
+        await controller.refreshStatus();
+
+        expect(controller.trackRecordingAvailable, isTrue);
+        expect(controller.trackRecordingEnabled, isTrue);
+        expect(controller.trackFile, '/var/lib/carnine/tracks/a.nmea');
+        expect(controller.isRecordingTrack, isTrue, reason: 'REC on the map');
+      },
+    );
+
+    test('on without a file yet is no REC', () async {
+      service.status = pb.NavigationStatus(
+        trackRecordingAvailable: true,
+        trackRecordingEnabled: true,
+      );
+
+      await controller.refreshStatus();
+
+      expect(controller.isRecordingTrack, isFalse);
+    });
+
+    test('switching asks the backend and takes its answer', () async {
+      service.status = pb.NavigationStatus(trackRecordingAvailable: true);
+      await controller.refreshStatus();
+
+      expect(await controller.setTrackRecording(enabled: true), isTrue);
+      expect(controller.trackRecordingEnabled, isTrue);
+
+      expect(await controller.setTrackRecording(enabled: false), isTrue);
+      expect(controller.trackRecordingEnabled, isFalse);
+    });
+
+    test('a switch the backend refuses changes nothing', () async {
+      service
+        ..status = pb.NavigationStatus(trackRecordingAvailable: true)
+        ..recordingError = const GrpcError.failedPrecondition('no folder');
+      await controller.refreshStatus();
+
+      expect(await controller.setTrackRecording(enabled: true), isFalse);
+      expect(controller.trackRecordingEnabled, isFalse);
+    });
+
+    test('it knows when the replay drives, which never writes', () async {
+      service.status = pb.NavigationStatus(
+        positionSource: pb.PositionSourceKind.POSITION_SOURCE_REPLAY,
+      );
+      await controller.refreshStatus();
+      expect(controller.trackFromReplay, isTrue);
+
+      service.status = pb.NavigationStatus(
+        positionSource: pb.PositionSourceKind.POSITION_SOURCE_SERIAL,
+      );
+      await controller.refreshStatus();
+      expect(controller.trackFromReplay, isFalse);
+    });
+
+    test('without an answer from the backend there is nothing to record', () {
+      expect(controller.trackRecordingAvailable, isFalse);
+      expect(controller.trackFile, isEmpty);
     });
   });
 

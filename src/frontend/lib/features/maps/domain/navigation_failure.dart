@@ -11,6 +11,10 @@ enum NavigationFailureKind {
   /// No origin given and no GPS fix in the backend.
   noPosition,
 
+  /// An own destination while the trade fair tour drives (#174): the backend
+  /// refuses it (`PERMISSION_DENIED`).
+  notAllowed,
+
   /// Anything else; details only in the log.
   unknown,
 }

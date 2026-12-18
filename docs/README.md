@@ -35,6 +35,7 @@ This directory contains the architecture documentation of the project, structure
 26. [25 – Demo and Touch Tools](25-demo-and-touch-tools.md) – drive the Pi's UI for filming and load tests
 27. [26 – Spoken Turn Announcements](26-turn-announcements.md) – offline voice (sherpa-onnx), `[voice]`, flow and measurements
 28. [27 – BIGTREETECH Pi2](27-bigtreetech-pi2.md) – runs from the packages on Armbian, not tested regularly
+29. [28 – Music from the Phone](28-music-from-phone.md) – Bluetooth pairing with code comparison, A2DP through the mixer, AVRCP, `[bluetooth]`
 
 ## User Guide
 

@@ -38,6 +38,13 @@ const DOCUMENTS: &[(&str, &str, &str)] = &[
         "ivi-homescreen (Flutter-Embedder)",
         "carnine-frontend/ivi-homescreen-licenses.txt",
     ),
+    // MapLibre Native, its platform view and the map glyphs; the frontend
+    // package brings it since 36ebb5d.
+    (
+        "carnine-frontend",
+        "MapLibre (Karte)",
+        "carnine-frontend/maplibre-licenses.txt",
+    ),
     (
         "carnine-valhalla",
         "Valhalla (Routing)",
@@ -153,6 +160,35 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// The frontend package brings the MapLibre licences (36ebb5d); they
+    /// come right after the embedder's.
+    #[test]
+    fn the_maplibre_licences_follow_the_embedder() {
+        let dir = temp_dir("maplibre");
+        put(
+            &dir,
+            "carnine-frontend/maplibre-licenses.txt",
+            b"MapLibre BSD-2",
+        );
+        put(&dir, "carnine-frontend/ivi-homescreen-licenses.txt", b"ivi");
+        put(&dir, "carnine-valhalla/copyright", b"valhalla");
+
+        let titles: Vec<String> = load(&dir)
+            .into_iter()
+            .map(|document| document.title)
+            .collect();
+
+        assert_eq!(
+            titles,
+            [
+                "ivi-homescreen (Flutter-Embedder)",
+                "MapLibre (Karte)",
+                "Valhalla (Routing)"
+            ]
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn a_text_that_is_not_utf8_is_still_handed_out() {
         let dir = temp_dir("latin1");
@@ -174,6 +210,32 @@ mod tests {
         let documents = load(&dir);
         assert_eq!(documents.len(), 1);
         assert_eq!(documents[0].text, "small");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A document that cannot be read (here a directory in its place, and a
+    /// symlink pointing at itself) is left out; the others still come.
+    #[test]
+    fn an_unreadable_document_is_left_out_the_others_still_come() {
+        let dir = temp_dir("unreadable");
+        put(&dir, "carnine-backend/copyright", b"GPL-3.0-only");
+        // Reading a directory fails although its metadata is fine.
+        std::fs::create_dir_all(dir.join("carnine-voice/copyright")).unwrap();
+        // The metadata fails with something other than "not found".
+        std::fs::create_dir_all(dir.join("carnine-frontend")).unwrap();
+        let looped = dir.join("carnine-frontend/copyright");
+        std::os::unix::fs::symlink(&looped, &looped).unwrap();
+        assert_ne!(
+            std::fs::metadata(&looped).unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+
+        let documents = load(&dir);
+        let packages: Vec<&str> = documents
+            .iter()
+            .map(|document| document.package.as_str())
+            .collect();
+        assert_eq!(packages, ["carnine-backend"]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

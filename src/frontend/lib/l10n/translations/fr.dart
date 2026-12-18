@@ -58,8 +58,8 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.mediaUnknownTitle: 'Titre inconnu',
   AppTextKey.mediaUnknownArtist: 'Interprète inconnu',
   AppTextKey.mediaNothingPlaying: 'Aucune lecture en cours',
-  AppTextKey.mediaQueuePositionLine: 'TITRE {index} SUR {count}',
-  AppTextKey.mediaSingleTrackLine: 'TITRE UNIQUE',
+  AppTextKey.mediaQueuePositionLine: 'Titre {index} sur {count}',
+  AppTextKey.mediaSingleTrackLine: 'Titre unique',
   AppTextKey.mediaStopSemantic: 'Arrêter la lecture',
   AppTextKey.mediaFeatureUnavailableHint: 'pas encore disponible',
   AppTextKey.mediaQueueEmpty: 'La file d\'attente est vide',
@@ -72,6 +72,8 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
       'automatique en cours.',
   AppTextKey.mediaBackendErrorTitle: 'Erreur',
   AppTextKey.mediaBackendErrorDescription: 'Cette requête a échoué.',
+  AppTextKey.mediaNothingToPlay:
+      'Rien à lire – veuillez choisir un titre ou une playlist.',
   AppTextKey.mediaCommandFailed: 'Échec de la commande',
   AppTextKey.mediaDismiss: 'Fermer',
   AppTextKey.mediaLibraryTitle: 'Bibliothèque',
@@ -139,7 +141,7 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsAppearanceTabTitle: 'Apparence',
   AppTextKey.settingsDevicesTitle: 'Appareils',
   AppTextKey.settingsDevicesSubtitle:
-      'Caméra, écran, sortie audio, appli mobile et alimentation',
+      'Caméra, écran, sortie audio, Bluetooth et alimentation',
   AppTextKey.settingsDevicesSemantic: 'Ouvrir les réglages des appareils',
   AppTextKey.settingsDevicesCameraTitle: 'Caméra',
   AppTextKey.settingsDevicesCameraSubtitle:
@@ -157,9 +159,8 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsDisplayLight: 'clair',
   AppTextKey.settingsDevicesAudioTitle: 'Sortie audio',
   AppTextKey.settingsDevicesAudioSubtitle: 'HDMI, prise jack ou carte son USB',
-  AppTextKey.settingsDevicesPhoneTitle: 'Appli mobile',
-  AppTextKey.settingsDevicesPhoneSubtitle:
-      'Couplage Bluetooth avec un code sur le téléphone',
+  AppTextKey.settingsDevicesBluetoothTitle: 'Bluetooth',
+  AppTextKey.settingsDevicesBluetoothSubtitle: 'Associer un téléphone et écouter sa musique',
   AppTextKey.settingsDevicesPowerTitle: 'Alimentation',
   AppTextKey.settingsDevicesPowerSubtitle: 'Contact, tension et mode service',
   AppTextKey.settingsBackToDevices: 'Retour aux appareils',
@@ -216,6 +217,23 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsExpertsPageSubtitle:
       'Valeurs pour l’installation dans le véhicule',
   AppTextKey.settingsBackToSystem: 'Retour au système',
+  AppTextKey.settingsDiagnosticsLicenses: 'Licences',
+  AppTextKey.settingsDiagnosticsLicensesSubtitle:
+      'Logiciels libres dans CarNine',
+  AppTextKey.settingsLicensesPageSubtitle:
+      'Textes de licence des logiciels inclus',
+  AppTextKey.settingsBackToLicenses: 'Retour aux licences',
+  AppTextKey.settingsLicensesUnavailable:
+      'Les licences du système ne sont pas disponibles pour le moment.',
+  AppTextKey.licenseSourceOffer: 'Offre de code source (GPL/LGPL)',
+  AppTextKey.licenseBackend: 'Backend CarNine',
+  AppTextKey.licenseRustCrates: 'Bibliothèques Rust du backend',
+  AppTextKey.licenseInterface: 'Interface CarNine',
+  AppTextKey.licenseIviHomescreen: 'ivi-homescreen (embedder Flutter)',
+  AppTextKey.licenseMapLibre: 'MapLibre (carte)',
+  AppTextKey.licenseValhalla: 'Valhalla (itinéraires)',
+  AppTextKey.licenseVoice: 'Voix (annonces)',
+  AppTextKey.licenseFlutter: 'Paquets Flutter et Dart',
   AppTextKey.settingsExpertsDefault: 'Par défaut',
   AppTextKey.settingsExpertsRestartPending: 'après redémarrage',
   AppTextKey.settingsExpertsRestartHint:
@@ -275,6 +293,18 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsMapTabAnnouncements: 'Annonces',
   AppTextKey.settingsMapTabMap: 'Carte',
   AppTextKey.settingsFollowZoomTitle: 'Zoom pendant le suivi',
+  AppTextKey.settingsTrafficTitle: 'Infos trafic (internet)',
+  AppTextKey.settingsTrafficDescription:
+      'Avec un itinéraire actif, récupère toutes les 5 minutes les bouchons, fermetures et travaux auprès d’Autobahn GmbH (sans compte). Ce n’est qu’alors qu’une requête quitte la voiture.',
+  AppTextKey.settingsTrackTitle: 'Enregistrer le trajet',
+  AppTextKey.settingsTrackDescription:
+      'Écrit les positions GPS du trajet dans un fichier, pour le rejouer ou l’analyser.',
+  AppTextKey.settingsTrackWriting: 'Écriture dans {file}',
+  AppTextKey.settingsTrackIdle: 'Rien n’est écrit.',
+  AppTextKey.settingsTrackReplay:
+      'Rien n’est enregistré pendant la relecture, uniquement avec un récepteur GPS.',
+  AppTextKey.settingsTrackUnavailable:
+      'Aucun dossier d’enregistrement n’est configuré.',
   AppTextKey.settingsFollowZoomDescription:
       'Distance de la carte quand elle suit la voiture. Plus le niveau est élevé, plus la carte est proche. La modification s’applique immédiatement.',
   AppTextKey.settingsFollowZoomFar: 'loin',
@@ -286,6 +316,9 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.settingsAnnouncementsMusicUnder: 'Musique pendant une annonce',
   AppTextKey.settingsAnnouncementsMusicHint:
       'À 0 %, la musique est mise en pause pendant une annonce et reprend ensuite au même endroit. À 100 %, elle reste au même volume.',
+  AppTextKey.settingsLaneHintsTitle: 'Annoncer les voies',
+  AppTextKey.settingsLaneHintsSubtitle:
+      'Indique avant les sorties et les bifurcations quelles voies emprunter. S’applique à partir du prochain itinéraire.',
   AppTextKey.settingsAnnouncementsUnavailable: 'Aucune voix installée',
   AppTextKey.settingsAnnouncementsTest: 'Tester une annonce',
   AppTextKey.settingsMockDescription:
@@ -316,7 +349,15 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.keyboardDiacriticOptionsSemantic: 'Plus d’options pour {letter}',
   AppTextKey.mapsSearchPlaceholder: 'Entrer une destination',
   AppTextKey.mapsNextTurnLabel: 'Prochain virage',
+  AppTextKey.mapsLanesSemantic: 'Bonnes voies : {count} sur {total}',
   AppTextKey.mapsArrivalLabel: 'Arrivée',
+  AppTextKey.mapsTrafficDelay: '+{duration} de bouchon',
+  AppTextKey.mapsTrafficJamAhead: 'Bouchon dans {distance}',
+  AppTextKey.mapsTrafficClosedAhead: 'Fermeture dans {distance}',
+  AppTextKey.mapsTrafficInJam: 'Dans le bouchon, encore {distance}',
+  AppTextKey.mapsTrafficLength: 'sur {length}',
+  AppTextKey.mapsRecording: 'REC',
+  AppTextKey.mapsRecordingSemantic: 'Trajet en cours d’enregistrement',
   AppTextKey.mapsArrivalTomorrowLabel: 'Arrivée demain',
   AppTextKey.mapsDurationLabel: 'Durée',
   AppTextKey.mapsDistanceLabel: 'Distance',
@@ -336,6 +377,8 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.mapsNoRouteFound: 'Aucun itinéraire trouvé',
   AppTextKey.mapsNoPosition: 'Aucune position GPS',
   AppTextKey.mapsRouteError: 'Impossible de calculer l’itinéraire',
+  AppTextKey.mapsTradeFairNoDestination:
+      'En mode salon, aucune destination personnelle n’est possible.',
   AppTextKey.mapsSearchNoResults: 'Aucun résultat',
   AppTextKey.mapsTypePlace: 'Lieu',
   AppTextKey.mapsTypeRegion: 'Région',
@@ -364,4 +407,42 @@ const Map<AppTextKey, String> frTranslations = <AppTextKey, String>{
   AppTextKey.controlsStateOn: 'Activé',
   AppTextKey.controlsStateOff: 'Désactivé',
   AppTextKey.controlsUnavailable: 'Injoignable',
+  AppTextKey.settingsLaneGuidanceTitle: 'Affichage des voies',
+  AppTextKey.settingsLaneGuidanceDescription:
+      'Indique la bonne voie avant les sorties et les carrefours.',
+  AppTextKey.settingsLaneGuidanceSize: 'Affichage',
+  AppTextKey.settingsLaneGuidanceSmall: 'Petit dans le bandeau',
+  AppTextKey.settingsLaneGuidanceLarge: 'Grand au-dessus de la carte',
+  AppTextKey.settingsLaneGuidanceFrom: 'Voies à partir de',
+  AppTextKey.bluetoothSwitchTitle: 'Bluetooth',
+  AppTextKey.bluetoothSwitchDescription: 'Permet à un téléphone associé de se connecter et de lire de la musique. Désactivé par défaut.',
+  AppTextKey.bluetoothUnavailable: 'Aucun adaptateur Bluetooth trouvé.',
+  AppTextKey.bluetoothOffHint: 'Veuillez activer le Bluetooth pour associer un téléphone.',
+  AppTextKey.bluetoothPairButton: 'Associer un téléphone',
+  AppTextKey.bluetoothPairedTitle: 'Téléphones associés',
+  AppTextKey.bluetoothNoDevices: 'Aucun téléphone associé pour l’instant.',
+  AppTextKey.bluetoothConnected: 'Connecté',
+  AppTextKey.bluetoothRemove: 'Supprimer',
+  AppTextKey.bluetoothRemoveTitle: 'Supprimer « {name} » ?',
+  AppTextKey.bluetoothRemoveBody:
+      'Dissociez ensuite aussi CarNine sur le téléphone (paramètres Bluetooth → « carnine » → Dissocier). Sinon, le téléphone ne pourra pas être associé à nouveau.',
+  AppTextKey.bluetoothPairingOpening: 'Préparation de l’association …',
+  AppTextKey.bluetoothPairingWaiting: 'Ouvrez les réglages Bluetooth de votre téléphone et choisissez l’appareil dont le nom commence par « carnine ».',
+  AppTextKey.bluetoothPairingTimeLeft: 'encore {time}',
+  AppTextKey.bluetoothPairingCompare: 'Le téléphone affiche-t-il le même code ?',
+  AppTextKey.bluetoothPairingConfirm: 'Le code correspond',
+  AppTextKey.bluetoothPairingConfirming: 'Veuillez aussi confirmer l’association sur le téléphone …',
+  AppTextKey.bluetoothPairingPaired: 'Associé : {name}',
+  AppTextKey.bluetoothPairingFailed: 'L’association a échoué.',
+  AppTextKey.bluetoothFailureTimeout: 'Le délai est écoulé.',
+  AppTextKey.bluetoothFailureTimeoutHint:
+      'Le téléphone était-il déjà associé ? Dissociez alors d’abord CarNine sur le téléphone.',
+  AppTextKey.bluetoothFailureRejected: 'Le code a été refusé.',
+  AppTextKey.bluetoothFailureCancelled: 'Le téléphone a annulé l’association.',
+  AppTextKey.bluetoothPairingRetry: 'Réessayer',
+  AppTextKey.bluetoothPairingLimit: '{max} téléphones sont déjà associés. Veuillez d’abord en supprimer un.',
+  AppTextKey.bluetoothDone: 'Terminé',
+  AppTextKey.bluetoothConnectedSemantic: 'Téléphone connecté : {name}',
+  AppTextKey.mediaPhone: 'Téléphone',
+  AppTextKey.mediaPhoneSource: 'Téléphone ({name})',
 };

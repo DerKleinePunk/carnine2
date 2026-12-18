@@ -46,6 +46,13 @@ class AnnouncementSettingsController extends ChangeNotifier {
   bool get isTesting => _isTesting;
   bool get canTest => isAvailable && isEnabled && !_isTesting;
 
+  /// Lane hints are spoken (#256).
+  bool get laneHints => _settings?.laneHints ?? false;
+
+  /// Without announcements there are no lane hints: greyed out then, the
+  /// choice is kept.
+  bool get canSetLaneHints => isAvailable && isEnabled;
+
   /// Loudness as shown: the value being dragged, else the saved one.
   int get volume => _volumeDraft ?? _settings?.volumePercent ?? 0;
 
@@ -84,6 +91,13 @@ class AnnouncementSettingsController extends ChangeNotifier {
       return Future.value();
     }
     return _save(enabled: enabled);
+  }
+
+  Future<void> setLaneHints({required bool enabled}) {
+    if (!canSetLaneHints || enabled == laneHints) {
+      return Future.value();
+    }
+    return _save(laneHints: enabled);
   }
 
   /// While the thumb is dragged: shown at once, not sent.
@@ -155,12 +169,14 @@ class AnnouncementSettingsController extends ChangeNotifier {
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) {
     final done = _saving.then(
       (_) => _saveNow(
         enabled: enabled,
         volumePercent: volumePercent,
         musicUnderPercent: musicUnderPercent,
+        laneHints: laneHints,
       ),
     );
     _saving = done;
@@ -171,6 +187,7 @@ class AnnouncementSettingsController extends ChangeNotifier {
     bool? enabled,
     int? volumePercent,
     int? musicUnderPercent,
+    bool? laneHints,
   }) async {
     if (_disposed) {
       return;
@@ -180,6 +197,7 @@ class AnnouncementSettingsController extends ChangeNotifier {
         enabled: enabled,
         volumePercent: volumePercent,
         musicUnderPercent: musicUnderPercent,
+        laneHints: laneHints,
       );
       if (_disposed) {
         return;

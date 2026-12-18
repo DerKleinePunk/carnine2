@@ -204,6 +204,57 @@ class AppLocalizations {
         .replaceFirst('{max}', max.toString());
   }
 
+  /// "Schreibt in …" with the file, under the switch of the recording (#35).
+  String trackWriting(String file) =>
+      text(AppTextKey.settingsTrackWriting).replaceFirst('{file}', file);
+
+  /// For screen readers on the lane arrows (#159): how many are right.
+  String lanesSemantic({required int count, required int total}) =>
+      text(AppTextKey.mapsLanesSemantic)
+          .replaceFirst('{count}', count.toString())
+          .replaceFirst('{total}', total.toString());
+
+  /// Bluetooth (#284): the phone to remove, the time the pairing window
+  /// stays open, the phone paired, how many may be, the phone connected.
+  String bluetoothRemoveTitle(String name) =>
+      text(AppTextKey.bluetoothRemoveTitle).replaceFirst('{name}', name);
+
+  String bluetoothTimeLeft(String time) =>
+      text(AppTextKey.bluetoothPairingTimeLeft).replaceFirst('{time}', time);
+
+  String bluetoothPaired(String name) =>
+      text(AppTextKey.bluetoothPairingPaired).replaceFirst('{name}', name);
+
+  String bluetoothLimit(int max) => text(
+    AppTextKey.bluetoothPairingLimit,
+  ).replaceFirst('{max}', max.toString());
+
+  String bluetoothConnectedTo(String name) =>
+      text(AppTextKey.bluetoothConnectedSemantic).replaceFirst('{name}', name);
+
+  /// "Handy (S23+)", the source on the media page; "Handy" without a name
+  /// (#284).
+  String mediaPhoneSource(String name) => name.isEmpty
+      ? text(AppTextKey.mediaPhone)
+      : text(AppTextKey.mediaPhoneSource).replaceFirst('{name}', name);
+
+  /// "+12 min Stau" under the arrival (#179).
+  String trafficDelay(String duration) =>
+      text(AppTextKey.mapsTrafficDelay).replaceFirst('{duration}', duration);
+
+  String trafficJamAhead(String distance) =>
+      text(AppTextKey.mapsTrafficJamAhead).replaceFirst('{distance}', distance);
+
+  String trafficClosedAhead(String distance) => text(
+    AppTextKey.mapsTrafficClosedAhead,
+  ).replaceFirst('{distance}', distance);
+
+  String trafficInJam(String distance) =>
+      text(AppTextKey.mapsTrafficInJam).replaceFirst('{distance}', distance);
+
+  String trafficLength(String length) =>
+      text(AppTextKey.mapsTrafficLength).replaceFirst('{length}', length);
+
   String mediaVolumeSemantic(int percent) {
     return text(
       AppTextKey.mediaVolumeSemantic,

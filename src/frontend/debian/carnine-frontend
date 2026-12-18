@@ -7,6 +7,11 @@ export CARNINE_EMBEDDED=1
 # fixed by the engine emb bundled, so there is no mode switch here.
 BUNDLE_DIR=/opt/carnine/frontend
 export LD_LIBRARY_PATH="$BUNDLE_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Glyphs for the MapLibre map's labels, shipped with the bundle; a drop-in
+# may point elsewhere.
+if [ -z "${CARNINE_MAP_GLYPHS:-}" ] && [ -d "$BUNDLE_DIR/glyphs" ]; then
+  export CARNINE_MAP_GLYPHS="file://$BUNDLE_DIR/glyphs/{fontstack}/{range}.pbf"
+fi
 
 # -f: take the display's native mode; without it the view keeps its default
 # 1920x720 size regardless of the panel. -c: touch only, no pointer to draw.

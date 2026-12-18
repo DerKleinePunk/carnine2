@@ -6,23 +6,30 @@ import 'package:carnine_frontend/core/navigation/page_guard.dart';
 import 'package:carnine_frontend/core/platform/app_window.dart';
 import 'package:carnine_frontend/features/camera/data/camera_settings_store.dart';
 import 'package:carnine_frontend/features/dashboard/presentation/power_supply_controller.dart';
+import 'package:carnine_frontend/features/maps/domain/track_recording.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
+import 'package:carnine_frontend/features/maps/presentation/traffic_controller.dart';
 import 'package:carnine_frontend/features/settings/data/announcement_settings_store.dart';
 import 'package:carnine_frontend/features/settings/data/display_brightness_store.dart';
 import 'package:carnine_frontend/features/settings/data/exit_password_store.dart';
+import 'package:carnine_frontend/features/settings/data/flutter_licenses.dart';
 import 'package:carnine_frontend/features/settings/data/install_values_store.dart';
+import 'package:carnine_frontend/features/settings/data/license_source.dart';
 import 'package:carnine_frontend/features/settings/presentation/display_brightness_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/models/settings_option_item.dart';
 import 'package:carnine_frontend/features/settings/presentation/install_values_controller.dart';
+import 'package:carnine_frontend/features/settings/presentation/licenses_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/settings_controller.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/camera_settings_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/system_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/display_brightness_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/exit_password_dialog.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/install_values_page.dart';
-import 'package:carnine_frontend/features/settings/presentation/widgets/follow_zoom_tab.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/language_flag.dart';
+import 'package:carnine_frontend/features/settings/presentation/widgets/licenses_page.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/map_settings_page.dart';
+import 'package:carnine_frontend/features/settings/presentation/widgets/map_tab.dart';
 import 'package:carnine_frontend/features/settings/presentation/widgets/settings_choice_button.dart';
 import 'package:carnine_frontend/l10n/app_language_controller.dart';
 import 'package:carnine_frontend/l10n/app_language_option.dart';
@@ -30,6 +37,8 @@ import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/foundation.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/bluetooth_controller.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/widgets/bluetooth_page.dart';
 import 'package:flutter/material.dart';
 
 /// Options screen with tile-driven subpages.
@@ -44,10 +53,16 @@ class SettingsContent extends StatefulWidget {
     this.exitPasswordStore,
     this.announcementSettingsStore,
     this.followZoomController,
+    this.trafficController,
+    this.laneGuidanceController,
+    this.bluetoothController,
+    this.trackRecording,
     this.displayBrightnessStore,
     this.onShowCamera,
     this.powerSupplyController,
     this.installValuesStore,
+    this.licenseSource,
+    this.flutterLicenses,
     this.onPageGuard,
     super.key,
   });
@@ -72,6 +87,17 @@ class SettingsContent extends StatefulWidget {
   /// a placeholder.
   final MapFollowZoomController? followZoomController;
 
+  /// The switch for traffic from the internet (#179); without one its block
+  /// on the tab "Karte" is left out.
+  final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+
+  /// Bluetooth (#284); without it the row on "Geräte" stays a preview.
+  final BluetoothController? bluetoothController;
+
+  /// Recording the drive (#35); without it its block is left out.
+  final TrackRecording? trackRecording;
+
   /// Where the display brightness is read and set (#102). Without one the
   /// "Display" row on "Geräte" stays a preview.
   final DisplayBrightnessStore? displayBrightnessStore;
@@ -86,6 +112,13 @@ class SettingsContent extends StatefulWidget {
   /// Where the expert page reads and saves the installation values (#207);
   /// without one its tile on "System" only shows.
   final InstallValuesStore? installValuesStore;
+
+  /// The licence texts of the system (#123); without one "Lizenzen" shows
+  /// only Flutter's own.
+  final LicenseSource? licenseSource;
+
+  /// Flutter's own licences as one text; tests give their own.
+  final Future<String> Function()? flutterLicenses;
 
   /// Tells the dashboard about unsaved changes on the expert page, so a tap
   /// in the side menu asks first; `null` again when this page goes.
@@ -125,6 +158,9 @@ class _SettingsContentState extends State<SettingsContent> {
 
   bool get _hasUnsavedExperts => _experts?.hasChanges ?? false;
 
+  /// "Lizenzen" while it is open (#123).
+  LicensesController? _licenses;
+
   @override
   void initState() {
     super.initState();
@@ -140,6 +176,7 @@ class _SettingsContentState extends State<SettingsContent> {
   void dispose() {
     widget.onPageGuard?.call(null);
     _experts?.dispose();
+    _licenses?.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -191,6 +228,10 @@ class _SettingsContentState extends State<SettingsContent> {
       exitPasswordStore: widget.exitPasswordStore,
       announcementSettingsStore: widget.announcementSettingsStore,
       followZoomController: widget.followZoomController,
+      trafficController: widget.trafficController,
+      laneGuidanceController: widget.laneGuidanceController,
+      bluetoothController: widget.bluetoothController,
+      trackRecording: widget.trackRecording,
       displayBrightnessController: _displayController,
       onShowCamera: widget.onShowCamera,
       onOpenLogs: _openLogViewer,
@@ -200,9 +241,38 @@ class _SettingsContentState extends State<SettingsContent> {
       experts: _controller.expertsOpen ? _experts : null,
       onOpenExperts: widget.installValuesStore == null ? null : _openExperts,
       onCloseExperts: _closeExperts,
+      licenses: _controller.licensesOpen ? _licenses : null,
+      onOpenLicenses: _openLicenses,
+      onCloseLicenses: _closeLicenses,
       askPassword: _askPassword,
     );
   }
+
+  void _openLicenses() {
+    _licenses?.dispose();
+    final licenses = LicensesController(
+      source: widget.licenseSource,
+      flutterLicenses: widget.flutterLicenses ?? flutterLicenseText,
+    )..addListener(_onLicensesChanged);
+    _licenses = licenses;
+    unawaited(licenses.load());
+    _controller.showLicenses();
+  }
+
+  /// From a text back to the list, from the list back to "System".
+  void _closeLicenses() {
+    final licenses = _licenses;
+    if (licenses?.selected != null) {
+      licenses?.closeEntry();
+      return;
+    }
+    _controller.closeLicenses();
+    licenses?.dispose();
+    _licenses = null;
+  }
+
+  /// The header's back button follows whether a text is open.
+  void _onLicensesChanged() => setState(() {});
 
   Future<String?> _askPassword() =>
       ExitPasswordDialog.askPassword(context, store: widget.exitPasswordStore);
@@ -218,7 +288,11 @@ class _SettingsContentState extends State<SettingsContent> {
       return;
     }
     _experts?.dispose();
-    _experts = InstallValuesController(store: store, password: password);
+    _experts = InstallValuesController(
+      store: store,
+      password: password,
+      language: () => widget.languageController.locale.languageCode,
+    );
     _controller.showExperts();
   }
 
@@ -322,7 +396,25 @@ const SettingsOptionItem _expertsPageItem = SettingsOptionItem(
   semanticLabelKey: AppTextKey.settingsDiagnosticsExperts,
 );
 
+/// Header of "Lizenzen" below "System" (#123).
+const SettingsOptionItem _licensesPageItem = SettingsOptionItem(
+  section: SettingsSection.diagnostics,
+  icon: Icons.gavel,
+  titleKey: AppTextKey.settingsDiagnosticsLicenses,
+  subtitleKey: AppTextKey.settingsLicensesPageSubtitle,
+  semanticLabelKey: AppTextKey.settingsDiagnosticsLicenses,
+);
+
 /// Header of the camera page below "Geräte".
+/// Header of the Bluetooth page below "Geräte" (#284).
+const SettingsOptionItem _bluetoothPageItem = SettingsOptionItem(
+  section: SettingsSection.devices,
+  icon: Icons.bluetooth,
+  titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+  subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+  semanticLabelKey: AppTextKey.settingsDevicesBluetoothTitle,
+);
+
 const SettingsOptionItem _cameraPageItem = SettingsOptionItem(
   section: SettingsSection.devices,
   icon: Icons.videocam,
@@ -430,7 +522,7 @@ class _SettingsOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Semantics(
       button: true,
@@ -441,10 +533,10 @@ class _SettingsOptionTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
-          splashColor: _softGlowColor(item.section),
+          splashColor: AppColors.primary20,
           highlightColor: AppColors.surfaceContainerHigh,
           child: DecoratedBox(
-            decoration: _tileDecoration(item.section),
+            decoration: _tileDecoration,
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: _SettingsOptionTileContent(
@@ -531,6 +623,10 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.exitPasswordStore,
     required this.announcementSettingsStore,
     required this.followZoomController,
+    required this.trafficController,
+    required this.laneGuidanceController,
+    required this.bluetoothController,
+    required this.trackRecording,
     required this.displayBrightnessController,
     required this.onShowCamera,
     required this.onOpenLogs,
@@ -540,6 +636,9 @@ class _SettingsSectionPage extends StatelessWidget {
     required this.experts,
     required this.onOpenExperts,
     required this.onCloseExperts,
+    required this.licenses,
+    required this.onOpenLicenses,
+    required this.onCloseLicenses,
     required this.askPassword,
     super.key,
   });
@@ -554,6 +653,10 @@ class _SettingsSectionPage extends StatelessWidget {
   final ExitPasswordStore? exitPasswordStore;
   final AnnouncementSettingsStore? announcementSettingsStore;
   final MapFollowZoomController? followZoomController;
+  final TrafficController? trafficController;
+  final LaneGuidanceController? laneGuidanceController;
+  final BluetoothController? bluetoothController;
+  final TrackRecording? trackRecording;
   final DisplayBrightnessController? displayBrightnessController;
   final VoidCallback? onShowCamera;
   final VoidCallback onOpenLogs;
@@ -565,38 +668,57 @@ class _SettingsSectionPage extends StatelessWidget {
   final InstallValuesController? experts;
   final VoidCallback? onOpenExperts;
   final VoidCallback onCloseExperts;
+
+  /// "Lizenzen" while it is open below "System" (#123).
+  final LicensesController? licenses;
+  final VoidCallback onOpenLicenses;
+  final VoidCallback onCloseLicenses;
   final Future<String?> Function() askPassword;
 
   @override
   Widget build(BuildContext context) {
     final onDevicePage = devicePage != null;
     final onExperts = experts != null;
+    final openLicenses = licenses;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SettingsPageHeader(
-          item: onExperts
-              ? _expertsPageItem
-              : switch (devicePage) {
-                  SettingsDevicePage.camera => _cameraPageItem,
-                  SettingsDevicePage.display => _displayPageItem,
-                  null => item,
-                },
-          onBack: onExperts
-              ? onCloseExperts
-              : (onDevicePage ? onCloseDevicePage : onBack),
-          backLabelKey: onExperts
-              ? AppTextKey.settingsBackToSystem
-              : (onDevicePage
-                    ? AppTextKey.settingsBackToDevices
-                    : AppTextKey.settingsBackToOptions),
-        ),
+        if (openLicenses != null)
+          _licensesHeader(openLicenses)
+        else
+          _SettingsPageHeader(
+            item: onExperts
+                ? _expertsPageItem
+                : switch (devicePage) {
+                    SettingsDevicePage.camera => _cameraPageItem,
+                    SettingsDevicePage.display => _displayPageItem,
+                    SettingsDevicePage.bluetooth => _bluetoothPageItem,
+                    null => item,
+                  },
+            onBack: onExperts
+                ? onCloseExperts
+                : (onDevicePage ? onCloseDevicePage : onBack),
+            backLabelKey: onExperts
+                ? AppTextKey.settingsBackToSystem
+                : (onDevicePage
+                      ? AppTextKey.settingsBackToDevices
+                      : AppTextKey.settingsBackToOptions),
+          ),
         const SizedBox(height: 18),
         Expanded(child: _SettingsPageBody(child: _bodyForSection())),
       ],
     );
   }
+
+  /// Back from a text to the list, from the list to "System".
+  Widget _licensesHeader(LicensesController open) => _SettingsPageHeader(
+    item: _licensesPageItem,
+    onBack: onCloseLicenses,
+    backLabelKey: open.selected == null
+        ? AppTextKey.settingsBackToSystem
+        : AppTextKey.settingsBackToLicenses,
+  );
 
   /// The "Geräte" list, or the camera page below it. The camera row opens
   /// only when there is a backend to keep the settings.
@@ -605,6 +727,10 @@ class _SettingsSectionPage extends StatelessWidget {
     final display = displayBrightnessController;
     if (devicePage == SettingsDevicePage.display && display != null) {
       return DisplayBrightnessPage(controller: display);
+    }
+    final bluetooth = bluetoothController;
+    if (devicePage == SettingsDevicePage.bluetooth && bluetooth != null) {
+      return BluetoothPage(controller: bluetooth);
     }
     if (devicePage == SettingsDevicePage.camera && store != null) {
       return CameraSettingsPage(
@@ -619,6 +745,9 @@ class _SettingsSectionPage extends StatelessWidget {
           : () => onOpenDevicePage(SettingsDevicePage.camera),
       displayController: display,
       onOpenDisplay: () => onOpenDevicePage(SettingsDevicePage.display),
+      onOpenBluetooth: bluetooth == null
+          ? null
+          : () => onOpenDevicePage(SettingsDevicePage.bluetooth),
     );
   }
 
@@ -635,21 +764,32 @@ class _SettingsSectionPage extends StatelessWidget {
       return placeholder;
     }
 
-    final followZoom = followZoomController;
+    final mapTab = MapTab(
+      traffic: trafficController,
+      laneGuidance: laneGuidanceController,
+      recording: trackRecording,
+      followZoom: followZoomController,
+    );
 
     return MapSettingsPage(
       announcementSettingsStore: store,
-      mapTab: followZoom == null
-          ? placeholder
-          : FollowZoomTab(controller: followZoom),
+      mapTab: mapTab.hasContent ? mapTab : placeholder,
     );
   }
 
-  /// "System", or the expert page below it.
+  /// "System", or the expert page or the licences below it.
   Widget _diagnosticsBody() {
+    final openLicenses = licenses;
+    if (openLicenses != null) {
+      return LicensesPage(controller: openLicenses);
+    }
     final open = experts;
     if (open != null) {
-      return InstallValuesPage(controller: open, askPassword: askPassword);
+      return InstallValuesPage(
+        controller: open,
+        askPassword: askPassword,
+        languageChanges: languageController,
+      );
     }
     return SystemPage(
       exitPasswordStore: exitPasswordStore,
@@ -658,6 +798,7 @@ class _SettingsSectionPage extends StatelessWidget {
       onRestart: onRestart,
       onExit: onExit,
       onOpenExperts: onOpenExperts,
+      onOpenLicenses: onOpenLicenses,
     );
   }
 
@@ -687,7 +828,7 @@ class _SettingsPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final accentColor = _accentColor(item.section);
+    const accentColor = AppColors.primary;
 
     return Row(
       children: [
@@ -895,8 +1036,8 @@ class _SettingsTab extends StatelessWidget {
   }
 }
 
-/// One area of the "Geräte" page: camera (#79), audio output (#48), phone
-/// app (#72), power supply (#36). Only the camera has a [page] so far; the
+/// One area of the "Geräte" page: camera (#79), audio output (#48),
+/// Bluetooth (#284, instead of the phone app of #72), power supply (#36). Only the camera has a [page] so far; the
 /// others stay a mockup until they get one.
 class _DeviceMockup {
   const _DeviceMockup({
@@ -931,9 +1072,10 @@ const List<_DeviceMockup> _deviceMockups = <_DeviceMockup>[
     subtitleKey: AppTextKey.settingsDevicesAudioSubtitle,
   ),
   _DeviceMockup(
-    icon: Icons.phone_android,
-    titleKey: AppTextKey.settingsDevicesPhoneTitle,
-    subtitleKey: AppTextKey.settingsDevicesPhoneSubtitle,
+    icon: Icons.bluetooth,
+    titleKey: AppTextKey.settingsDevicesBluetoothTitle,
+    subtitleKey: AppTextKey.settingsDevicesBluetoothSubtitle,
+    page: SettingsDevicePage.bluetooth,
   ),
   _DeviceMockup(
     icon: Icons.power,
@@ -950,6 +1092,7 @@ class _DevicesPage extends StatefulWidget {
     required this.onOpenCamera,
     required this.displayController,
     required this.onOpenDisplay,
+    required this.onOpenBluetooth,
   });
 
   /// `null` without a backend that keeps the camera settings: the camera row
@@ -960,6 +1103,9 @@ class _DevicesPage extends StatefulWidget {
   /// backend, where the display row is a preview.
   final DisplayBrightnessController? displayController;
   final VoidCallback onOpenDisplay;
+
+  /// `null` without a backend: the Bluetooth row is then a preview.
+  final VoidCallback? onOpenBluetooth;
 
   @override
   State<_DevicesPage> createState() => _DevicesPageState();
@@ -999,6 +1145,10 @@ class _DevicesPageState extends State<_DevicesPage> {
               onTap: display?.setting?.configured == true
                   ? widget.onOpenDisplay
                   : null,
+            ),
+            SettingsDevicePage.bluetooth => _DeviceRow(
+              mockup: mockup,
+              onTap: widget.onOpenBluetooth,
             ),
             null => _DeviceRow(mockup: mockup, onTap: null),
           };
@@ -1372,51 +1522,27 @@ class _PlannedPage extends StatelessWidget {
   }
 }
 
-BoxDecoration _tileDecoration(SettingsSection section) {
+/// Every area in the blue of the rest of the interface (#310).
+final BoxDecoration _tileDecoration = _buildTileDecoration();
+
+BoxDecoration _buildTileDecoration() {
   return BoxDecoration(
     color: AppColors.surfaceContainer,
     borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: _accentColor(section)),
+    border: Border.all(color: AppColors.primary),
     boxShadow: [
       BoxShadow(
-        color: _softGlowColor(section),
+        color: AppColors.primary20,
         blurRadius: 34,
         spreadRadius: -10,
       ),
       BoxShadow(
-        color: _strongGlowColor(section),
+        color: AppColors.primary40,
         blurRadius: 16,
         spreadRadius: -12,
       ),
     ],
   );
-}
-
-Color _accentColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary,
-    SettingsSection.devices => AppColors.primary,
-    SettingsSection.diagnostics => AppColors.primary,
-    SettingsSection.maps => AppColors.tertiary,
-  };
-}
-
-Color _softGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary20,
-    SettingsSection.devices => AppColors.primary20,
-    SettingsSection.diagnostics => AppColors.primary20,
-    SettingsSection.maps => AppColors.tertiary20,
-  };
-}
-
-Color _strongGlowColor(SettingsSection section) {
-  return switch (section) {
-    SettingsSection.appearance => AppColors.secondary40,
-    SettingsSection.devices => AppColors.primary40,
-    SettingsSection.diagnostics => AppColors.primary40,
-    SettingsSection.maps => AppColors.tertiary40,
-  };
 }
 
 abstract final class _SettingsMotion {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:carnine_frontend/features/bluetooth/data/grpc_bluetooth_backend.dart';
 import 'package:carnine_frontend/app/carnine_app.dart';
 import 'package:carnine_frontend/features/controls/data/controls_repository.dart';
 import 'package:carnine_frontend/app/ui_readiness.dart';
@@ -8,6 +9,7 @@ import 'package:carnine_frontend/app/ui_ready_detector.dart';
 import 'package:carnine_frontend/core/app_version.dart';
 import 'package:carnine_frontend/core/logging/app_logging.dart';
 import 'package:carnine_frontend/core/platform/app_window.dart';
+import 'package:carnine_frontend/core/platform/power_supply_hold.dart';
 import 'package:carnine_frontend/data/services/carnine_grpc_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -35,6 +37,11 @@ Future<void> main() async {
     'Frontend app started; version=$_carnineVersion build=$_carnineBuildVersion',
   );
   final backend = CarnineGrpcService();
+  // The power supply's service mode (#233): held by "Beenden", let go here.
+  final powerSupplyHold = PowerSupplyHold(
+    setServiceMode: backend.setPowerSupplyServiceMode,
+  );
+  AppWindow.powerSupplyHold = powerSupplyHold;
   runApp(
     CarnineApp(
       uiStateStore: backend,
@@ -43,9 +50,12 @@ Future<void> main() async {
       announcementSettingsStore: backend,
       mapFollowZoomStore: backend,
       trafficSettingStore: backend,
+      laneGuidanceStore: backend,
       displayBrightnessStore: backend,
       installValuesStore: backend,
+      licenseSource: backend,
       controlsRepository: GrpcControlsRepository(),
+      bluetoothBackend: GrpcBluetoothBackend(),
     ),
   );
 
@@ -55,7 +65,11 @@ Future<void> main() async {
   UiReadyDetector(
     addTimingsCallback: binding.addTimingsCallback,
     removeTimingsCallback: binding.removeTimingsCallback,
-    onReady: () => unawaited(_reportUiReady()),
+    // After the readiness, which waits for a backend that is still
+    // starting; one that just started has the service mode off anyway.
+    onReady: () => unawaited(
+      _reportUiReady().then((_) => powerSupplyHold.releaseAtStart()),
+    ),
   ).start();
 }
 

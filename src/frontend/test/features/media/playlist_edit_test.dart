@@ -131,7 +131,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.commands, isNot(contains('deletePlaylist:7')));
-      expect(find.text('DRIVE'), findsOneWidget);
+      expect(find.text('Drive'), findsOneWidget);
     });
 
     testWidgets('the cross takes the entry out at once, without asking', (
@@ -180,7 +180,7 @@ void main() {
 
       expect(repository.commands, contains('renamePlaylist:7:Road'));
       // Back on the detail page, under the new name.
-      expect(find.text('ROAD'), findsOneWidget);
+      expect(find.text('Road'), findsOneWidget);
       expect(find.byIcon(Icons.edit), findsOneWidget);
     });
 
@@ -250,7 +250,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
 
-      expect(find.text('DRIVE'), findsOneWidget);
+      expect(find.text('Drive'), findsOneWidget);
       expect(
         repository.commands.where((c) => c.startsWith('renamePlaylist')),
         isEmpty,

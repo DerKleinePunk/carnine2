@@ -382,4 +382,60 @@ mod tests {
         assert_eq!(fold("Gießen"), "gießen");
         assert_eq!(fold("Zürich Café"), "zurich cafe");
     }
+
+    /// An index file that cannot be read (cut off by a power loss) is built
+    /// again and replaced.
+    #[test]
+    fn an_unreadable_index_is_built_again() {
+        let (db, _) = index_of(&["Alsfeld", "Fulda"]);
+        let path = WordIndex::path_for(&db.path);
+        fs::write(&path, b"cut off").expect("write");
+
+        let rebuilt = load_or_build(&db.path, Duration::ZERO).expect("built again");
+
+        assert_eq!(rebuilt.len(), 2);
+        let reloaded = WordIndex::load(&path);
+        let _ = fs::remove_file(&path);
+        assert_eq!(reloaded.expect("replaced by a good one").len(), 2);
+    }
+
+    /// Without a names database nothing is built, and nothing waits for the
+    /// delay first.
+    #[test]
+    fn without_a_database_there_is_no_index_and_no_wait() {
+        let db = crate::navigation::places::tests::TempDb::new();
+        let missing = db.path.clone();
+        let (done, result) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = done.send(load_or_build(&missing, Duration::from_secs(3600)).is_none());
+        });
+
+        let none = result
+            .recv_timeout(Duration::from_secs(10))
+            .expect("load_or_build waited for the delay");
+
+        assert!(none);
+    }
+
+    /// A file that is no names database gives no index, and none is saved.
+    #[test]
+    fn a_database_without_names_gives_no_index() {
+        let db = crate::navigation::places::tests::TempDb::new();
+        fs::write(&db.path, b"not a database").expect("write");
+        let path = WordIndex::path_for(&db.path);
+        let _ = fs::remove_file(&path);
+
+        assert!(load_or_build(&db.path, Duration::ZERO).is_none());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn folds_every_accent_of_the_neighbours() {
+        assert_eq!(fold("ÀÁÂÃÅàáâãå"), "aaaaaaaaaa");
+        assert_eq!(fold("òóôõ"), "oooo");
+        assert_eq!(fold("ùúû"), "uuu");
+        assert_eq!(fold("éèêë"), "eeee");
+        assert_eq!(fold("íìîï"), "iiii");
+        assert_eq!(fold("Çedille Señora"), "cedille senora");
+    }
 }

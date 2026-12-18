@@ -5,6 +5,7 @@ import 'package:carnine_frontend/styles/colors.dart';
 import 'package:carnine_frontend/styles/text_styles.dart';
 import 'package:flutter/material.dart';
 
+import 'backspace_repeat.dart';
 import 'keyboard_layout.dart';
 import 'on_screen_keyboard_controller.dart';
 import 'on_screen_keyboard_scope.dart';
@@ -41,11 +42,8 @@ class KeyboardKey extends StatefulWidget {
 class _KeyboardKeyState extends State<KeyboardKey> {
   bool _isPressed = false;
 
-  Timer? _backspaceHoldTimer;
-  Timer? _backspaceRepeatTimer;
-
-  static const Duration _backspaceHoldDelay = Duration(milliseconds: 500);
-  static const Duration _backspaceRepeatInterval = Duration(milliseconds: 80);
+  Timer? _backspaceTimer;
+  Duration _backspaceRepeating = Duration.zero;
 
   void _setPressed(bool pressed) {
     if (_isPressed != pressed) {
@@ -53,19 +51,37 @@ class _KeyboardKeyState extends State<KeyboardKey> {
     }
   }
 
+  /// One character at once, then held ever faster and at last word by word
+  /// ([BackspaceRepeat], #309), until let go or nothing is left.
   void _startBackspaceHold(OnScreenKeyboardController controller) {
+    _stopBackspaceHold();
     controller.backspace();
-    _backspaceHoldTimer = Timer(_backspaceHoldDelay, () {
-      _backspaceRepeatTimer = Timer.periodic(
-          _backspaceRepeatInterval, (_) => controller.backspace());
+    _backspaceTimer = Timer(BackspaceRepeat.holdDelay, () {
+      _backspaceRepeating = Duration.zero;
+      _repeatBackspace(controller);
+    });
+  }
+
+  void _repeatBackspace(OnScreenKeyboardController controller) {
+    if (!controller.canBackspace) {
+      _backspaceTimer = null;
+      return;
+    }
+    final stage = BackspaceRepeat.stageAt(_backspaceRepeating);
+    _backspaceTimer = Timer(stage.every, () {
+      _backspaceRepeating += stage.every;
+      if (stage.word) {
+        controller.backspaceWord();
+      } else {
+        controller.backspace();
+      }
+      _repeatBackspace(controller);
     });
   }
 
   void _stopBackspaceHold() {
-    _backspaceHoldTimer?.cancel();
-    _backspaceHoldTimer = null;
-    _backspaceRepeatTimer?.cancel();
-    _backspaceRepeatTimer = null;
+    _backspaceTimer?.cancel();
+    _backspaceTimer = null;
   }
 
   @override

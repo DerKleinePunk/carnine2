@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:carnine_frontend/core/widgets/minute_clock.dart';
+import 'package:carnine_frontend/features/bluetooth/presentation/phone_player.dart';
 import 'package:carnine_frontend/features/controls/data/controls_repository.dart';
 import 'package:carnine_frontend/features/controls/presentation/controls_controller.dart';
 import 'package:carnine_frontend/features/dashboard/presentation/cpu_temperature_controller.dart';
@@ -33,11 +34,15 @@ class HomeContent extends StatefulWidget {
     required this.cpuTemperatureController,
     required this.onOpen,
     this.controlsRepository,
+    this.phone,
     super.key,
   });
 
   final MapsController mapsController;
   final MediaController mediaController;
+
+  /// The connected phone, for the music tile while it plays (#284).
+  final PhonePlayer? phone;
   final PowerSupplyController powerSupplyController;
   final ThermalWarningController thermalWarningController;
   final CpuTemperatureController cpuTemperatureController;
@@ -159,6 +164,7 @@ class _HomeContentState extends State<HomeContent> {
               flex: 3,
               child: MusicTile(
                 controller: widget.mediaController,
+                phone: widget.phone,
                 onTap: () => widget.onOpen(DashboardDestination.media),
               ),
             ),

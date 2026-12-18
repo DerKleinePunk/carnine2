@@ -148,14 +148,20 @@ class InstallValuesException implements Exception {
 }
 
 /// Where the expert page reads and saves the installation values.
+///
+/// [language] is the interface's language code, e.g. "en": headings, labels,
+/// help and choice labels come back in it (#217); empty or unknown gives
+/// German. Keys and values are the same in every language.
 abstract interface class InstallValuesStore {
   /// Reading needs no password. Throws an [InstallValuesException].
-  Future<InstallValues> loadInstallSettings();
+  Future<InstallValues> loadInstallSettings({String language = ''});
 
   /// Saves [changes] with the exit [password] and returns the values as they
-  /// are then. Throws an [InstallValuesException]; nothing is saved then.
+  /// are then, in [language]. Throws an [InstallValuesException]; nothing is
+  /// saved then.
   Future<InstallValues> saveInstallSettings({
     required String password,
     required List<InstallValueChange> changes,
+    String language = '',
   });
 }

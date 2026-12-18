@@ -285,18 +285,61 @@ if [[ "$(file -b "$VIDEO_GRABBER_BUILD/libvideo_grabber_view.so" 2>/dev/null)" !
 fi
 install -m 0644 "$VIDEO_GRABBER_BUILD/libvideo_grabber_view.so" "$FRONTEND_BUNDLE/lib/"
 
+# The MapLibre map (package ihs_maplibre_view, pulled in by local_map 0.13
+# and later): its platform view plugin is no in-tree ivi-homescreen plugin
+# either, so it is built here against the same shell build, together with
+# the MapLibre Native libraries and the glyphs (src/frontend/maplibre/).
+# Frontends without the package build as before.
+MAPLIBRE_SOURCE="$(python3 -c '
+import json, sys, urllib.parse
+packages = json.load(open(sys.argv[1]))["packages"]
+uri = next((p["rootUri"] for p in packages if p["name"] == "ihs_maplibre_view"), "")
+print(urllib.parse.urlparse(uri).path.rstrip("/"))
+' "$FRONTEND_STAGING_DIR/.dart_tool/package_config.json")"
+MAPLIBRE_LICENSES="$ROOT_DIR/build/maplibre-licenses.txt"
+rm -f "$MAPLIBRE_LICENSES"
+if [[ -n "$MAPLIBRE_SOURCE" ]]; then
+  MAPLIBRE_LOG="$LOG_DIR/pi-${TIMESTAMP}-maplibre.log"
+  echo "[pi] Building the MapLibre view from $MAPLIBRE_SOURCE..."
+  if ! "$FRONTEND_DIR/maplibre/stage-maplibre.sh" --plugin-src "$MAPLIBRE_SOURCE" --arch arm64 \
+    --bundle "$FRONTEND_BUNDLE" --ihs-src "$EMB_EMBEDDER_DIR" --ihs-build "$IHS_BUILD_DIR" \
+    --toolchain "$EMB_TOOLCHAIN" --work "$ROOT_DIR/build/maplibre-pi" \
+    --licenses-out "$MAPLIBRE_LICENSES" > "$MAPLIBRE_LOG" 2>&1; then
+    echo "[pi] ERROR: cannot build the MapLibre view (log: $MAPLIBRE_LOG)"
+    exit 1
+  fi
+  if [[ "$(file -b "$FRONTEND_BUNDLE/lib/libmaplibre_view.so" 2>/dev/null)" != *"ARM aarch64"* ]]; then
+    echo "[pi] ERROR: libmaplibre_view.so is missing or not arm64 (log: $MAPLIBRE_LOG)"
+    exit 1
+  fi
+else
+  echo "[pi] No ihs_maplibre_view in the frontend's dependencies, no MapLibre view."
+  rm -rf "$FRONTEND_BUNDLE/glyphs"
+  rm -f "$FRONTEND_BUNDLE/lib/libmaplibre_view.so" "$FRONTEND_BUNDLE/lib/libmaplibre-native-ffi-gobject-0.so.0" \
+    "$FRONTEND_BUNDLE/lib/libmaplibre-native-c.so"
+fi
+
 # Licence texts of ivi-homescreen and its submodules for the package (#123).
 IHS_LICENSES="$ROOT_DIR/build/ivi-homescreen-licenses.txt"
 rm -f "$IHS_LICENSES"
 python3 -I "$ROOT_DIR/resources/tools/sbom/gen_sbom.py" --repo-root "$EMB_EMBEDDER_DIR" \
   --licenses-output "$IHS_LICENSES"
-"$FRONTEND_DIR/package-deb.sh" "$FRONTEND_BUNDLE" "$FRONTEND_PACKAGE" "$FRONTEND_VERSION" "$IHS_LICENSES"
+"$FRONTEND_DIR/package-deb.sh" "$FRONTEND_BUNDLE" "$FRONTEND_PACKAGE" "$FRONTEND_VERSION" "$IHS_LICENSES" \
+  ${MAPLIBRE_SOURCE:+"$MAPLIBRE_LICENSES"}
 # The listing is read whole first: grep -q stops reading at the match,
 # dpkg-deb then dies of SIGPIPE and pipefail fails the check.
 FRONTEND_CONTENTS="$(dpkg-deb -c "$FRONTEND_PACKAGE")"
 if ! grep -q ' \./opt/carnine/frontend/lib/libvideo_grabber_view\.so$' <<< "$FRONTEND_CONTENTS"; then
   echo "[pi] ERROR: the frontend package lacks libvideo_grabber_view.so"
   exit 1
+fi
+if [[ -n "$MAPLIBRE_SOURCE" ]]; then
+  for wanted in lib/libmaplibre_view.so lib/libmaplibre-native-c.so "glyphs/Open Sans Regular/0-255.pbf"; do
+    if ! grep -qF " ./opt/carnine/frontend/$wanted" <<< "$FRONTEND_CONTENTS"; then
+      echo "[pi] ERROR: the frontend package lacks $wanted"
+      exit 1
+    fi
+  done
 fi
 if [[ "$(dpkg-deb -f "$FRONTEND_PACKAGE" Architecture)" != "arm64" ]]; then
   echo "[pi] ERROR: Frontend package is not arm64: $FRONTEND_PACKAGE"

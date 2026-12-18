@@ -1,5 +1,6 @@
 import 'package:carnine_frontend/features/dashboard/presentation/widgets/home/home_tile.dart';
 import 'package:carnine_frontend/features/maps/presentation/format/route_format.dart';
+import 'package:carnine_frontend/features/maps/presentation/format/traffic_format.dart';
 import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/maneuver_icon.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/reroute_notice_card.dart';
@@ -64,6 +65,7 @@ class NavigationTile extends StatelessWidget {
             // The Pi has no RTC: the GPS time of the last fix, when it has
             // one.
             now: (map.position?.timestampUtc ?? clock.now()).toLocal(),
+            delaySeconds: map.trafficDelaySeconds,
           ),
         );
       },
@@ -77,6 +79,7 @@ class NavigationTrip {
     required this.remainingMeters,
     required this.remainingSeconds,
     required this.now,
+    this.delaySeconds = 0,
     this.notice,
     this.maneuverType,
     this.metersToNext,
@@ -97,6 +100,9 @@ class NavigationTrip {
 
   /// The time of day the arrival is counted from.
   final DateTime now;
+
+  /// What the traffic ahead costs (#179); in the arrival, and noted under it.
+  final int delaySeconds;
 }
 
 /// The tile for a given state, without the controllers.
@@ -197,8 +203,12 @@ class _Route extends StatelessWidget {
         const SizedBox(height: 8),
         _Stats(
           remainingMeters: trip.remainingMeters,
-          remainingSeconds: trip.remainingSeconds,
+          remainingSeconds: trip.remainingSeconds + trip.delaySeconds,
           now: trip.now,
+          note: trafficDelayNote(
+            AppLocalizations.of(context),
+            trip.delaySeconds,
+          ),
         ),
       ],
     );
@@ -312,11 +322,15 @@ class _Stats extends StatelessWidget {
     required this.remainingMeters,
     required this.remainingSeconds,
     required this.now,
+    this.note,
   });
 
   final double remainingMeters;
   final int remainingSeconds;
   final DateTime now;
+
+  /// "+12 min Stau" under the arrival.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -338,6 +352,7 @@ class _Stats extends StatelessWidget {
             ),
             // Two days and more (rare within Germany) as "+2".
             parts: [(arrival, days > 1 ? '+$days' : '')],
+            note: note,
           ),
         ),
         Expanded(
@@ -352,10 +367,11 @@ class _Stats extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.parts});
+  const _Stat({required this.label, required this.parts, this.note});
 
   final String label;
   final List<(String, String)> parts;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -373,6 +389,17 @@ class _Stat extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         _Value(parts: parts, size: 24),
+        if (note case final text?)
+          Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.labelLarge.copyWith(
+              color: AppColors.trafficModerate,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
       ],
     );
   }

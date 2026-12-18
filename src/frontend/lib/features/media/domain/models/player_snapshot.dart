@@ -17,6 +17,10 @@ PlaybackStatus playbackStatusFrom(String raw) {
 /// `RepeatMode` enum (`docs/20-media-backend-plan.md`: aus/Queue/Titel).
 enum MediaRepeatMode { off, queue, track }
 
+/// Where the sound comes from (#284): the own music, or a phone over
+/// Bluetooth, which the backend makes the source as soon as it sends sound.
+enum MediaSource { library, phone }
+
 /// Immutable view of the backend player at one point in time.
 ///
 /// The contract's `duration_ms` is deliberately dropped: the backend still
@@ -29,6 +33,8 @@ class PlayerSnapshot {
     this.playlistId,
     this.repeatMode = MediaRepeatMode.off,
     this.shuffleEnabled = false,
+    this.source = MediaSource.library,
+    this.phoneName = '',
   });
 
   const PlayerSnapshot.stopped()
@@ -37,7 +43,9 @@ class PlayerSnapshot {
       position = Duration.zero,
       playlistId = null,
       repeatMode = MediaRepeatMode.off,
-      shuffleEnabled = false;
+      shuffleEnabled = false,
+      source = MediaSource.library,
+      phoneName = '';
 
   final PlaybackStatus status;
   final String mediaPath;
@@ -45,6 +53,10 @@ class PlayerSnapshot {
   final int? playlistId;
   final MediaRepeatMode repeatMode;
   final bool shuffleEnabled;
+  final MediaSource source;
+
+  /// The phone playing, while [source] is [MediaSource.phone].
+  final String phoneName;
 
   bool get hasMedia => mediaPath.isNotEmpty;
 }

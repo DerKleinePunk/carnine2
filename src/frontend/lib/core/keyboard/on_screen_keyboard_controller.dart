@@ -15,6 +15,7 @@ class OnScreenKeyboardController extends ChangeNotifier {
   FocusNode? _activeFocusNode;
   ValueChanged<String>? _onSubmitted;
   int? _activeMaxLength;
+  bool _activeObscureText = false;
 
   KeyboardLayer _layer = KeyboardLayer.letters;
   bool _isShifted = false;
@@ -33,6 +34,7 @@ class OnScreenKeyboardController extends ChangeNotifier {
     ValueChanged<String>? onSubmitted,
     int? maxLength,
     KeyboardLayer layer = KeyboardLayer.letters,
+    bool obscureText = false,
   }) {
     if (_activeController == controller) {
       return;
@@ -42,6 +44,7 @@ class OnScreenKeyboardController extends ChangeNotifier {
     _activeFocusNode = focusNode;
     _onSubmitted = onSubmitted;
     _activeMaxLength = maxLength;
+    _activeObscureText = obscureText;
     _layer = layer;
     // Auto-capitalize the first character of a fresh entry, matching
     // standard keyboard convention - but not on refocusing a field that
@@ -164,6 +167,43 @@ class OnScreenKeyboardController extends ChangeNotifier {
     controller.value = TextEditingValue(
       text: withoutLastGrapheme + afterCursor,
       selection: TextSelection.collapsed(offset: withoutLastGrapheme.length),
+    );
+  }
+
+  /// There is something to delete: a selection, or text before the cursor.
+  /// Holding ⌫ stops when there is not (#309).
+  bool get canBackspace {
+    final controller = _activeController;
+    if (controller == null) {
+      return false;
+    }
+    final selection = _normalizedSelection(controller.value);
+    return !selection.isCollapsed || selection.start > 0;
+  }
+
+  /// Deletes the current selection, or the word before the cursor with the
+  /// spaces behind it, as held ⌫ does at last (#309). In a hidden field (a
+  /// password) one grapheme, as [backspace]: its words cannot be seen.
+  void backspaceWord() {
+    final controller = _activeController;
+    if (controller == null) {
+      return;
+    }
+    final value = controller.value;
+    final selection = _normalizedSelection(value);
+    if (_activeObscureText || !selection.isCollapsed || selection.start == 0) {
+      backspace();
+      return;
+    }
+
+    final beforeCursor = value.text.substring(0, selection.start);
+    final afterCursor = value.text.substring(selection.start);
+    final word = beforeCursor.trimRight();
+    final kept = word.substring(0, word.lastIndexOf(RegExp(r'\s')) + 1);
+
+    controller.value = TextEditingValue(
+      text: kept + afterCursor,
+      selection: TextSelection.collapsed(offset: kept.length),
     );
   }
 

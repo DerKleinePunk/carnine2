@@ -86,10 +86,13 @@ The deployment architecture emphasizes reliability and minimal resource consumpt
     below the bearable 30 %.
   - Channel 1 is for the backlight of a display modified for it (Waveshare
     7H: a resistor out, its pad to GPIO 19); no test unit has that yet. The
-    options set it (SystemService `GetDisplayBrightness` /
+    settings set it (SystemService `GetDisplayBrightness` /
     `SetDisplayBrightness`), it never goes below `min_percent` (10 %), and it
     stays on when the backend exits. Until the backend runs, such a display
     stays dark.
+- **Devices at an MQTT broker** (optional, #134): switches and sliders of
+  Tasmota, Shelly, ESPHome, Home Assistant and the like, over a broker in
+  the car's LAN, see [Switches over MQTT](#switches-over-mqtt) below
 - **Clock module** (optional): a DS3231 module (ZS-042) on the I2C bus,
   pins 1 (3.3 V; at 5 V its pull-ups would put 5 V on the Pi's SDA/SCL and
   its charging circuit would charge the CR2032), 3, 5 and 9, at 0x68 (and
@@ -159,6 +162,11 @@ no package owns and no deployment touches:
 - With `CARNINE_CONFIG`, drop-ins come from the `.d` directory beside that
   file; `run_wsl.sh`, for example, uses `build/wsl-dev/config.d`.
 
+`deploy_pi.sh` leaves `/etc/asound.conf` alone: with the image variant
+`hdmi-ac3` that file belongs to the image's AC-3 chain (see
+[Audio output](#audio-output)), and removing it took the sound away until the
+next image (#336).
+
 **`99-ui.toml`: the values of the expert page (#138, backend since
 32fcef5).** One drop-in belongs to the backend itself: `config.d/99-ui.toml`
 holds the installation values saved from the expert page. It is always laid
@@ -194,7 +202,11 @@ its values, use the page or the CLI below, and by hand only delete the file.
 - **Language** (#217, since 0.23.0): texts come in the
   requested `language`; `SaveInstallSettingsRequest` has `language` too.
   An empty or unknown language and an old client sending `Empty` get German.
-  The texts are in `src/backend/src/install_settings_texts.toml`.
+  The texts are in `src/backend/src/install_settings_texts.toml`. The
+  frontend's expert page asks in the language of the interface (#217
+  frontend, 0.24.0) and loads the texts again when the language changes
+  while the page is open; unsaved edits stay. Validation messages stay as
+  the backend writes them.
 
 ```bash
 media_grpc_client <endpoint> install-settings [<language>]     # values, origin, restart pending
@@ -207,7 +219,7 @@ Tested in WSL against the real backend, and on carnine-pc (Pi 4) on
 Japanese, and saving `audio.output_card=Headphones`, then resetting it, each
 with a backend restart (the jack's card opened, then HDMI again; checked
 through the ALSA state, not by ear). The frontend's
-expert page is **Optionen → System → Experten**, behind the exit password
+expert page is **Settings → System → Experts**, behind the exit password
 (#207, user guide [Experten](bedienung/optionen.md#experten)).
 
 The map setup of a device is the typical case. The image installs it from
@@ -232,9 +244,9 @@ names_database = "/var/lib/carnine/maps/germany_names.db"
 
 (Shortened; the file in the repository also explains each key.)
 
-#### Exit password ("Beenden")
+#### Exit password ("Exit")
 
-**Optionen → System → Beenden** closes the frontend for maintenance and asks
+**Settings → System → Exit** closes the frontend for maintenance and asks
 for a password first (#51). The backend keeps only an Argon2id hash of it
 (`src/backend/src/exit_password.rs`); the frontend stores nothing and has no
 copy of its own since Jonas' 530609a:
@@ -246,7 +258,7 @@ copy of its own since Jonas' 530609a:
   out.
 - `SystemService.VerifyExitPassword` answers `valid = true/false`; a wrong
   password is not an error. Argon2 is slow on purpose, so the check runs off
-  the async workers; the dialog shows „Wird geprüft …“ meanwhile.
+  the async workers; the dialog shows "Checking …" meanwhile.
 - `SystemService.SetExitPassword` needs the current password
   (`PERMISSION_DENIED` when it is wrong) and accepts 4 to 64 characters
   without control characters (`INVALID_ARGUMENT` otherwise). It writes the new
@@ -277,7 +289,7 @@ history. The user guide deliberately does not name the factory password
 change it.
 
 If the backend cannot be reached, the frontend does **not** close: the dialog
-stays open with a hint and a second **Bestätigen** tries again.
+stays open with a hint and a second **Confirm** tries again.
 
 #### Volume state on test setups
 
@@ -621,6 +633,13 @@ backend restarted). If the directory cannot be written, the backend logs it
 once and pauses recording until it is switched again. At 1 Hz a receiver
 produces roughly 1 MB per hour; nothing deletes old files.
 
+In the frontend the switch is under Settings → Map settings → Map (#35,
+0.24.0). It follows `NavigationStatus`: greyed out without `track_directory`
+(`track_recording_available`), with the file being written or why nothing
+is written (replay, no position) below it. While a file is written, the map
+shows a small red **REC** in its top right corner. User manual:
+[Optionen, Karteneinstellungen](bedienung/optionen.md#karteneinstellungen).
+
 #### Reversing camera
 
 The Kamera page (the former climate page, `DashboardDestination.camera`; a saved
@@ -748,6 +767,80 @@ media_grpc_client <endpoint> set-reverse-gear in     # in|out|unknown, demo only
 
 Tested so far in WSL (demo source, and a GPIO source without a chip), not
 yet on a Pi with a real switch.
+
+#### Switches over MQTT
+
+Since #134 (in `feature/backend` since 2026-12-18, ADR-040) a control on
+the page "Controls" can be a device at an MQTT broker. The broker is not part
+of the image. It stands in the car's LAN, e.g. a mosquitto on a router or on
+a Home Assistant box. The backend speaks MQTT 3.1.1 over plain TCP, without
+TLS. All keys with their defaults are explained in
+`resources/config/carnine.toml`; the short form:
+
+```toml
+[mqtt]
+broker = "mqtt://broker.local:1883"  # or "host:port" or "host" (port 1883)
+# client_id = "carnine-<hostname>"    # two clients with one id throw each other out
+# username = "carnine"                # only if the broker wants it
+# password = "..."                    # not shown on the expert page or in debug output
+# keep_alive_seconds = 30             # 5-3600
+# publish_controls = false            # announce our own controls, see below
+# base_topic = "carnine/<client id>"  # client id in lower case, other characters as _
+# discovery_prefix = "homeassistant"
+
+[[controls]]                          # topics by hand
+id = "awning_light"
+name = "Markisenlicht"
+type = "switch"                       # a slider sends its level 0-100
+chip = "mqtt"
+topic = "cmnd/markise/POWER"
+state_topic = "stat/markise/POWER"    # optional: the device's report is the state
+# payload_on = "ON"
+# payload_off = "OFF"
+# restore = false                     # true: send the last value on the first connect
+
+[[controls]]                          # a device that announces itself
+id = "outdoor_light"
+name = "Außenlicht"
+type = "switch"
+chip = "mqtt"
+discovery_id = "example_outdoor_light"  # its unique_id (or object id)
+# state_path = "a.b"                  # only if its value_template is more than a path
+```
+
+- The backend connects only when a control has `chip = "mqtt"` or
+  `publish_controls` is on. A broker that nothing uses is logged and left
+  alone.
+- Topics are plain, without `+` or `#`. A switch also understands `1`/`0`,
+  `true`/`false` and `on`/`off` on its state topic; a slider understands a
+  number.
+- With `discovery_id` the backend reads `<discovery_prefix>/.../config` and
+  takes the device with that `unique_id`. Switches fit a `switch` or a
+  `light`, sliders a `number` (the slider's 0–100 spans its min–max, in
+  its steps) or a light with brightness (also schema `json`). Such a control is available while the
+  broker is there and the device reports `online` (without an availability
+  topic: always). Until its first report the page shows the last known
+  value. There is no `restore` for it.
+- **Nothing is sent at start, on a reconnect or when the backend exits.** A
+  restart of the car PC does not switch off what someone else switched on.
+- With `publish_controls = true` our own switches and sliders (not the MQTT
+  ones, not the backlight, only ids of `a-z`, `0-9`, `_` and `-`) appear
+  in Home Assistant by MQTT discovery: a switch as `switch` with ON/OFF, a
+  slider as `number` 0–100. `<base>/<id>/set` takes commands, retained ones
+  are ignored. `<base>/<id>/state` and `<base>/<id>/availability` carry the
+  state, `<base>/availability` the device (last will `offline`, also sent
+  on exit).
+- **Security:** with `publish_controls` anyone who may publish on
+  `<base>/<id>/set` switches the car's relays. Give the broker users and
+  ACLs, and keep it in the car's own LAN. The password goes to the broker
+  in clear text (no TLS). The configuration holds it in plain text too:
+  the image installs `/etc/carnine/config.toml` as `0660 root:carnine`; a
+  drop-in with the password needs the same.
+
+Tested with the backend in WSL: against mosquitto 2, and on 2026-12-13
+with an ESP32 at the same mosquitto in the LAN (a Tasmota-style relay, a
+light with `schema: json`, a set point 5–30 in steps of 0.5). Not tried on
+a Pi yet.
 
 #### Clock without network
 
@@ -921,14 +1014,14 @@ does not change with the update (on carnine-pc 65 became 42, -17.80 dB then
 -18.00 dB).
 
 Since 0.23.0 the output can be chosen in the UI, on the
-expert page (**Optionen → System → Experten**, `audio.output_card`, #207);
+expert page (**Settings → System → Experts**, `audio.output_card`, #207);
 it takes effect at the next start of the backend.
 
 The `PCM` control on an HDMI card does not come from the driver, which has
 no mixer: `/usr/share/alsa/cards/vc4-hdmi.conf` (package `libasound2-data`)
 builds the card's `default` device as plug → softvol `PCM` → IEC958, since
 vc4 only accepts `IEC958_SUBFRAME_LE` (see
-[20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+[20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 No own `asound.conf` is needed for it. Two catches:
 
 - The softvol control only exists once the device has been opened. At boot
@@ -1175,7 +1268,7 @@ up to 31 % are the speech synthesis), ffmpeg 6.9 % (5.7–8.6 %), 31–39 °C,
 breaks off, because pause is silence inside the running AC-3 stream. That
 fits the finding that the pop comes from the Waveshare panel losing the HDMI
 carrier, not from the Pi
-([20 – Media Backend Plan](20-media-backend-plan.md#der-plopp-kommt-von-der-hdmi-senke-nicht-aus-dem-backend)).
+([20 – Media Backend Plan](20-media-backend-plan.md#the-pop-comes-from-the-hdmi-sink-not-from-the-backend)).
 
 On jeep-pi the panel runs with an EDID override that joins the 1024×600
 timings of the 7H to the audio block of the splitter
@@ -1196,120 +1289,19 @@ advance notice where the lanes are clear; `[voice] lane_hints` (default
 from the next route. Details, the flow and the
 measurements: [26 – Spoken Turn Announcements](26-turn-announcements.md).
 
-#### Updates on request from GitHub releases
+#### Music from the phone (Bluetooth)
 
-Since #148 (from 0.25.0) the device can update itself from the GitHub
-releases of `DerKleinePunk/carnine2`, **only on request** and never while
-driving. The decision, the keys and what was left out: ADR-027. Map data
-stays with `carnine-install-maps`; kernel, overlays and `config.txt` come
-with apt or a new image.
-
-**What a release carries:** `carnine-backend.deb` and `carnine-frontend.deb`,
-`carnine-valhalla.deb` and `carnine-voice.deb` only when they changed, the
-SBOMs, `SHA256SUMS` and `SHA256SUMS.minisig`. The device downloads only
-`SHA256SUMS`, its signature and the packages listed there. How a release is
-made and signed: "Signed release for the update on the device" in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
-
-**Configuration** (`[update]`, off without the section). The image switches
-it on from 0.25.0, the version of the first signed release (Michael,
-2026-12-01); images before that and devices updated by hand need the
-section:
-
-```toml
-# /etc/carnine/config.d/<name>.toml
-[update]
-enabled = true
-# source = "https://api.github.com/repos/DerKleinePunk/carnine2/releases/latest"
-# keys_dir = "/usr/share/carnine/update-keys"
-# cache_dir = "/var/cache/carnine/update"
-# keep_versions = 2      # releases kept in the cache, the installed one included
-```
-
-`source` may be plain `http://` for a test server: the signature decides
-what is installed, not the transport. `keys_dir` is used only by the
-backend's check; the root helper below always reads the fixed
-`/usr/share/carnine/update-keys`, since `config.d` is writable by `carnine`.
-
-**Flow:**
-
-1. **Check:** once, 60 s after the backend started (time for WLAN or the
-   phone's hotspot), and on `CheckForUpdate`. It asks GitHub's API for the
-   newest release (no token; GitHub allows 60 requests an hour, so never
-   more often). Only a plain `X.Y.Z` that is newer than the running backend
-   counts; an older or the same release is never offered. Without a network
-   the state is "unavailable" with the reason "no network", quietly, not as
-   an error in the log. A certificate that looks expired or not yet
-   valid is reported as "clock wrong" (see "Clock without network").
-2. **Download** (`DownloadUpdate`): into
-   `/var/cache/carnine/update/<version>.partial/`, then the signature check:
-   `SHA256SUMS.minisig` must be valid for the main or the emergency key, its
-   trusted comment must be `carnine2 <version>` of this very release, and
-   every package must match its line. Only then the folder becomes
-   `<version>/`, so a folder named like a version is always complete.
-   Progress comes about every 256 KiB. After a download the cache keeps the
-   installed release and the newest others up to `keep_versions` and
-   removes the rest and any unfinished download.
-3. **Install** (`InstallUpdate`): refused while the GPS receiver reports a
-   valid fix faster than 1.5 m/s (the trade fair tour does not count; without
-   a fix it is allowed, the UI is to ask first, #20). The backend puts the
-   power supply into service mode, so its watchdog does not cut the Pi while
-   the backend is replaced, and starts `carnine-update@<version>.service`.
-   That unit runs `carnine-backend update-install <version>` as root. It
-   copies list, signature and packages into its own folder
-   `/var/lib/carnine-update/staging/`, checks the **copies** again and runs
-   `apt-get install --allow-downgrades -o Dpkg::Options::=--force-confold`
-   on them (local changes to configuration files stay; missing dependencies
-   may come from the network). Then it restarts `carnine-frontend.service`,
-   which its package does not do itself. Progress and result go to
-   `/var/lib/carnine-update/status.json`; the new backend reads it after its
-   restart, reports "installed" or "failed" (with the end of apt's output)
-   and leaves service mode. An install that reports nothing for 30 minutes
-   counts as failed. On ignition off the backend waits up to 11 s for a
-   running install to finish and only then shuts down (the power supply cuts
-   the power hard 15 s after ignition off, also in service mode). The
-   install takes about 10 s. One that takes longer is cut off, and dpkg can
-   stay half done; the next start does not repair that by itself, it needs
-   `sudo dpkg --configure -a` by hand (known limit).
-4. **Going back:** `InstallUpdate` with a version from `cached_versions`
-   installs an older release from the cache, checked the same way. GitHub is
-   never asked for an older one.
-   An image of a signed release brings that release in its cache, so a
-   device can go back to it before its first update: the image build gets
-   the downloaded release (`-t update_release:<folder>`), stops unless it is
-   exactly the release the image was built from (same version, same package
-   files), copies the listed files to `/var/cache/carnine/update/X.Y.Z/` and
-   checks the signature there with `carnine-backend update-verify X.Y.Z`
-   ([resources/debos/README.md](../resources/debos/README.md)). Test images
-   and images without that option start with an empty cache.
-
-**Rights:** the backend runs as `carnine` and may not run apt. The polkit
-rule `/usr/share/polkit-1/rules.d/60-carnine-update.rules` allows it exactly
-one thing: `start` of `carnine-update@X.Y.Z.service` with a plain version.
-systemd makes `/var/cache/carnine` for the backend (`CacheDirectory=` in its
-unit).
-
-**Keys:** the backend package installs the two public minisign keys:
-`carnine-main.pub` (key ID 90BC623BFA2899BB, signs every release) and
-`carnine-emergency.pub` (5724A787B9B67B0D, only when the main key is lost or
-leaked). The secret keys are only with Michael, never in the repository, an
-issue or a release.
-
-**Try it by hand:** `media_grpc_client` (backend examples) has
-`update-status`, `update-stream`, `update-check`, `update-download` and
-`update-install [version]`.
-
-**While installing** the backend restarts (music that plays stops and comes
-back paused) and so does the frontend.
-
-**Verified** on carnine-pc (2026-12-01, test keys and a test server on the
-Pi): check, download and install of two test releases, back to the first
-from the cache (9–11 s each in the root helper); service mode on during the
-install and off afterwards; a package changed in the cache refused by the
-backend and by the root helper; polkit refused everything for `carnine`
-except `start carnine-update@X.Y.Z`. Ignition off during an install: the
-backend waited 3.8 s for it, then shut down; after the restart the install
-was "installed" and `dpkg --audit` empty.
+Since 0.24.0 (#225) the image installs `bluez-alsa-utils`,
+`libasound2-plugin-bluez` and `firmware-realtek` and sets up bluetoothd and
+bluealsa with `resources/debos/carnine-bluetooth.sh` (checked during the
+build): pairable only in a window the backend opens, by code comparison,
+Secure Connections on (not `only`, with it a new phone hung at "pairing",
+#327; a test Pi set up before needs a reboot after the change), bluealsa
+as `a2dp-sink` only, `bluealsa-aplay` masked, Bluetooth unblocked in
+rfkill at boot. The backend wants `bluetooth.service` but runs without it.
+`[bluetooth]` is off by default; the switch in the settings is saved in the
+media database (schema 18). Details, the rules and the
+command-line client: [28 – Music from the Phone](28-music-from-phone.md).
 
 #### Operating System
 - **OS**: Debian trixie (arm64) with the Raspberry Pi kernel and firmware from
@@ -1390,8 +1382,9 @@ The Debian packages pull in everything they need; the image installs them:
 - **Frontend** (`src/frontend/debian/control`): `libdrm2`, `libgbm1`,
   `libegl1`, `libgles2`, `libinput10`, `libxkbcommon0`, `libudev1`,
   `libsystemd0`, `libseat1`, `libdisplay-info2`, `seatd`, `libatomic1`,
-  `fontconfig`, `fonts-liberation`. The frontend unit wants `seatd.service`;
-  `drm-kms-egl` hangs silently on `libseat` without it
+  `fontconfig`, `fonts-liberation`, `libjpeg62-turbo`, `libglib2.0-0t64`
+  (since #269, for the GObject layer of MapLibre Native). The frontend unit
+  wants `seatd.service`; `drm-kms-egl` hangs silently on `libseat` without it
 - **Map and routing**: `carnine-valhalla.deb` (`resources/valhalla/`)
 
 ### Workstation (x86_64 Linux)
@@ -1440,7 +1433,10 @@ The Debian packages pull in everything they need; the image installs them:
 
   It worked if the build finishes and the bundle's `lib/` holds
   `libapp.so`, `libflutter_engine.so`, `libihs_shared.so.1`,
-  `libsqlite3.so` (ARM aarch64) and `libvideo_grabber_view.so`.
+  `libsqlite3.so` (ARM aarch64) and `libvideo_grabber_view.so`; with the
+  MapLibre map also `libmaplibre_view.so`, `libmaplibre-native-c.so` and
+  `libmaplibre-native-ffi-gobject-0.so.0`, and the bundle has `glyphs/`
+  (see 3.3).
 - An emb workspace with the Flutter SDK emb pins and an
   [ivi-homescreen](https://github.com/toyota-connected/ivi-homescreen) checkout
   (see 3.3); the Flutter SDK on `PATH` is not used for Pi builds (ADR-020)
@@ -1596,6 +1592,18 @@ years on request to software@carnine.de. Next to it,
 `source-packages.txt` lists every source package of the image with its
 version, read from the image's dpkg database after the last install.
 
+The backend hands these texts to the user interface:
+`SystemService.GetLicenses` reads a fixed list below `/usr/share/doc`
+(`src/backend/src/licenses.rs`) in this order: source offer, backend
+`copyright`, Rust crates, frontend `copyright`, ivi-homescreen, MapLibre
+(`maplibre-licenses.txt`, see 3.3; #312), Valhalla, voice. A file that is
+not installed is left out (in the WSL the list may be empty), one above
+4 MB or unreadable is left out with a warning. Titles are German. `media_grpc_client <endpoint> licenses [full]` lists them (with
+`full` the texts too). The frontend shows them under Settings → System →
+**Lizenzen** (#123 point 4, 0.24.0), followed by its own Flutter and Dart
+licences, which it always has; known titles are translated, the texts stay
+as they are. User manual: [Optionen, Lizenzen](bedienung/optionen.md#lizenzen).
+
 Every package carries `DEBIAN/md5sums` (`resources/tools/deb/md5sums.sh`;
 the backend is repacked after `cargo deb`, which writes none; conffiles stay
 out), so `dpkg -V <package>` on a device shows a changed file.
@@ -1670,7 +1678,7 @@ the steps are listed for provisioning a new build host.
    it in (`-D BUILD_ACCESSIBILITY=ON -D BUILD_MCP=ON` besides
    `DISABLE_PLUGINS`) and marks the frontend version with `+mcp`, for
    example `0.19.1+git20261017062742.7255dd5cdd14+mcp`, so `dpkg -l` and the version line
-   under Options → System show what is installed. The default `0` leaves it
+   under Settings → System show what is installed. The default `0` leaves it
    out: **customer packages never carry MCP.**
    - `emb.lock` pins the build inputs, the defines among them. The MCP build
      therefore keeps its own lock, `emb.lock.mcp` next to it (pinned on its
@@ -1695,12 +1703,81 @@ the steps are listed for provisioning a new build host.
      customer build without it. Without `BUILD_MCP` the flag does nothing
      but still logs `MCP Surface: … true`.
 
+   **MapLibre map** (#269, merge 833b004): `local_map` 0.13 can draw the map
+   with MapLibre Native through the platform view of the package
+   `ihs_maplibre_view` (v0.1.0). Like `video_grabber`, emb leaves that
+   plugin out of the bundle, so `build_pi.sh` stages it with
+   `src/frontend/maplibre/stage-maplibre.sh`, **only when the frontend's
+   dependencies contain `ihs_maplibre_view`**; otherwise it builds as before
+   and removes MapLibre files left in the bundle by an earlier build.
+   - The script builds the plugin from a copy of the package (the pub cache
+     stays untouched) against the same shell build as the bundle, with the
+     emb toolchain for arm64.
+   - The plugin's own `tools/fetch_maplibre.sh` fetches the pinned MapLibre
+     Native libraries (SHA-256 checked); all three go into the bundle's
+     `lib/`.
+   - The glyphs for the map labels: only `Open Sans Regular` from
+     openmaptiles/fonts v2.0 (SHA-256 pinned, 256 ranges, 0.4 MB, Apache
+     2.0), into the bundle's `glyphs/`. Downloads are kept in
+     `build/maplibre-pi` and reused.
+   - The licence texts of everything it adds go into the package as
+     `/usr/share/doc/carnine-frontend/maplibre-licenses.txt`.
+   - `build_pi.sh` stops when `libmaplibre_view.so` is missing or not arm64,
+     or when the package lacks the libraries or the glyphs. The log is
+     `pi-<time>-maplibre.log`.
+
 3. **Install** the resulting `resources/debos/carnine-frontend.deb` with
    `./deploy_pi.sh`. The package installs the bundle to
    `/opt/carnine/frontend`; `/usr/bin/carnine-frontend` starts
    `homescreen -b /opt/carnine/frontend -f -c` (`-c`: touch only, no
    pointer). `CARNINE_HOMESCREEN_ARGS` in a systemd drop-in adds further
    embedder flags without a rebuild, for example `-d --drm-pipeline-depth 2`.
+   When the bundle has `glyphs/`, the start script exports
+   `CARNINE_MAP_GLYPHS=file:///opt/carnine/frontend/glyphs/{fontstack}/{range}.pbf`
+   unless a drop-in already sets it. Which renderer draws the map is
+   `CARNINE_MAP_RENDERER` (frontend since #270, `local_map` 0.13.1 since
+   #278): `flutterMap` (the default), `maplibre` or `auto`,
+   case-insensitive; any other value keeps flutter_map. With `maplibre` or
+   `auto`, `local_map` falls back to flutter_map by itself where the
+   MapLibre view cannot run, and logs why, for both values:
+   - When the MapLibre libraries are missing, once:
+     `[local_map] MapLibre requested (<value>) but libmaplibre_view.so could
+     not be loaded, using flutter_map`. The plugin adds
+     `Failed to load dynamic library …` (with 0.13.0 that line was the only
+     hint).
+   - When the view fails only while being created (a shell without platform
+     views, a style that does not load):
+     `[local_map] MapLibre failed, falling back to flutter_map: <reason>`.
+
+   With 0.13.1 the vehicle glides with the camera to the next fix, as with
+   flutter_map, instead of jumping ahead of its place, and following does
+   not pull the camera away while a finger is on the map.
+
+   Until the switch in the settings exists (#261), a drop-in sets it:
+
+   ```ini
+   # /etc/systemd/system/carnine-frontend.service.d/maplibre.conf
+   [Service]
+   Environment=CARNINE_MAP_RENDERER=maplibre
+   ```
+
+   Without the setting nothing changes; to switch back, remove the drop-in
+   (or rename it), run `systemctl daemon-reload` and restart the frontend.
+
+   Tested on jeep-pi (Pi 4) on 2026-12-02 with the frontend of c3260f3,
+   besides the WSL (3.4):
+   - Labels from the bundled glyphs, route, arrow, follow mode and
+     heading-up, attribution: as with flutter_map.
+   - 15 rounds map → media → camera (the camera is a second platform view):
+     same process, no crash, the map is back at once. Memory over these
+     rounds +25 MB with MapLibre, +53 MB with flutter_map.
+   - One hour map ↔ media (442 rounds): memory flat between 236 and 248 MB,
+     open files constant. The rise in the first ~50 changes is caches
+     filling up, not a leak.
+   - Without the libraries the frontend falls back to flutter_map and keeps
+     drawing; with no drop-in it stays on flutter_map as before.
+
+   Since then jeep-pi runs with MapLibre in daily use.
 
 4. **Stop it by hand** with `pkill -x homescreen`. `pkill -f homescreen`
    also matches the SSH command line that runs it.
@@ -1727,7 +1804,11 @@ What the script does:
    `build/emb-app-local/carnine_frontend` and runs
    `emb cross . --build --backend wayland-egl --app <copy> --mode debug -D DISABLE_PLUGINS=ON`
    in the ivi-homescreen checkout. Without `--target`, emb builds for the host.
-   The first build takes about a minute.
+   The first build takes about a minute. When the frontend's dependencies
+   contain `ihs_maplibre_view` (the MapLibre map, see 3.3), the shell is
+   built with `-D BUILD_COMPOSITOR=ON` as well, because WSLg shows platform
+   views only that way, and `stage-maplibre.sh` puts the x64 plugin,
+   libraries and glyphs into the bundle (downloads in `build/maplibre-wsl`).
 2. Builds the backend with `cargo build` and writes a configuration to
    `build/wsl-dev/config.toml`. The script regenerates it on every start, so
    change the script instead of the file. The database, covers, logs and
@@ -1739,7 +1820,8 @@ What the script does:
 4. Tunnels the Pi's Valhalla to `127.0.0.1:8002`, because there is no local
    routing service. Without the Pi, the map still renders but shows no route.
 5. Starts `homescreen -b <bundle> -w 1024 --height 600` with
-   `CARNINE_EMBEDDED=1`, the socket from step 2 and the map tiles.
+   `CARNINE_EMBEDDED=1`, the socket from step 2, the map tiles and
+   `CARNINE_MAP_GLYPHS` pointing to the bundle's `glyphs/`.
 
 Overrides, each an environment variable:
 
@@ -1752,6 +1834,9 @@ Overrides, each an environment variable:
 | `CARNINE_REPLAY_FILE` | the tour shipped with the resolved `local_map` revision | NMEA replay for the own position |
 | `CARNINE_WSL_MEDIA` | `build/wsl-dev/media` | Music folder; for example `/mnt/c/Users/<user>/Music` |
 | `CARNINE_VALHALLA_TUNNEL` | `pi@192.168.2.51` | SSH target for the Valhalla tunnel; empty disables it |
+| `CARNINE_WSL_SOCKET` | `build/wsl-dev/carnine.sock` | Backend socket; set it to a path on a Linux file system (for example `/tmp/carnine-wsl.sock`) when the repository lies on a Windows drive (`/mnt/c`, `/mnt/d`), which cannot hold a Unix socket. Without it the backend does not start there |
+| `CARNINE_MAP_GLYPHS` | the bundle's `glyphs/` | Glyph URL for the MapLibre map, `{fontstack}` and `{range}` as placeholders |
+| `CARNINE_MAP_RENDERER` | unset (flutter_map) | `maplibre` draws the map with MapLibre (see 3.3) |
 
 Known differences from the Pi:
 
@@ -1765,6 +1850,107 @@ Known differences from the Pi:
   PulseAudio. The volume backend reports `pactl`.
 - The frontend logs `NOTIFY_SOCKET is not set` because systemd does not start
   it here. This is harmless.
+
+### 3.5 Run on a Linux Desktop (Debian 13, GTK window)
+
+`./run_linux.sh` builds and runs CarNine on an x86_64 desktop with Debian 13
+(trixie): the backend natively, the frontend as a normal GTK window of
+1024x600 (window_manager keeps it at that size). It needs neither the emb
+workspace nor ivi-homescreen nor root; nothing is installed and no service is
+set up.
+
+```bash
+./run_linux.sh             # check the tools, build what changed, start both
+./run_linux.sh --no-build  # start the last build again
+./run_linux.sh --check     # only check the tools
+```
+
+Closing the window or Ctrl+C in the terminal stops the frontend and the
+backend.
+
+**What it needs once:**
+
+```bash
+sudo apt install build-essential clang cmake ninja-build pkg-config \
+  libgtk-3-dev liblzma-dev libasound2-dev protobuf-compiler ffmpeg \
+  alsa-utils pulseaudio-utils psmisc rsync git curl unzip xz-utils
+curl -sSf https://sh.rustup.rs | sh              # Rust >= 1.88; trixie's 1.85 is too old
+git clone -b 3.47.5 https://github.com/flutter/flutter.git ~/flutter
+export PATH="$HOME/flutter/bin:$PATH"            # Dart >= 3.12.2
+```
+
+`--check` (and every build) names what is missing and prints the apt line
+above when packages are missing.
+
+Measured in a fresh `debian:trixie` (04.12.2026): rustup and cargo 0.8 GB,
+Flutter 1.2 GB, pub cache 0.4 GB, backend `target/` 0.65 GB,
+`build/linux-dev/` 0.2 GB, about 3.3 GB in the home directory together, plus
+the apt packages and the map data. The map folder has to be writable: the
+backend builds the place search's word index (`*_names.words.fst`) beside the
+names database on the first start.
+
+What the script does:
+
+1. Builds the backend with `cargo build --release --jobs 2`
+   (`CARNINE_BUILD_JOBS` changes the 2; few jobs spare the memory of small
+   machines).
+2. Copies `src/frontend` to `build/linux-dev/frontend`, adds the GTK runner
+   there with `flutter create --platforms=linux` (only the first time; the
+   repository has no `linux/` folder and gets none) and runs
+   `flutter build linux --release`. The protobuf stubs in `lib/` are used as
+   they are, so `protoc-gen-dart` is not needed.
+3. Writes `build/linux-dev/config.toml` anew on every start: socket,
+   database, covers, logs and volume state all in `build/linux-dev/`, voice
+   output off, the demo controls of the "Controls" page. Own settings go into
+   `build/linux-dev/config.d/*.toml`, which the script does not touch.
+4. Starts the backend, waits for its socket and starts the frontend with
+   `CARNINE_SOCKET_PATH`, `CARNINE_MAP_TILES` and `CARNINE_LOG_PATH`.
+
+Overrides, each an environment variable:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CARNINE_MAPS_DIR` | `~/carnine-maps` | Folder with the map data |
+| `CARNINE_MAP_TILES` | `map.mbtiles` in `CARNINE_MAPS_DIR`, else the first other `*.mbtiles` (never `contours.mbtiles`) | Map tiles; a name other than `map.mbtiles` becomes `map_region`. The frontend reads `contours.mbtiles` beside it by itself, so a whole unpacked map package can go into the folder |
+| `CARNINE_NAMES_DATABASE` | first `*_names.db` in `CARNINE_MAPS_DIR` | Place search index |
+| `CARNINE_MEDIA_DIR` | `~/Musik`, else `build/linux-dev/media` with the test MP3 | Music folder |
+| `CARNINE_REPLAY_FILE` | `GPS-Adnan-Tour.txt` in `CARNINE_MAPS_DIR`, else the tour shipped with the resolved `local_map` revision | NMEA replay for the own position; without it there is none |
+| `CARNINE_BUILD_JOBS` | `2` | Parallel compile jobs of the backend |
+
+What is missing compared with the car:
+
+- **Routing:** there is no Valhalla for x86_64 Debian, so the map shows no
+  route and destination guidance does not start. The replay tour still moves
+  the own position, but its line is not drawn: map-matching it needs Valhalla,
+  so the backend logs `replay route failed … Valhalla unreachable` now and
+  then, which is expected here.
+- **MapLibre:** it is a platform view of ivi-homescreen; the map is
+  flutter_map. Likewise the reversing camera.
+- **Spoken announcements, GPS mouse, power supply, Bluetooth:** not
+  configured.
+- **Music library:** the script sets `rescan_on_start = true`, so the backend
+  reads the music folder once in the background at every start (#286); the
+  log says `media scan at start finished` with the number imported. Music
+  added while it runs needs "Rescan" on the media page. The image keeps
+  `rescan_on_start = false`: in the car the library stays in the database and
+  a USB import reads it in.
+- **Volume:** the backend tries `amixer` on the `PCM` control first and falls
+  back to `pactl`. A sound card whose mixer calls it differently is set with
+  `mixer_control` in a drop-in (see [Audio output](#audio-output)).
+
+**Tested in CI:** the workflow `run_linux.sh (Debian 13)`
+(`.github/workflows/run-linux.yml`) does what a new user does on a fresh
+`debian:trixie`: `--check` on the bare system must fail and print the apt
+line, then the script's own apt line, rustup and Flutter 3.47.5, `--check`
+again, and `resources/tools/run-linux/run-linux-smoke.sh` under Xvfb. The
+smoke test builds and starts (first frame of the frontend, start scan imports
+the sample song), checks that a second start is refused, stops with Ctrl+C,
+starts with `--no-build` and closes the frontend; after each stop nothing may
+keep running. It runs without a map folder, so the map path of the script
+(missing data only warns) is covered too. The workflow runs only when
+`run_linux.sh`, the smoke test, the backend, the frontend or `VERSION`
+change, because the two release builds make it the slowest job. The smoke
+test also runs on a real desktop (it needs `DISPLAY`).
 
 ---
 

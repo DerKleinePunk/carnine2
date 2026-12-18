@@ -252,6 +252,92 @@ mod tests {
         assert_eq!(lane_hint(&lanes, "fr-FR"), None);
     }
 
+    /// One inner lane on a wide road: counted from the nearer edge, words up
+    /// to the sixth, digits after that.
+    #[test]
+    fn inner_lanes_on_wide_roads_are_counted_from_the_nearer_edge() {
+        // Active at `index` of `total` lanes.
+        let one = |index: usize, total: usize| {
+            let mut pattern = vec!['-'; total];
+            pattern[index] = 'a';
+            pattern.into_iter().collect::<String>()
+        };
+        let cases = [
+            (
+                one(2, 13),
+                "Die dritte Spur von links benutzen.",
+                "Use the third lane from the left.",
+            ),
+            (
+                one(3, 13),
+                "Die vierte Spur von links benutzen.",
+                "Use the fourth lane from the left.",
+            ),
+            (
+                one(4, 13),
+                "Die fünfte Spur von links benutzen.",
+                "Use the fifth lane from the left.",
+            ),
+            (
+                one(5, 13),
+                "Die sechste Spur von links benutzen.",
+                "Use the sixth lane from the left.",
+            ),
+            (
+                one(6, 14),
+                "Die 7. Spur von links benutzen.",
+                "Use the 7th lane from the left.",
+            ),
+            (
+                one(10, 13),
+                "Die dritte Spur von rechts benutzen.",
+                "Use the third lane from the right.",
+            ),
+            (
+                one(1, 4),
+                "Die zweite Spur von links benutzen.",
+                "Use the second lane from the left.",
+            ),
+            (
+                one(2, 4),
+                "Die zweite Spur von rechts benutzen.",
+                "Use the second lane from the right.",
+            ),
+        ];
+        for (pattern, german, english) in cases {
+            assert_eq!(
+                lane_hint(&lanes(&pattern), "de").as_deref(),
+                Some(german),
+                "{pattern}"
+            );
+            assert_eq!(
+                lane_hint(&lanes(&pattern), "en").as_deref(),
+                Some(english),
+                "{pattern}"
+            );
+        }
+    }
+
+    /// More lanes at an edge than there are number words: the count in
+    /// digits.
+    #[test]
+    fn more_edge_lanes_than_number_words_are_given_in_digits() {
+        let twelve = format!("-{}", "a".repeat(12));
+        let thirteen = format!("-{}", "a".repeat(13));
+        assert_eq!(
+            hint(&twelve).as_deref(),
+            Some("Die rechten zwölf Spuren benutzen.")
+        );
+        assert_eq!(
+            hint(&thirteen).as_deref(),
+            Some("Die rechten 13 Spuren benutzen.")
+        );
+        assert_eq!(
+            lane_hint(&lanes(&thirteen), "en").as_deref(),
+            Some("Use the right 13 lanes.")
+        );
+    }
+
     #[test]
     fn the_hint_follows_the_advance_notice() {
         let mut maneuver = Maneuver {

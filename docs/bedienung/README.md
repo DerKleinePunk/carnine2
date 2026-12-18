@@ -1,6 +1,6 @@
 # Bedienungsanleitung carnine2
 
-**Diese Anleitung gilt ab CarNine 0.23.0.**
+**Diese Anleitung gilt ab CarNine 0.24.0.**
 
 Für alle, die carnine2 bedienen, testen oder einrichten. Beschreibt, was man
 auf dem Bildschirm sieht und was jedes Bedienelement tut. Die hinteren
@@ -35,9 +35,11 @@ Die Kapitel 2 bis 6 folgen dem Seitenmenü von oben nach unten.
     Gerätenamen ändern, WLAN einrichten, Kartendaten installieren
 13. [Befehle auf dem Gerät](befehle.md) – alle Befehle, die das Image
     mitbringt, und was von selbst läuft
-14. [Lizenzen](lizenzen.md) – wo die Lizenztexte auf dem Gerät liegen und
+14. [Am Linux-PC ausprobieren](linux-pc.md) – CarNine ohne Gerät in einem
+    Fenster auf Debian 13, mit `run_linux.sh`
+15. [Lizenzen](lizenzen.md) – wo die Lizenztexte auf dem Gerät liegen und
     wie man den Quellcode bekommt
-15. [Begriffe](begriffe.md) – Fachwörter aus dieser Anleitung kurz erklärt
+16. [Begriffe](begriffe.md) – Fachwörter aus dieser Anleitung kurz erklärt
 
 ## Die häufigsten Abläufe
 
@@ -85,7 +87,9 @@ Oben das Logo „CarNine / V8-ACTIVE“ (ohne Funktion), darunter die Seiten:
 
 Drei kleine Symbole (Mobilfunk, Akku, Sonne) und die Uhr. Die drei Symbole
 sind Attrappen ohne Datenquelle (#34). Die Uhr springt genau zum
-Minutenwechsel um. Nichts davon ist antippbar.
+Minutenwechsel um. Nichts davon ist antippbar. Auf der Seite **Start** fehlt
+die Uhr in der Kopfleiste, weil die Startseite sie selbst groß zeigt; die
+Symbole rücken dort an den rechten Rand (#266).
 
 Nur auf einem Gerät mit Netzteil-Modul im Auto
 ([docs/23](../23-power-supply.md)) steht vor der Uhr zusätzlich das Netzteil:
@@ -127,7 +131,8 @@ das Backend nicht, bleibt sie ohne Meldung auf **Start** (#52).
 
 Oben stehen die Uhrzeit groß und rechts daneben das Datum, ausgeschrieben und in
 der Sprache der Oberfläche („Mittwoch, 14. Oktober 2026“). Die Uhrzeit springt
-zum Minutenwechsel um, wie die in der Kopfleiste. Darunter vier Kacheln:
+zum Minutenwechsel um. Die Kopfleiste zeigt hier keine zweite Uhr. Darunter
+vier Kacheln:
 
 | Kachel | Zeigt | Antippen |
 |---|---|---|
@@ -139,7 +144,8 @@ zum Minutenwechsel um, wie die in der Kopfleiste. Darunter vier Kacheln:
 **Navigation.** Mit Route zeigt die Kachel dasselbe wie die Karte: links den
 Pfeil der nächsten Abbiegung, daneben die Entfernung bis dorthin und die
 Straße (hat die Straße keinen Namen, die Anweisung), darunter **ANKUNFT**
-(Uhrzeit, nach Mitternacht „ANKUNFT MORGEN“) und **DISTANZ** (Rest der Strecke).
+(Uhrzeit, nach Mitternacht „ANKUNFT MORGEN“; mit Verkehrsmeldungen samt
+Stau, darunter z. B. „+12 min Stau“) und **DISTANZ** (Rest der Strecke).
 Nach der letzten Abbiegung zeigt sie die Zielflagge, die Entfernung bis zum
 Ziel und die Anweisung, z. B. „Ziel erreicht.“
 Verlässt das Auto die Route, steht an Stelle der Abbiegung „Route wird neu
@@ -160,7 +166,12 @@ Oben rechts in der Kachel zeigt ein Punkt, ob das Auto weiß, wo es ist:
 Fortschrittsbalken (nur Anzeige, zum Springen dient der Player) und die Knöpfe
 **Vorheriger Titel**, **Wiedergabe/Pause** und **Nächster Titel**. Die Knöpfe
 wirken wie im Player; ein Tipp daneben öffnet **Medien**. Läuft nichts, steht
-„Keine Wiedergabe“ und „Medien öffnen“, die drei Knöpfe sind grau.
+„Keine Wiedergabe“ und „Medien öffnen“; **Vorheriger** und **Nächster Titel**
+sind grau, **Wiedergabe** fragt das Backend und sagt sonst kurz „Nichts zum
+Abspielen …“ (#252). Spielt ein verbundenes Handy (#284), zeigt die Kachel
+statt des Covers ein Bluetooth-Symbol, Titel und Interpret vom Handy (ohne
+Interpret „Handy (&lt;Name&gt;)“), und die Knöpfe steuern das Handy. Wird es
+getrennt, steht sofort wieder die eigene Musik da.
 
 **Schnellschalter.** Die Kachel zeigt bis zu vier Schalter in der Reihenfolge
 der Seite Technik, Regler überspringt sie. Die Schalter sehen aus und wirken

@@ -83,6 +83,11 @@ class DashboardController extends ChangeNotifier {
   int get selectedIndex => _selectedIndex;
   DashboardNavItem get selectedItem => navItems[_selectedIndex];
 
+  /// The top bar shows the time, except on the start page with its own
+  /// large clock (#266).
+  bool get showsTopBarClock =>
+      selectedItem.destination != DashboardDestination.home;
+
   /// Set by a page with unsaved work while it is shown (#207).
   PageGuard? pageGuard;
 

@@ -77,6 +77,68 @@ void main() {
     });
   });
 
+  group('lane hints (#256)', () {
+    test('are saved at once, and off is kept', () async {
+      final store = FakeAnnouncementSettingsStore();
+      final controller = _controller(store);
+      await controller.load();
+      expect(controller.laneHints, isTrue, reason: 'on until switched off');
+
+      await controller.setLaneHints(enabled: false);
+
+      expect(store.saves, ['laneHints=false']);
+      expect(controller.laneHints, isFalse);
+    });
+
+    test('cannot be changed while the announcements are off', () async {
+      final store = FakeAnnouncementSettingsStore(
+        settings: const AnnouncementSettings(
+          available: true,
+          enabled: false,
+          volumePercent: 100,
+          musicUnderPercent: 30,
+        ),
+      );
+      final controller = _controller(store);
+      await controller.load();
+
+      expect(controller.canSetLaneHints, isFalse);
+      await controller.setLaneHints(enabled: false);
+
+      expect(store.saves, isEmpty);
+      expect(controller.laneHints, isTrue, reason: 'the choice is kept');
+    });
+
+    test('nor without a voice', () async {
+      final store = FakeAnnouncementSettingsStore(
+        settings: const AnnouncementSettings(
+          available: false,
+          enabled: true,
+          volumePercent: 100,
+          musicUnderPercent: 30,
+        ),
+      );
+      final controller = _controller(store);
+      await controller.load();
+
+      expect(controller.canSetLaneHints, isFalse);
+      await controller.setLaneHints(enabled: false);
+      expect(store.saves, isEmpty);
+    });
+
+    test('a failed save stays as the backend has it and says so', () async {
+      final store = FakeAnnouncementSettingsStore()
+        ..saveError = StateError('down');
+      final controller = _controller(store);
+      await controller.load();
+
+      await controller.setLaneHints(enabled: false);
+
+      expect(controller.laneHints, isTrue);
+      expect(controller.errorKey, AppTextKey.mediaCommandFailed);
+    });
+  });
+
   group('a slider', () {
     test('shows what is dragged at once and sends it when let go', () async {
       final store = FakeAnnouncementSettingsStore();
@@ -276,6 +338,13 @@ void main() {
       expect(settings.volumePercent, 80);
       expect(settings.musicUnderPercent, 0);
       expect(settings.voice, 'thorsten-low');
+      expect(settings.laneHints, isFalse);
+      expect(
+        CarnineGrpcService.announcementSettingsFrom(
+          pb.VoiceSettings(laneHints: true),
+        ).laneHints,
+        isTrue,
+      );
     });
 
     test('a request carries only what is given', () {
@@ -287,6 +356,16 @@ void main() {
       expect(request.musicUnderPercent, 0);
       expect(request.hasEnabled(), isFalse);
       expect(request.hasVolumePercent(), isFalse);
+      expect(request.hasLaneHints(), isFalse);
+    });
+
+    test('lane hints off is a value, not "unset"', () {
+      final request = CarnineGrpcService.announcementRequestFrom(
+        laneHints: false,
+      );
+
+      expect(request.hasLaneHints(), isTrue);
+      expect(request.laneHints, isFalse);
     });
 
     test('off and 0 are values, not "unset"', () {

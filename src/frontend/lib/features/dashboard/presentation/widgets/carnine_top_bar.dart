@@ -7,10 +7,22 @@ import 'package:flutter/material.dart';
 
 /// Compact top bar with system indicators and the time of day.
 class CarnineTopBar extends StatelessWidget {
-  const CarnineTopBar({this.powerSupply = PowerSupplyStatus.none, super.key});
+  const CarnineTopBar({
+    this.powerSupply = PowerSupplyStatus.none,
+    this.showClock = true,
+    this.connectedPhone = '',
+    super.key,
+  });
 
   /// Shown only on a device with a car power supply.
   final PowerSupplyStatus powerSupply;
+
+  /// Off on the start page, which shows the time large itself (#266); the
+  /// icons then move up to the right edge.
+  final bool showClock;
+
+  /// The phone connected over Bluetooth (#284); empty without one.
+  final String connectedPhone;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +36,18 @@ class CarnineTopBar extends StatelessWidget {
             const _StatusIcon(icon: Icons.signal_cellular_4_bar),
             const _StatusIcon(icon: Icons.battery_full),
             const _StatusIcon(icon: Icons.light_mode),
+            if (connectedPhone.isNotEmpty)
+              Semantics(
+                key: const ValueKey('top-bar-phone'),
+                label: AppLocalizations.of(
+                  context,
+                ).bluetoothConnectedTo(connectedPhone),
+                excludeSemantics: true,
+                child: const _StatusIcon(icon: Icons.bluetooth_connected),
+              ),
             if (powerSupply.configured)
               PowerSupplyIndicator(status: powerSupply),
-            const _Divider(),
-            const TopBarClock(),
+            if (showClock) ...[const _Divider(), const TopBarClock()],
           ],
         ),
       ),

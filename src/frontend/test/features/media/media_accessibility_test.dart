@@ -110,11 +110,11 @@ void main() {
       final titleText = tester.widget<Text>(
         find.descendant(
           of: find.byType(TrackInfo),
-          matching: find.text(_trackLongTitle.title.toUpperCase()),
+          matching: find.text(_trackLongTitle.title),
         ),
       );
       expect(titleText.maxLines, 1);
-      expect(titleText.data, _trackLongTitle.title.toUpperCase());
+      expect(titleText.data, _trackLongTitle.title);
     },
   );
 

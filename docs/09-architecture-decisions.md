@@ -117,6 +117,13 @@ Use SQLite for local data storage, with synchronization logic for online reconci
 resume state, UI state and navigation state (`database.rs`, schema 6). There
 is no online reconciliation yet, since nothing is fetched from the network.
 
+**Update (December 2026):** Schema 18. Besides the above, SQLite now keeps
+the driver settings: camera (`camera_settings`), switches and sliders
+(`control_state`), Bluetooth on/off (`bluetooth_state`), voice and lane
+display (in `navigation_state`). A database newer than the backend is
+refused, so a downgrade does not touch it. Still no online reconciliation
+(see ADR-023).
+
 ---
 
 ## ADR-005: Real-time Data Streaming - gRPC Streaming for Vehicle Telemetry
@@ -209,6 +216,21 @@ Use TOML files for configuration storage. The versioned template is located at `
 - The current update service persists changes atomically and reports that a restart is required
 - The frontend remains independent of the file format and filesystem path
 - Secrets are not stored in the versioned configuration template
+
+**Update (December 2026):** The general update service is gone:
+`UpdateConfiguration` was removed on 2026-11-20 (#192), because no client used
+it and it wrote back empty the sections its message did not carry. What
+stands today:
+- TOML holds only *installation values* (set once per car). The expert page
+  changes them with `ConfigService.SaveInstallSettings` (#138): it needs the
+  exit password, checks the whole configuration with the new values, writes
+  `config.d/99-ui.toml` and keeps the previous file as `99-ui.toml.bak`. The
+  values take effect when the backend starts again; there is no hot reload.
+  A `99-ui.toml` that would not start the backend is left out at start.
+- *Driver settings* (camera, voice, controls, Bluetooth, page and language)
+  are not TOML; each service saves them in SQLite (ADR-004).
+- The exit password is written by `SystemService.SetExitPassword` to
+  `config.d/30-exit-password.toml` (Argon2id hash).
 
 ---
 
@@ -373,6 +395,11 @@ Flutter frontend must display multiple screens (navigation, media, settings, dia
 
 **Decision:**
 Use Flutter's widget composition model with a state management approach (Provider pattern or similar). Keep UI stateless where possible; manage shared state centrally.
+
+**Update (December 2026):** No state management package was adopted. Each
+feature has its own controller built on Flutter's `ChangeNotifier`
+(e.g. `player_controller.dart`, `bluetooth_controller.dart`), and the widgets
+listen to it.
 
 **Rationale:**
 - **Widget composition**: Declarative UI; changes naturally flow from state updates
@@ -655,8 +682,11 @@ rules above changed in the code:
   stop and removal and `AUDIO_DECODER_STOPPED`. Since v0.9.4 a missing output
   is a state, not an error: `AUDIO_OUTPUT_UNAVAILABLE` (a new stream starts
   with it instead of `AUDIO_READY`) until `AUDIO_OUTPUT_AVAILABLE` (#56);
-  `AUDIO_ERROR` is no longer sent. Interruption and ducking are not
-  implemented.
+  `AUDIO_ERROR` is no longer sent. *Update (December 2026):* ducking is
+  built. Turn announcements play over the music and the phone, which go down
+  meanwhile (ADR-025, docs/26); a new announcement fades out the one it
+  replaces (#234). With four channels the announcements play only in front.
+  The phone is a second, live source next to the own music (docs/28).
 - USB discovery (ADR-014), seek (#8), shuffle (#9) and a settings page exist;
   queue editing does not.
 
@@ -895,6 +925,14 @@ the one pinned in the emb workspace, not the one on `PATH`.
 - There is no rollback path any more: `main` builds with emb_cli too, and the
   flutter-pi packaging is gone.
 
+**Update (December 2026):** "No native plugin on the Pi" no longer holds.
+Embedder plugins are still disabled (`DISABLE_PLUGINS=ON`), but two platform
+views come in past emb: `video_grabber` (the reversing camera) and
+`ihs_maplibre_view` (the map drawn by MapLibre Native, #269, #270). Neither is
+an in-tree ivi-homescreen plugin, so `build_pi.sh` builds each against the
+same shell build emb used and puts it into the bundle's `lib/`. The MapLibre
+map is chosen with `CARNINE_MAP_RENDERER`; flutter_map stays the default.
+
 ---
 
 ## ADR-021: NavigationService - Routing, Position and Place Search in the Backend
@@ -936,7 +974,12 @@ Add `NavigationService` to `carnine.proto`:
   Both ask Valhalla with `turn_lanes` (#159): each `Maneuver` carries the
   lanes before it, left to right, as Valhalla's raw bit masks
   (`directions`, `valid`, `active`; lanes without arrows left out). Which
-  lane to light up is the map library's rule, not the backend's. No second
+  lane to light up is the map library's rule (`RoutingLane.fromMasks`,
+  `LaneGuidance`), not the backend's. The frontend shows the lanes only if
+  at least one lane is valid, by default in the turn card from 2 km before
+  the maneuver (`turn_by_turn_card.dart`, 0.24.0). Since #305 the driver can
+  show them large over the map instead and from 500 m or 1 km; the choice is
+  kept in `UiState` (#304, docs/06 scenario 3d point 8). No second
   request is needed; the answer only grows a little (Frankfurt-Wiesbaden:
   7 %).
 - `StreamPositions` - fixes at the source's rate (1 Hz), heading unsmoothed.
@@ -966,7 +1009,7 @@ logic to protect.
 **Rationale:**
 - The library's data models already fit; the gRPC adapters in the frontend
   stay thin and hold no logic.
-- One source of routing and position keeps voice guidance (ADR-016/017) able
+- One source of routing and position keeps voice guidance (ADR-024/025) able
   to use the same route in the backend later.
 - Map-matching the replay avoids a demo where the arrow runs beside the line.
 
@@ -979,6 +1022,13 @@ logic to protect.
   not the data: about 7.5 GB come separately through `deploy_maps.sh`
   (`resources/debos/README.md`).
 - The example client `media_grpc_client` gets a command for every new RPC.
+
+**Update (December 2026):** Map data now comes as country packages
+(`carnine-install-maps`, #184, #187, #194); routes stay inside the installed
+countries (`navigation/border.rs`). All of DACH is about 31 GB. Besides FTS5,
+the place search has a typo-tolerant word index (`navigation/word_index.rs`,
+`fst`, #172). The clock comes from GPS (`navigation/clock.rs`); a DS3231 RTC
+is optional.
 
 ---
 
@@ -1034,6 +1084,13 @@ Backend caches all necessary data locally (SQLite) and syncs with remote service
 **Implementation note (v0.9.3):** The system is fully offline today: maps
 (MBTiles, read by the frontend) and routing (local Valhalla) are on the
 device, and there is no remote service to sync with yet.
+
+**Update (December 2026):** The first connection to the internet exists:
+traffic on German motorways from the Autobahn GmbH, fetched by the frontend
+every 5 minutes, and **off by default** (opt-in,
+403a845). It is not cached and not synced; without a network the route just
+has no traffic. "Cache with sync" as decided here was never built: everything
+the car PC needs is on the device, and nothing is synced.
 
 **Rationale:**
 - **Reliability**: System works without network; critical for in-vehicle use
@@ -1298,7 +1355,7 @@ Variant B (Michael, 2026-10-06):
 - Without the package the backend runs silently; WSL and CI need nothing.
 
 **References:** [26 – Spoken Turn Announcements](26-turn-announcements.md),
-issue #110 (switch and loudness in the options)
+issue #110 (switch and loudness in the settings)
 
 ---
 
@@ -1363,97 +1420,531 @@ ADR-019; issue #37 (start under ivi-homescreen)
 
 ---
 
-## ADR-027: Updates on Request - Signed GitHub Releases, minisign, Root Helper
+ADR-027 is taken by the update mechanism on `feature/ota` and comes with
+that branch.
 
-**Status:** Accepted (signing decided 2026-10-15), implemented on
-`feature/ota` (2026-12-01, tested on carnine-pc), first in 0.25.0. The UI is
-#20.
+---
+
+## ADR-028: MapLibre Native as a Second Map Renderer, Platform Views Past emb
+
+**Status:** Accepted, implemented (#269, #270, 2026-12-02; part of 0.24.0).
+flutter_map stays the default; the switch in the settings is #261.
 
 **Context:**
-Until now a new version reached a device as Debian packages over SSH
-(`deploy_pi.sh`) or as a new SD card. A car has no laptop next to it. The
-device should learn by itself that there is a newer version and install it
-when the driver asks. Constraints: the backend runs as `carnine` without
-root (ADR-022); the car may lose power at any time; the network is a phone
-hotspot or nothing; nobody may be able to push software into the car
-without Michael's key.
+The map (local_map) draws its vector tiles with flutter_map and
+vector_map_tiles: tiles are rendered to images in Dart and turned with the
+map, in 45° steps for the labels (§8.11). local_map 0.13 can draw the same
+map with MapLibre Native instead, through the ivi-homescreen platform view
+of `ihs_maplibre_view`. Embedder plugins are disabled on the Pi
+(`DISABLE_PLUGINS=ON`, ADR-020), and that plugin is not in the
+ivi-homescreen tree, so emb leaves it out of the bundle. The reversing camera
+(`video_grabber`) had the same problem before.
 
 **Decision:**
-- **Source:** the GitHub releases of the repository, read through the
-  public REST API without a token. Releases are made as drafts (devices do
-  not see them) and published only after they are signed.
-- **Signature:** minisign (Ed25519) over `SHA256SUMS`; the trusted comment
-  names the release (`carnine2 X.Y.Z`). The backend checks it itself with
-  the Rust crate `minisign-verify`; no GPG on the device.
-- **Two keys:** a main key signs every release; an emergency key is used
-  only when the main key is lost or leaked, to sign a release whose backend
-  package brings a new main key. A valid signature of either is enough. The
-  public parts ship in the backend package
-  (`/usr/share/carnine/update-keys/`); the secret parts, each protected by
-  its own password, are only with Michael and backed up in several places.
-- **Only on request, never while driving:** check at start (after 60 s) and
-  on request; download and install only on request; install refused while
-  the GPS receiver reports more than 1.5 m/s.
-- **Root helper:** the backend starts the template unit
-  `carnine-update@<version>.service`, allowed by a polkit rule that permits
-  nothing else. The helper trusts nothing in the backend's cache: it copies
-  the files to its own folder, checks the copies against the keys in the
-  fixed folder and runs apt on them.
-- **Never older from GitHub:** only a newer `X.Y.Z` counts as an update;
-  going back works only from the device's own cache.
-- **Whole packages:** backend and frontend in every release, Valhalla and the
-  voice only when they changed.
+- The frontend can draw the map with MapLibre Native. `CARNINE_MAP_RENDERER`
+  chooses: `flutterMap` (default), `maplibre` or `auto`. With `maplibre` or
+  `auto`, local_map falls back to flutter_map by itself where the MapLibre
+  view cannot run, and logs why.
+- Platform views that are not ivi-homescreen plugins are built by
+  `build_pi.sh` against the same shell build emb used for the bundle, and go
+  into the bundle's `lib/`, which the start script puts on
+  `LD_LIBRARY_PATH`. This holds for `ihs_maplibre_view` (with the pinned
+  MapLibre Native libraries and the glyphs) and for `video_grabber`.
 
 **Rationale:**
-- minisign keys and signatures are two short lines; a key can be printed on
-  paper and typed back. The check is a small pure-Rust crate, while GPG
-  would have needed a keyring and an extra program on the device.
-- Signing the list instead of each package means one signature per release
-  and one step for Michael (`release_sign.sh X.Y.Z`).
-- The version in the signed comment keeps an old, validly signed list from
-  being presented as a newer release.
-- A second, offline key avoids the dead end of a lost main key, where every
-  device would need a new image.
-- The helper checks again on copies: `carnine` owns the cache and could
-  otherwise swap a file between the backend's check and apt.
-- During the install the power supply goes into service mode: apt restarts
-  the backend, and the supply's watchdog would otherwise switch the Pi off
-  in the middle of dpkg.
-
-**Alternatives considered:**
-- **GPG**: rejected, see above.
-- **A/B partitions and delta updates** (the earlier plan in §8.8): rejected
-  for now. They would need a new partition layout and boot switching for
-  every image, while the parts that change between versions are a few
-  Debian packages. Kernel and firmware stay with apt or a new image.
-- **Automatic install at ignition off**: rejected. The car may be switched
-  off for good at that moment, and the driver should know that the device
-  changes.
-- **An own update server**: not needed while GitHub serves the releases;
-  `[update] source` can point elsewhere (a test server, for example).
+- A second renderer can be tried on the device without giving up the one
+  that runs; without the setting nothing changes.
+- Building the views beside emb keeps `DISABLE_PLUGINS=ON` and needs no fork
+  of ivi-homescreen. Building against the same shell build keeps the views
+  matching `libihs_shared.so.1`.
 
 **Consequences:**
-- Every release needs Michael's signature before it is published; an
-  unsigned release is reported on the device as "not signed yet".
-- GitHub allows 60 unauthenticated requests an hour per address; the
-  backend asks only at start and on request.
-- A device with a wrong clock cannot check (TLS); it reports "clock wrong".
-- If both secret keys are lost, devices keep running, but the update on
-  request no longer works until a new image or packages installed by hand
-  bring new keys. An unsigned or older release is never installed, so a lost
-  key cannot break a device.
-- On ignition off the backend waits up to 11 s for a running install to
-  finish and only then shuts down; the power supply cuts the power 15 s
-  after ignition off. Known limit: an install that takes longer is cut off
-  and can leave dpkg half done, and only `dpkg --configure -a` by hand
-  repairs it.
-- Planned: the image puts its own signed packages into the cache, so the
-  first update already has a way back.
+- Two renderers share one style and one set of tiles; a style change has to
+  work in both.
+- The frontend package grows by the MapLibre libraries and glyphs and
+  depends on `libglib2.0-0t64`; their licences ship in
+  `/usr/share/doc/carnine-frontend/maplibre-licenses.txt`.
+- An ivi-homescreen update has to be checked against both platform views.
+- Not decided yet: whether MapLibre becomes the default.
 
-**References:** [07 – Deployment View](07-deployment.md), "Updates on
-request from GitHub releases"; [08 – Cross-cutting Concepts](08-crosscutting.md)
-§8.8; [CONTRIBUTING.md](../CONTRIBUTING.md), "Signed release for the update
-on the device"; ADR-022; issues #148, #20
+**References:** [07 – Deployment](07-deployment.md) (map renderer),
+[08 – §8.11](08-crosscutting.md); ADR-020; #261, #269, #270
+
+---
+
+## ADR-029: Music from the Phone through the Backend's Own Mixer
+
+**Status:** Accepted, implemented (#225, PR #311, 2026-12-06; part of 0.24.0).
+Pairing with Secure Connections `on`, not `only`, since #333 (#327).
+
+**Context:**
+The driver wants to play music from the phone (Bluetooth A2DP) and control it
+from the car (AVRCP). The car PC already has one audio path: the backend's
+mixer, which lowers the music under announcements and feeds four speakers or
+the AC-3 chain (ADR-032). A phone stream played by a separate program
+(`bluealsa-aplay`) would bypass all of that.
+
+**Decision:**
+- BlueZ and bluez-alsa run on the image; the backend talks to BlueZ over
+  D-Bus (zbus) for pairing, trust and AVRCP, and serves `BluetoothService`.
+- The phone's audio is captured from bluez-alsa's ALSA PCM with the `alsa`
+  crate (cpal cannot open a device by name), paced to the mixer's clock
+  (buffer `[bluetooth] buffer_ms`, 500 ms) and
+  played through the backend's own mixer as a second source.
+  `bluealsa-aplay` is masked.
+- Pairing only in a window the driver opens, by comparing a six-digit code;
+  Just Works, PIN and passkey entry are refused. Services only for paired
+  phones and only A2DP and AVRCP. Bluetooth is off by default.
+- Between the sources the last one started wins; playing the own music sends
+  the phone `Stop` over AVRCP.
+
+**Rationale:**
+- One mixer means announcements, volume, four speakers and AC-3 work for the
+  phone exactly as for the own music.
+- Code comparison keeps strangers from pairing in a car park.
+
+**Consequences:**
+- The backend has to keep a live stream on its own clock in step with the
+  output: a pacer with a 500 ms buffer adjusts by at most 0.5 %.
+- Bluetooth is another attack surface and shares 2.4 GHz with the WLAN (11).
+- Without an adapter, or without bluetoothd, the backend runs on and reports
+  Bluetooth as unavailable.
+
+**References:** [28 – Music from the Phone](28-music-from-phone.md);
+#225, #311, #327, #333
+
+---
+
+## ADR-030: Controls - the Backend Switches the IO Board, the Power Supply Switches Itself
+
+**Status:** Accepted, implemented (ControlService; boost on overheating
+#70; reset on exit 902053e).
+
+**Context:**
+The car has consumers to switch (lights, pumps, the case fan) and an
+amplifier that must come on only when the car PC is ready. Some relays sit on
+the power supply board, which has its own firmware and its own reasons to
+switch (ignition, battery). It was not written down who switches what.
+
+**Decision:**
+- Switches and sliders for the driver are **controls** of the backend
+  (`ControlService`): switches are pins of an MCP23017 on I²C, sliders are
+  sysfs PWM channels; a `demo` chip only keeps the state. What an id means
+  in hardware comes from `[[controls]]`; the UI sees only id, name, type and
+  state. The display backlight is a hidden PWM control.
+- The backend keeps their state in SQLite (`control_state`), sets it again at
+  start where `restore` says so, retries a missing chip every 5 s, and puts
+  the chips into reset (all off) when it stops.
+- The **amplifier relay Rel3** on the power supply is switched by the
+  backend with the supply's commands `3` and `6`, tied to the supply's RUN
+  state and the UI being ready. The supply's other relays (the Pi's own
+  power) are switched by its firmware alone.
+
+**Rationale:**
+- One generic service lets the page grow from configuration, without code
+  for every consumer.
+- The Pi's own power must not depend on the Pi; the amplifier must, so it
+  never clicks or hums while the car PC starts or stops.
+
+**Consequences:**
+- A new chip type is a new binding in `controls.rs`. The first ones after
+  the IO board and PWM are devices at an MQTT broker (ADR-040).
+
+**References:** [05](05-building-block.md), [06 – Scenario 5](06-runtime.md),
+[23 – Power Supply](23-power-supply.md)
+
+---
+
+## ADR-031: Power Supply Link - Serial Protocol, Sign of Life, Announced Power-Off
+
+**Status:** Accepted, implemented (sign of life and state since v0.6.0,
+POWEROFF → shutdown e1aa949, Rel3 9730edf, service mode and `$` #232,
+`$` after the D-Bus #325; #36).
+
+**Context:**
+In the car the power supply AuPrV1_1 (later the CarNine motherboard) switches
+the Pi with the ignition and must cut a Pi that hangs, but must not cut one
+that is still writing to the SD card. It speaks a simple serial protocol of
+its own (firmware in `firmware/powersupply/`).
+
+**Decision:**
+- The backend owns the serial line (`/dev/powersupply`, USB serial or UART)
+  and sends the sign of life `+` once a second from the moment the line is
+  open. The supply's watchdog fires about 3 s after the last `+` and goes to
+  POWEROFF; the power goes 5 s later, which cannot be cancelled.
+- When the supply reports POWEROFF (ignition off, battery low), the backend
+  shuts the Pi down through logind.
+- When the Pi powers off by itself, the backend sends `$` as its last act, so
+  the supply keeps the power for 15 s instead of cutting it after the
+  watchdog. It asks systemd whether this is a power-off (not a reboot, not a
+  restart of the backend alone) and sends nothing when it cannot tell.
+- For maintenance the UI holds the supply in its service mode (`!`, watchdog
+  off) until `?`; the backend sends it again on every new connection.
+- systemd restarts a crashed backend after 1 s (`RestartSec=1`), well within
+  the watchdog.
+
+**Rationale:**
+- The backend already runs all the time and knows when the UI is up; a
+  separate daemon would be one more process to keep alive.
+- A wrong `$` on a restart would cut the power, so doubt means silence.
+
+**Consequences:**
+- The backend unit is ordered after `dbus.service`, or the question to
+  systemd on the way down fails and `$` never goes out (#36, 2026-12-11).
+- A backend that crashes five times within 10 s is given up by systemd; then
+  the watchdog cuts the Pi, and with the ignition on it starts again.
+
+**References:** [23 – Power Supply](23-power-supply.md); #36, #232, #325
+
+---
+
+## ADR-032: Audio Output - Card by Name, Four Channels, AC-3 Outside the Backend
+
+**Status:** Accepted, implemented (`output_card` #48 4c9a7ae, by name also
+with the AC-3 image #250/#254; four channels fdc3b66, AC-3 chain 037837a).
+
+**Context:**
+The Pi 4 has three sound cards (two HDMI, the jack), and which one becomes
+card 0 depends on module load order. Cars differ: the panel's speakers over
+HDMI, an amplifier on the jack, or front and rear speakers behind a 5.1
+decoder that takes multichannel sound only as AC-3.
+
+**Decision:**
+- The image fixes card 0 by its variant (`options snd slots=…`): HDMI0 for
+  `hdmi` and `hdmi-ac3`, the jack for `jack`. The installation can name
+  another card in `[audio] output_card`; the backend opens it by its
+  ALSA name, before any thread runs.
+- `[audio] channels = 4` (or 6) opens the output with front and rear
+  channels. The mixer plays announcements only in front and lowers the music
+  only there; `rear_percent` scales the rear.
+- AC-3 is made outside the backend: ALSA's default device leads through a
+  softvol control into the ALSA loopback, and `carnine-ac3.service` (ffmpeg)
+  encodes from there to HDMI. The image variant `hdmi-ac3` sets this up.
+- These are installation values: read at start, changed in the expert page
+  (ADR-035).
+
+**Rationale:**
+- A fixed card 0 makes the default work on every Pi of a variant without a
+  setting.
+- Encoding in a service keeps the backend's output plain PCM and the encoder
+  replaceable; the volume sits before the encoder, because a bitstream
+  cannot be scaled.
+
+**Consequences:**
+- `deploy_pi.sh` must not touch `/etc/asound.conf`, which belongs to the
+  AC-3 chain (#336).
+
+**References:** [07 – Audio output](07-deployment.md#audio-output),
+[20 – Media Backend Plan](20-media-backend-plan.md); #48, #250, #254, #336
+
+---
+
+## ADR-033: Traffic from the Internet, Opt-In
+
+**Status:** Accepted, implemented (403a845, 2026-11-15; switch in the
+settings #179).
+
+**Context:**
+Everything the car PC needs runs on the device (ADR-023). Traffic jams on
+the route are useful when a phone hotspot or WLAN is there. The Autobahn GmbH
+offers traffic messages for German motorways without a key.
+
+**Decision:**
+- The frontend fetches the messages itself, through local_map's
+  `AutobahnTrafficService`, every 5 minutes while a route is set, colours the
+  route and adds the delay to arrival and duration.
+- It is **off until the driver switches it on**; the backend only keeps the
+  switch (`traffic_enabled` in the UI state, schema 15).
+
+**Rationale:**
+- It is the first request that leaves the car, so it must not happen
+  without the driver's choice.
+- The map library already has the service; routing and the map stay
+  offline.
+
+**Consequences:**
+- Without a network the route has no traffic; nothing else changes.
+- Only German motorways; other countries, and the car without internet, need
+  another source: traffic over DAB+ (TPEG) is planned in #344.
+- 08 lists it, with NTP, as the outgoing connections.
+
+**References:** [06 – Scenario 3d](06-runtime.md), ADR-023; #179
+
+---
+
+## ADR-034: Routing Packages per Country, Routes Kept Inside Them
+
+**Status:** Accepted, implemented (#184, #187 in 0.22.0; #194 2026-11-20).
+
+**Context:**
+One Valhalla extract for the whole area is large (all of DACH about 31 GB
+with the map) and the same for every device. Testers should install only the
+countries they drive in, from a USB stick or a share, without a development
+machine.
+
+**Decision:**
+- Valhalla's tiles are cut per country along the Geofabrik border
+  (`routing-<land>` packages); tiles at a border go into both neighbours.
+  `carnine-install-maps` merges the installed countries into one
+  `valhalla_tiles.tar`, which Valhalla reads like a whole-area extract. All
+  countries must come from the same build.
+- A route that leaves the installed countries is computed again with thin
+  rings along the border passed to Valhalla as `exclude_polygons`
+  (`navigation/border.rs`).
+
+**Rationale:**
+- Large Valhalla tiles carry the neighbours' main roads; without the
+  exclusion, Berlin–Vienna with Germany and Austria installed ran through the
+  Czech Republic, where the device has no map.
+- Excluding only where the route left costs next to nothing; sending all
+  rings with every route cost 1.3 s on a Pi 4.
+
+**Consequences:**
+- Adding or removing a country rewrites the tar and needs room for a second
+  copy meanwhile.
+- Map tiles and the names database stay one package per area.
+
+**References:** [07 – Deployment](07-deployment.md) (routing by country),
+ADR-021; #184, #187, #194
+
+---
+
+## ADR-035: Installation Values on an Expert Page, Behind the Exit Password
+
+**Status:** Accepted, implemented (#138, #192 2026-11-20; texts in the UI
+language #217; exit password #51).
+
+**Context:**
+Some values are set once per car (audio output, reverse gear source, power
+supply). Changing them meant SSH and a TOML drop-in. `UpdateConfiguration`
+could write the whole configuration but no client used it, and it wrote back
+empty the sections its message did not carry.
+
+**Decision:**
+- The backend describes the values the page may change in a schema
+  (`install_settings.rs`); the page builds its fields from it and knows no
+  key itself. Texts come in the UI's language.
+- `SaveInstallSettings` needs the exit password, checks the whole
+  configuration with the new values and writes nothing if it would not
+  start; otherwise it writes `config.d/99-ui.toml` and keeps the previous
+  file as `.bak`. The values take effect at the next start.
+- A `99-ui.toml` that would not start the backend is left out at start.
+- `UpdateConfiguration` is removed.
+- The exit password ("Exit" and the expert page) is kept as an Argon2id hash;
+  a changed one goes into `config.d/30-exit-password.toml`.
+
+**Rationale:**
+- A schema in the backend keeps validation in one place and lets a new
+  value appear without a frontend change.
+- A drop-in of its own survives a deployment and can simply be deleted.
+- A wrong value must never keep the car PC from starting.
+
+**Consequences:**
+- Driver settings stay out of TOML (SQLite, ADR-004); lists such as
+  `[[controls]]` stay in the files.
+- Secrets are never part of the schema.
+
+**References:** [08 – §8.6](08-crosscutting.md), ADR-007; #51, #138, #192, #217
+
+---
+
+## ADR-036: Reverse Gear as One Status, Camera Picture in the Frontend
+
+**Status:** Accepted; GPIO and demo source implemented (907f85b,
+2026-11-20), CAN source open (#137). Camera settings #79.
+
+**Context:**
+In reverse the screen should show the reversing camera at once and go back
+afterwards. Where the signal comes from depends on the car: a reversing
+light through an optocoupler on a GPIO, later CAN.
+
+**Decision:**
+- The backend turns every source into one status `IN`/`OUT`/`UNKNOWN`
+  (`SystemService.Get/StreamReverseGear`). `[reverse_gear] source` chooses
+  `gpio`, `demo` or `none`; `can` is refused until the adapter is known. A
+  line that cannot be read is `UNKNOWN`, never `OUT`.
+- The frontend switches to the camera page while the gear is in. The picture
+  comes from the `video_grabber` platform view, which reads the V4L2 device
+  itself; the backend only keeps the camera settings (`CameraService`) and
+  lists the devices.
+- The grabber prefers UYVY, then MJPEG/JPEG, then YUYV.
+
+**Rationale:**
+- One status keeps the frontend the same for every car.
+- Video never passes through gRPC; the frame path stays short.
+
+**Consequences:**
+- `SetReverseGear` works only with the demo source, so no client can
+  overrule the car.
+- Some old webcams (`gspca`) freeze the Pi and are not supported.
+
+**References:** [07 – Deployment](07-deployment.md) (camera, reverse gear),
+[24 – CAN Adapter](24-can-adapter-mcp2515.md); ADR-028; #79, #137, #191
+
+---
+
+## ADR-037: System Time from GPS, or from a DS3231 Module
+
+**Status:** Accepted, implemented (`navigation/clock.rs`; DS3231 in the
+image, tried 2026-10-10/11).
+
+**Context:**
+The Pi has no battery-backed clock, and in the car there is usually no
+network for NTP. Logs, tracks and the clock on the screen need the right
+time.
+
+**Decision:**
+- The image loads the driver for an optional DS3231 module on I²C; with it
+  the kernel sets the clock at boot.
+- Without it, with `set_system_clock = true`, the backend sets the clock from
+  the first valid GPS fix: only while the kernel reports it as not
+  synchronized, only when more than 2 s off, once per start. The unit grants
+  `CAP_SYS_TIME` for this.
+- NTP always wins when a network is there.
+
+**Rationale:**
+- GPS is there anyway for navigation; the module covers the time before the
+  first fix.
+
+**Consequences:**
+- Without module and fix, the time is the one saved at the last shutdown.
+- The replay source never sets the clock.
+
+**References:** [07 – Clock without network](07-deployment.md#clock-without-network),
+ADR-021
+
+---
+
+## ADR-038: Licence Texts Served by the Backend
+
+**Status:** Accepted, implemented (#123, 0.24.0).
+
+**Context:**
+Whatever is passed on (images, devices at the trade fair) must carry the
+licence texts of the software in it, and a source offer for GPL/LGPL parts.
+The packages install their texts under `/usr/share/doc`; the frontend should
+not need to know these paths.
+
+**Decision:**
+- The packages carry complete `copyright` files (the backend's Rust crates
+  generated at build time, ivi-homescreen, MapLibre, Valhalla, the voice) and
+  the image a source offer.
+- `SystemService.GetLicenses` reads a fixed list of these files and hands
+  them out; a missing file is left out. The frontend adds its own Flutter and
+  Dart licences and shows all under Settings → System → Licences.
+
+**Rationale:**
+- The backend reads files on the device anyway; the UI stays independent of
+  packaging.
+
+**Consequences:**
+- A new package with its own licence needs an entry in `licenses.rs`.
+
+**References:** [07 – Deployment](07-deployment.md) (licences); #123
+
+---
+
+## ADR-039: A Linux Desktop as a Second Place to Run
+
+**Status:** Accepted, implemented (`run_linux.sh`, #287, 6479c3d,
+2026-12-04; CI `run-linux.yml`).
+
+**Context:**
+Building for the Pi needs the emb workspace, ivi-homescreen and a device.
+Others who want to try or develop CarNine have a normal Linux PC.
+
+**Decision:**
+`./run_linux.sh` builds and runs CarNine on an x86_64 Debian 13 desktop: the
+backend natively, the frontend as a GTK window of 1024×600. Nothing is
+installed, no service is set up, no root is needed. A CI job checks that the
+script keeps working.
+
+**Rationale:**
+- A low entry: one script, the distribution's packages plus Rust and
+  Flutter.
+
+**Consequences:**
+- The desktop runs the Flutter Linux runner, not ivi-homescreen. Left out
+  compared with the car: routing (no Valhalla), the MapLibre map, the
+  reversing camera, spoken announcements and the hardware (GPS mouse, power
+  supply, Bluetooth).
+- Release testing stays on the Raspberry Pi 4.
+
+**References:** [07 – §3.5](07-deployment.md); #287
+
+---
+
+## ADR-040: Switches at an MQTT Broker, Home Assistant Discovery Both Ways
+
+**Status:** Accepted, implemented (#134: `feature/mqtt`,
+`feature/mqtt-discovery`, merged into `feature/backend` with PR #392,
+3eaa51e, 2026-12-18). Tested with unit tests, end to end against a test
+broker, and with the backend in WSL against mosquitto 2, on 2026-12-13
+also with an ESP32 at that broker that announces a switch, a light and a
+number; not yet on a Pi. Still open in #134: TLS to the
+broker, more kinds of control (push buttons, readings).
+
+**Context:**
+Not every car has the IO board (ADR-030). Campers and vans often switch
+their lights, pumps and awnings over MQTT already (Tasmota, Shelly,
+ESPHome, Zigbee2MQTT, Home Assistant, Node-RED). The page "Controls" should
+work with those devices, and the car PC's own controls should be visible to
+such a system. The question came up whether Rust can load drivers as
+plug-ins, like a DLL in C++.
+
+**Decision:**
+- A control can have `chip = "mqtt"`. The backend connects to one broker
+  (`[mqtt] broker`) with `rumqttc`, MQTT 3.1.1 over plain TCP, in the
+  backend process. It connects only when a control uses MQTT or
+  `publish_controls` is on.
+- **Topics by hand:** a switch sends `payload_on`/`payload_off` to `topic`,
+  a slider its level 0–100. With `state_topic`, what the device reports
+  there is the state on the page.
+- **Someone else's device (#134 A):** with `discovery_id` the backend reads
+  the device's Home Assistant discovery config instead (`switch`, `light`
+  with or without brightness, `number`). It does not rebuild Jinja
+  templates: a `value_template` is read only as a plain path, anything else
+  needs `state_path`.
+- **Our own controls at the broker (#134 B):** with `publish_controls = true`
+  (off by default) the backend announces its own switches and sliders by
+  discovery and takes commands on `<base>/<id>/set`. A command goes through
+  the same path as a touch on the page. Retained commands are ignored.
+- **Nothing is sent by itself:** not at start, not on a reconnect, not when
+  the backend exits. A restart of the car PC never switches off what
+  someone else switched on. `restore = true` is the one exception and sends
+  the last value on the first connect.
+- Controls with MQTT are unavailable (greyed out) while the broker is gone
+  and, for a discovered device, while it reports itself offline.
+- **No loadable `.so` drivers.** MQTT itself is the extension point: behind a
+  broker anyone connects what they want, configured only. Should third
+  parties ever need their own drivers, they would run as a separate process
+  behind a small gRPC interface.
+
+**Rationale:**
+- One protocol reaches most home automation devices without code per
+  device; discovery saves typing topics by hand.
+- A plug-in in the backend process could bring down music, navigation and
+  announcements with one bug. Rust has no stable ABI either. A broker or a
+  separate process keeps faults outside the backend.
+- Sending nothing by itself keeps two systems that switch the same device
+  from fighting after a restart.
+
+**Consequences:**
+- The broker is a second way to switch the car's relays. With
+  `publish_controls` anyone who may publish on `<base>/<id>/set` at that
+  broker switches them. Its access control (user, password, ACLs) is the
+  only protection, and without TLS the password travels in clear text in
+  the LAN ([08 – §8.3](08-crosscutting.md), risk 11 in
+  [11](11-risks-debt.md)).
+- `controls.rs` has two more bindings (`Mqtt`, `Discovered`). The planned
+  `ControlDriver` trait, which would make a new chip type a driver of its
+  own, is not built yet.
+- The connection reconnects on its own and waits longer after every
+  failure, up to 30 s.
+
+**References:** [05](05-building-block.md), [06 – Scenario 5](06-runtime.md),
+[07 – Switches over MQTT](07-deployment.md#switches-over-mqtt), ADR-030;
+#134; example in `resources/config/carnine.toml`
 
 ---
 

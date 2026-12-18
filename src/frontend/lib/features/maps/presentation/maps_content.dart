@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:carnine_frontend/features/maps/data/map_renderer_setting.dart';
 import 'package:carnine_frontend/features/maps/domain/navigation_failure.dart';
+import 'package:carnine_frontend/features/maps/presentation/lane_guidance_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/map_follow_zoom_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/maps_controller.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/destination_search.dart';
@@ -6,6 +10,8 @@ import 'package:carnine_frontend/features/maps/presentation/widgets/map_icon_but
 import 'package:carnine_frontend/features/maps/presentation/widgets/map_status_pill.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/reroute_notice_card.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/trip_status_bar.dart';
+import 'package:carnine_frontend/features/maps/presentation/widgets/traffic_pills.dart';
+import 'package:carnine_frontend/features/maps/presentation/format/traffic_format.dart';
 import 'package:carnine_frontend/features/maps/presentation/widgets/turn_by_turn_card.dart';
 import 'package:carnine_frontend/l10n/app_localizations.dart';
 import 'package:carnine_frontend/styles/colors.dart';
@@ -20,13 +26,22 @@ import 'package:local_map/local_map.dart';
 /// search, routes and positions come from the backend's NavigationService
 /// through [MapsController].
 class MapsContent extends StatelessWidget {
-  const MapsContent({required this.controller, this.followZoom, super.key});
+  const MapsContent({
+    required this.controller,
+    this.followZoom,
+    this.laneGuidance,
+    super.key,
+  });
 
   final MapsController controller;
 
   /// The zoom of following the car, set in the options (#131); without one
   /// the map follows at the level in [mapConfig].
   final MapFollowZoomController? followZoom;
+
+  /// How and from where on the lanes show, set in the options (#305);
+  /// without one small in the turn card from 2 km on.
+  final LaneGuidanceController? laneGuidance;
 
   /// Where the trip bar sits while a route is active: from the bottom of the
   /// map and, beside it, from its left and right edge.
@@ -37,6 +52,10 @@ class MapsContent extends StatelessWidget {
   /// display (Michael, 2026-10-10).
   @visibleForTesting
   static const tripBarInsets = EdgeInsets.only(left: 24, right: 148, bottom: 6);
+
+  /// The note about the next jam stands this far up: above the trip bar
+  /// (about 108 high with its cancel button) and its shadow (#179).
+  static const double trafficPillBottom = 124;
 
   /// "© OpenMapTiles © OpenStreetMap-Mitwirkende" (the library's
   /// `defaultAttributionGerman`) in three lines, broken at the hyphen, and
@@ -71,6 +90,10 @@ class MapsContent extends StatelessWidget {
 
   @visibleForTesting
   static final MapConfig mapConfig = MapConfig(
+    // flutter_map unless CARNINE_MAP_RENDERER says otherwise (local_map
+    // 0.13.0); the glyphs for MapLibre come with the package.
+    renderer: mapRendererFrom(Platform.environment),
+    maplibreGlyphs: mapGlyphsFrom(Platform.environment),
     minZoom: 8,
     maxZoom: 17,
     initialZoom: 13,
@@ -151,8 +174,13 @@ class MapsContent extends StatelessWidget {
       children: [
         ColoredBox(color: AppColors.surface, child: _mapView()),
         ListenableBuilder(
-          listenable: Listenable.merge([controller, controller.map]),
-          builder: (context, _) => _Overlays(controller: controller),
+          listenable: Listenable.merge([
+            controller,
+            controller.map,
+            ?laneGuidance,
+          ]),
+          builder: (context, _) =>
+              _Overlays(controller: controller, laneGuidance: laneGuidance),
         ),
       ],
     );
@@ -160,9 +188,10 @@ class MapsContent extends StatelessWidget {
 }
 
 class _Overlays extends StatelessWidget {
-  const _Overlays({required this.controller});
+  const _Overlays({required this.controller, this.laneGuidance});
 
   final MapsController controller;
+  final LaneGuidanceController? laneGuidance;
 
   LocalMapController get _map => controller.map;
 
@@ -180,21 +209,37 @@ class _Overlays extends StatelessWidget {
             offRoute: _map.offRoute,
             rerouteError: _map.rerouteError,
           );
+    final guidance = laneGuidance;
+    final laneMeters = guidance?.meters.toDouble() ?? defaultLaneGuidanceMeters;
+    // Large over the map, under the search field: only for the next turn
+    // that is shown, not while the notice of leaving the route is (#305).
+    final largeLanes = notice == null && next != null && toNext != null
+        ? guidance?.largeLanes(next, toNext)
+        : null;
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (status != null)
+        // Under the search field: the status first, the large lanes under
+        // it (#305).
+        if (status != null || largeLanes != null)
           Positioned(
             top: 92,
             left: 0,
             right: 0,
-            child: Center(
-              child: MapStatusPill(
-                text: status.$1,
-                isError: status.$2,
-                icon: status.$2 ? Icons.warning_amber_rounded : Icons.sync,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (status != null)
+                  MapStatusPill(
+                    text: status.$1,
+                    isError: status.$2,
+                    icon: status.$2 ? Icons.warning_amber_rounded : Icons.sync,
+                  ),
+                if (status != null && largeLanes != null)
+                  const SizedBox(height: 12),
+                if (largeLanes != null) LargeLaneGuidance(lanes: largeLanes),
+              ],
             ),
           ),
         // Off the route the next turn is the old route's: the notice takes
@@ -209,7 +254,12 @@ class _Overlays extends StatelessWidget {
           Positioned(
             top: 16,
             left: 24,
-            child: TurnByTurnCard(maneuver: next, meters: toNext),
+            child: TurnByTurnCard(
+              maneuver: next,
+              meters: toNext,
+              laneMeters: laneMeters,
+              showLanes: guidance?.lanesInCard ?? true,
+            ),
           ),
         Positioned(
           top: 16,
@@ -223,6 +273,26 @@ class _Overlays extends StatelessWidget {
           bottom: 0,
           child: Center(child: _buttons(l10n)),
         ),
+        if (_map.route != null)
+          Positioned(
+            left: MapsContent.tripBarInsets.left,
+            right: MapsContent.tripBarInsets.right,
+            bottom: MapsContent.trafficPillBottom,
+            // Flush with the left end of the trip bar, out of the map's
+            // middle.
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TrafficAheadPill(
+                note: nextTrafficNote(
+                  l10n,
+                  _map.routeTraffic,
+                  _map.progress?.traveledMeters ?? 0,
+                ),
+              ),
+            ),
+          ),
+        if (controller.isRecordingTrack)
+          const Positioned(top: 16, right: 12, child: RecordingPill()),
         if (_map.route != null)
           // Low enough that its shadow, cast upwards, stays clear of the map
           // credit; at bottom 20 the display showed the credit doubled
@@ -252,6 +322,7 @@ class _Overlays extends StatelessWidget {
       message = l10n.text(AppTextKey.mapsSearchNoResults);
     }
     return DestinationSearch(
+      locked: controller.destinationLocked,
       results: controller.results,
       searching: controller.searching,
       message: message,
@@ -307,6 +378,7 @@ class _Overlays extends StatelessWidget {
           progress?.remainingSeconds ?? route?.durationSeconds ?? 0,
       share: total <= 0 ? 0 : traveled / total,
       clock: _map.position?.timestampUtc,
+      delaySeconds: _map.trafficDelaySeconds,
       onCancel: controller.cancelRoute,
     );
   }
@@ -325,6 +397,7 @@ class _Overlays extends StatelessWidget {
       NavigationFailureKind.notFound => AppTextKey.mapsNoRouteFound,
       NavigationFailureKind.noPosition => AppTextKey.mapsNoPosition,
       NavigationFailureKind.offline => AppTextKey.mapsRoutingOffline,
+      NavigationFailureKind.notAllowed => AppTextKey.mapsTradeFairNoDestination,
       NavigationFailureKind.unknown => AppTextKey.mapsRouteError,
     };
     return (l10n.text(key), true);

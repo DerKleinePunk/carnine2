@@ -7,24 +7,33 @@ Vier Kacheln; der Pfeil oben links in jeder Unterseite führt zurück zur
 
 ![Optionen: vier Kacheln Karteneinstellungen, Darstellung & Sprache, Geräte, System](bilder/optionen.png)
 
+Alle vier Kacheln und die Köpfe ihrer Seiten stehen im Blau (Cyan) der übrigen
+Oberfläche (#310).
+
 | Kachel | Inhalt |
 |---|---|
-| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Zoom beim Folgen) |
+| **Karteneinstellungen** | zwei Reiter: **Ansagen** (Sprachansagen der Navigation) und **Karte** (Verkehrsmeldungen, Spuranzeige, Fahrt aufzeichnen, Zoom beim Folgen) |
 | **Darstellung & Sprache** | zwei Reiter: **Darstellung** (noch leer) und **Sprache** (Anzeigesprache wählen) |
-| **Geräte** | **Kamera** und **Display** (Helligkeit) einstellen; Audio-Ausgang, Handy-App und Netzteil als Vorschau |
-| **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Version |
+| **Geräte** | **Kamera**, **Display** (Helligkeit) und **Bluetooth** (Handy koppeln) einstellen; Audio-Ausgang und Netzteil als Vorschau |
+| **System** | Logs, Updates, Passwort ändern, Experten (Einbau-Werte), Neustart, Beenden, Lizenzen, Version |
 
 ## Karteneinstellungen
 
 Oben zwei Reiter: **Ansagen** und **Karte**. Die Seite öffnet auf **Ansagen**.
 
-![Karteneinstellungen, Reiter Ansagen: Schalter Sprachansagen an, Ansage testen, Regler Lautstärke der Ansagen 100 % und Musik während einer Ansage 30 % mit Hinweis](bilder/optionen-ansagen.png)
+![Karteneinstellungen, Reiter Ansagen: Schalter Sprachansagen und Spurhinweise ansagen an, Ansage testen, Regler Lautstärke der Ansagen 100 % und Musik während einer Ansage 30 % mit Hinweis](bilder/optionen-ansagen.png)
 
 **Ansagen** stellt die gesprochenen Abbiegehinweise der Navigation ein
 ([Karten, Sprachansagen](karte.md#sprachansagen)). Jede Änderung gilt sofort und
 bleibt über Neustarts erhalten, das Backend speichert sie.
 
 - **Sprachansagen:** Die ganze Karte antippen schaltet die Ansagen an oder aus.
+- **Spurhinweise ansagen** (#256), direkt darunter: Sagt nach der
+  Vorankündigung vor Ausfahrten und Abzweigen, welche Spuren richtig sind,
+  z. B. „Die rechten zwei Spuren benutzen.“ Die ganze Karte antippen schaltet
+  um, ab Werk an. Gilt ab der nächsten Routenberechnung (die Route des
+  Replays folgt sofort). Ausgegraut bei ausgeschalteten Ansagen; die Wahl bleibt
+  dabei erhalten.
 - **Lautstärke der Ansagen** (0 bis 100 %): Den Griff ziehen, gesendet wird beim
   Loslassen. Die Stufen sind 5 %.
 - **Musik während einer Ansage** (0 bis 100 %): Wie laut die Musik bleibt,
@@ -44,10 +53,50 @@ bleibt über Neustarts erhalten, das Backend speichert sie.
 Die Ansagen gibt es nur, wenn die Oberfläche auf Deutsch steht, die Einstellungen
 selbst sind in jeder Sprache bedienbar.
 
-![Karteneinstellungen, Reiter Karte: Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
+![Karteneinstellungen, Reiter Karte, oberer Teil: Schalter Verkehrsmeldungen (Internet) aus, darunter Spuranzeige mit den Knöpfen Klein in der Abbiegekarte (gewählt) und Groß über der Karte](bilder/optionen-karte.png)
 
-**Karte** stellt ein, wie nah die Karte ist, wenn sie dem Auto folgt. Ein Regler
-mit den Stufen **14 bis 17** (14 weit, 17 nah). Ab Werk gilt **16**. Die Karte
+**Karte** hat vier Blöcke untereinander; passen sie nicht auf den Schirm,
+lässt sich die Seite schieben.
+
+**Verkehrsmeldungen (Internet)** (#179): ein Schalter, ab Werk **aus**. Ist er
+an und gibt es eine Route, holt CarNine alle 5 Minuten Staus, Sperrungen und
+Baustellen von der Autobahn GmbH, ohne Konto. Das ist der einzige Teil von
+CarNine, der dann eine Anfrage aus dem Auto schickt; ist der Schalter aus,
+geht nichts hinaus. Was auf der Karte erscheint, steht unter
+[Karten, Verkehr auf der Route](karte.md#verkehr-auf-der-route). Die Wahl
+bleibt über Neustarts erhalten. Schlägt das Speichern fehl, springt der
+Schalter zurück und kurz steht „Befehl fehlgeschlagen“.
+
+**Spuranzeige** (#305): wie und ab wann vor einer Ausfahrt oder Abzweigung die
+Fahrspuren auf der Karte stehen (siehe
+[Karten, Während der Fahrt](karte.md#während-der-fahrt)). Zwei Reihen Knöpfe:
+
+- **Darstellung:** **Klein in der Abbiegekarte** (ab Werk) oder **Groß über
+  der Karte**. Groß stehen die Spuren mittig unter dem Suchfeld, deutlich
+  größer; die Abbiegekarte bleibt dann ohne Spuren. Steht dort gerade ein
+  Hinweis (z. B. „Route wird berechnet …“), rutschen die Spuren darunter.
+- **Spuren ab:** **500 m**, **1 km** oder **2 km** (ab Werk) vor dem
+  Manöver. Auf der Autobahn sind 500 m bei 120 km/h etwa 15 Sekunden.
+
+Jede Wahl gilt sofort auf der Karte, auch mitten in einer Route, und das
+Backend merkt sie sich über Neustarts hinweg. Schlägt das Speichern fehl,
+springt die Wahl zurück und kurz steht „Befehl fehlgeschlagen“.
+
+![Karteneinstellungen, Reiter Karte, nach unten geschoben: Schalter Fahrt aufzeichnen grau mit „Kein Aufzeichnungsordner eingerichtet.“, darunter Regler Zoom beim Folgen mit den Stufen 14 (weit) bis 17 (nah), auf 16](bilder/optionen-karte-zoom.png)
+
+**Fahrt aufzeichnen** (#35): ein Schalter, der die GPS-Positionen der Fahrt in
+eine Datei schreibt, zum Nachfahren oder Auswerten. Darunter steht, was gerade
+passiert: „Schreibt in &lt;Datei&gt;“ oder „Es wird nichts geschrieben.“ Nur eine
+GPS-Maus schreibt; im Replay oder ohne Position entsteht keine Datei, auch wenn
+der Schalter an ist. Im Replay steht dann „Im Replay wird nichts aufgezeichnet,
+nur mit GPS-Empfänger.“ Ohne Aufzeichnungsordner im Backend
+(`navigation.track_directory`) ist der Schalter grau mit „Kein
+Aufzeichnungsordner eingerichtet.“ Die Wahl merkt sich das Backend. Solange in
+eine Datei geschrieben wird, steht auf der Karte oben rechts ein kleines rotes
+**REC**.
+
+**Zoom beim Folgen** stellt ein, wie nah die Karte ist, wenn sie dem Auto
+folgt. Ein Regler mit den Stufen **14 bis 17** (14 weit, 17 nah). Ab Werk gilt **16**. Die Karte
 geht beim Loslassen sofort auf die neue Stufe, und das Backend merkt sie sich
 über Neustarts hinweg. Schlägt das Speichern fehl, springt die Karte zurück und
 kurz steht „Befehl fehlgeschlagen“. Mehr zum Folgen steht unter
@@ -78,24 +127,25 @@ Wer die Seite verlässt und wieder öffnet, landet wieder auf **Sprache**.
 
 ## Geräte
 
-![Geräte: Zeilen Kamera (mit Pfeil), Display mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang, Handy-App und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
+![Geräte: Zeilen Kamera (mit Pfeil), Display (ausgegraut, ohne Pfeil) mit dem Hinweis „Dieses Display hat keine Helligkeitsregelung“, Audio-Ausgang (ausgegraut), Bluetooth (mit Pfeil) und Netzteil (ausgegraut)](bilder/optionen-geraete.png)
 
 Die Seite zeigt fünf Geräte-Bereiche. Jede Zeile hat ein Symbol, einen Namen
-und eine Kurzbeschreibung. **Kamera** und **Display** haben eine Seite; sie
-haben einen Pfeil und lassen sich antippen. Die anderen drei sind eine
-**Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**:
+und eine Kurzbeschreibung. **Kamera**, **Display** und **Bluetooth** haben
+eine Seite; sie haben einen Pfeil und lassen sich antippen, Display nur, wenn
+das Display eine Helligkeitsregelung hat (siehe [Display](#display)). Die anderen zwei
+sind eine **Vorschau**: ausgegraut, ohne Pfeil, **nicht antippbar**.
 
 | Zeile | Inhalt |
 |---|---|
 | **Kamera** | Gerät, Videonorm, Eingang und Bildbreite (siehe unten) |
 | **Display** | Helligkeit des Displays (siehe unten) |
 | **Audio-Ausgang** | HDMI, Kopfhörerbuchse ([Klinke](begriffe.md)) oder USB-Soundkarte; bis 0.22.0 am Gerät, danach auf der Seite [Experten](#experten) (#207) |
-| **Handy-App** | später: Bluetooth-Kopplung mit Code am Handy (#72) |
+| **Bluetooth** | Handy koppeln und Musik vom Handy hören (siehe unten, #284) |
 | **Netzteil** | später: Zündung, Spannung und Service-Modus (#36) |
 
 Den Ton-Ausgang stellt man auf der Seite **Experten** um
 (oder am Gerät, siehe [Ton über die Klinke](ton-klinke.md)). Ohne erreichbares Backend sind die
-Zeilen Kamera und Display auch nur eine Vorschau.
+Zeilen Kamera, Display und Bluetooth auch nur eine Vorschau.
 
 ### Kamera
 
@@ -131,6 +181,40 @@ Der Pfeil oben links führt zurück zu **Geräte**. Die Seite hat zwei Spalten:
 - Ist das Backend nicht erreichbar, steht „Die Verbindung zum Backend wurde
   unterbrochen …“ mit **Erneut versuchen**.
 
+### Bluetooth
+
+**Geräte → Bluetooth** (#284) koppelt ein Handy, dessen Musik dann über
+CarNine läuft (#225, siehe [Medien](medien.md#musik-vom-handy)):
+
+![Bluetooth: Schalter Bluetooth an, darunter der Knopf Handy koppeln und unter „Gekoppelte Handys (1/5)“ ein Handy mit Entfernen](bilder/optionen-bluetooth.png)
+
+- **Bluetooth** oben schaltet es ein oder aus; ab Werk **aus**. Die Wahl
+  bleibt über Neustarts erhalten. Ohne Bluetooth-Adapter ist der Schalter grau
+  mit „Kein Bluetooth-Adapter gefunden.“
+- **Handy koppeln** öffnet ein Fenster von **2 Minuten** (Countdown im
+  Dialog). Am Handy in den Bluetooth-Einstellungen das Gerät wählen, dessen
+  Name mit „carnine“ beginnt (ab Werk genau „carnine“). Stehen zwei CarNine
+  nebeneinander, bekommt eines einen eigenen Namen, siehe
+  [Bluetooth-Name](nach-der-installation.md#bluetooth-name).
+- Dann steht ein **sechsstelliger Code** groß im Dialog, z. B. „530 525“.
+  Zeigt das Handy denselben, **Code stimmt** antippen und am Handy ebenfalls
+  bestätigen; danach steht „Gekoppelt: &lt;Name&gt;“. **Abbrechen** lehnt den Code
+  ab.
+
+  ![Dialog „Handy koppeln“ über der Bluetooth-Seite: oben der Name des Handys (unkenntlich gemacht), groß der Code 023 829, „Zeigt das Handy denselben Code?“, noch 1:18, Abbrechen und Code stimmt](bilder/optionen-bluetooth-code.png)
+- Läuft die Zeit ab oder bricht das Handy ab, steht „Koppeln fehlgeschlagen.“
+  mit dem Grund und **Noch einmal**. Lief die Zeit ab, ohne dass ein Code kam,
+  steht darunter: „War das Handy schon einmal gekoppelt? Dann entkoppeln Sie
+  CarNine zuerst am Handy.“ (#324)
+- Darunter die **gekoppelten Handys** (höchstens 5); das verbundene trägt
+  „Verbunden“. **Entfernen** fragt nach. Es löscht die Kopplung nur in
+  CarNine: Am Handy muss CarNine danach ebenfalls entkoppelt werden
+  (Bluetooth-Einstellungen → „carnine“ → Entkoppeln). Sonst versucht das Handy
+  es weiter mit dem alten Schlüssel, und ein neues Koppeln bekommt keinen Code
+  (#324). Bei 5 Handys ist **Handy koppeln** grau, bis eines entfernt ist.
+- Solange ein Handy verbunden ist, steht in der Kopfleiste oben rechts ein
+  kleines Bluetooth-Symbol.
+
 ### Display
 
 Die Helligkeit des Display-Hintergrunds, 0 bis 100 %. Die Zeile **Display**
@@ -155,10 +239,10 @@ ausgegraut und sagt „Dieses Display hat keine Helligkeitsregelung“.
 
 ## System
 
-![System: Wartung mit vier Kacheln (Logansicht, Updates, Passwort ändern, Experten) und Oberfläche mit drei (Neustart, Beenden, Version 0.23.0 vom 2026-11-27)](bilder/optionen-system.png)
+![System: Wartung mit vier Kacheln (Logansicht, Updates, Passwort ändern, Experten) und Oberfläche mit vier (Neustart, Beenden, Lizenzen, Version 0.24.0)](bilder/optionen-system.png)
 
-Die Seite hat sieben große Kacheln in zwei Gruppen, vier unter **Wartung** und
-drei unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
+Die Seite hat acht große Kacheln in zwei Gruppen, je vier unter **Wartung**
+und unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
 
 **Wartung**
 
@@ -178,8 +262,14 @@ drei unter **Oberfläche**. Jede Kachel nennt in einer Zeile, was sie tut.
   es nicht. Auf dem Pi übernimmt systemd den Neustart; Backend und Musik laufen
   weiter. Im Log steht davor „Restart requested by user“, so ist ein gewollter
   Neustart von einem Absturz zu unterscheiden (#173).
-- **Beenden** (rot): der **Wartungsmodus**. Fragt nach dem
+- **Beenden**: der **Wartungsmodus**. Die Kachel steht im selben Blau wie die
+  anderen; vor einem versehentlichen Beenden schützt das Passwort (#310). Fragt nach dem
   [Beenden-Passwort](#beenden-passwort) und beendet dann die Oberfläche.
+  Vorher schaltet sie das Netzteil in den Service-Modus, damit es den Pi
+  nicht abschaltet, während man an der Konsole arbeitet (#233); siehe
+  [Beenden](#beenden).
+- **Lizenzen:** die Lizenztexte der Software, die CarNine mitbringt, siehe
+  [Lizenzen](#lizenzen).
 - **Version:** zeigt die Versionsnummer der Oberfläche und darunter das Datum
   des Builds (z. B. `0.18.0` und `2026-10-14`). Auf einem Gerät mit
   Netzteil-Modul stehen Version und Datum in einer Zeile, darunter die
@@ -201,10 +291,11 @@ die Seite zu. Das Passwort wird bei jedem Öffnen gefragt.
 klein, woher der Wert kommt: **Vorgabe** oder der Name der Datei, die ihn setzt
 (z. B. `99-ui.toml`), und **gilt nach Neustart**, solange der Wert erst nach
 einem Neustart wirkt. Die Seite kennt selbst keinen Wert: Sie zeigt, was das
-Backend nennt. Überschriften, Bezeichnungen und Hilfe sind deshalb vorerst
-deutsch, auch wenn die Oberfläche eine andere Sprache hat. Das Backend kann
-sie schon in allen Sprachen der Oberfläche liefern; die Seite fragt danach,
-sobald #217 auch im Frontend fertig ist.
+Backend nennt, in der Sprache der Oberfläche (#217): Überschriften,
+Bezeichnungen, Hilfe und die Namen der Auswahl. Die Meldungen der Prüfung
+beim Speichern bleiben, wie das Backend sie schreibt (meist englisch). Wird
+die Sprache umgestellt, während die Seite offen ist, lädt sie die Texte neu;
+ungespeicherte Änderungen bleiben dabei erhalten.
 
 ![Experten, oben Rückwärtsgang: Quelle mit den Knöpfen keine, GPIO-Eingang (gewählt) und Vorführung (über gRPC), die Zeile links markiert und mit „geändert“; darunter GPIO-Chip /dev/gpiochip0 mit „Vorgabe“; unten die Leiste „Geänderte Werte: 1“ mit Verwerfen und Speichern](bilder/optionen-experten.png)
 
@@ -268,9 +359,9 @@ erscheint er ohne Änderung der Oberfläche):
 | | `power_supply.shutdown_on_poweroff` | Mit der Zündung herunterfahren |
 
 **Ton über vier Boxen (AC-3):** Dort bei **Ausgang** **Vorgabe des
-Systems** lassen. Eine andere Karte spielt ab CarNine 0.24.0 auf dieser
-Karte statt über die vier Boxen. Bis 0.23.0 tat der Lautstärkeregler dann
-nichts mehr (siehe [Ton über vier Boxen](ton-vier-boxen.md)). Für die Klinke siehe
+Systems** lassen. Wählt man eine andere Karte, kommt der Ton dort heraus
+statt über die vier Boxen (siehe
+[Ton über vier Boxen](ton-vier-boxen.md)). Für die Klinke siehe
 [Ton über die Klinke](ton-klinke.md).
 
 Mehr zur Datei `99-ui.toml` und zum Prüfen über die Kommandozeile in
@@ -286,6 +377,14 @@ außerhalb des Dialogs bricht ab.
 
 Das **Auge** im Feld zeigt die Eingabe, ein zweiter Tipp blendet sie wieder
 aus. Das Passwort steht sonst nur als Punkte da.
+
+Nach dem richtigen Passwort bittet die Oberfläche das Backend, das Netzteil im
+**Service-Modus** zu halten (Watchdog aus), und wartet darauf höchstens 2
+Sekunden; dann beendet sie sich, auch wenn keine Antwort kam (#233). Ohne
+Netzteil-Modul ändert das nichts. Beim nächsten Start der Oberfläche endet der
+Service-Modus wieder, das Netzteil wacht dann wieder über den Pi. Ein Neustart
+des Backends oder des Pi beendet ihn ebenfalls. **Neustart** (statt Beenden)
+schaltet nichts am Netzteil um.
 
 Ist das Backend nicht erreichbar, beendet sich die Oberfläche **nicht**. Unter
 dem Feld steht „Das Passwort kann gerade nicht geprüft werden. Bitte versuchen
@@ -325,3 +424,25 @@ einmal **Weiter** bzw. **Bestätigen**.
 Zurück auf das Passwort aus der Konfiguration (`config.toml`) geht es mit
 `sudo rm /etc/carnine/config.d/30-exit-password.toml` und einem Neustart des
 Backends (`sudo systemctl restart carnine-backend`).
+
+### Lizenzen
+
+**System → Lizenzen** listet die Lizenztexte der Software, die im Gerät steckt
+(#123). Ein Tipp auf eine Zeile öffnet den Text; der Pfeil oben links führt
+zurück zur Liste („Zurück zu Lizenzen“), von dort zurück zu **System**.
+
+- **Oben** die Texte des Systems, so wie das Backend sie in `/usr/share/doc`
+  findet: Quellcode-Angebot (GPL/LGPL), CarNine Backend, Rust-Bibliotheken im
+  Backend, CarNine Oberfläche, ivi-homescreen, MapLibre (Karte), Valhalla und
+  Stimme. Was auf einem Gerät nicht installiert ist, fehlt in der Liste.
+- **Zuletzt** „Flutter und Dart-Pakete“: die Lizenzen der Oberfläche selbst,
+  nach Paket sortiert. Die gibt es immer.
+- Die Überschriften stehen in der Sprache der Oberfläche, die Lizenztexte
+  selbst im Original (meist Englisch). Eine Überschrift, die das Backend neu
+  dazubringt, steht so da, wie es sie schickt (deutsch).
+- **Lange Texte** (die Rust-Bibliotheken haben fast 7000 Zeilen): Die Leiste
+  am rechten Rand lässt sich ziehen, damit ist man sofort an jeder Stelle.
+  Zeilen werden an die Breite angepasst umbrochen.
+- **Backend nicht erreichbar:** Über der Liste steht „Die Lizenzen des Systems
+  sind gerade nicht verfügbar.“ mit **Erneut versuchen**; die Flutter- und
+  Dart-Lizenzen stehen trotzdem darunter.

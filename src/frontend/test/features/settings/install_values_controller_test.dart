@@ -250,6 +250,51 @@ void main() {
     });
   });
 
+  group('the language of the interface (#217)', () {
+    test('goes with loading and with saving, asked at every call', () async {
+      final store = FakeInstallValuesStore();
+      var language = 'en';
+      final controller = InstallValuesController(
+        store: store,
+        password: '4321',
+        language: () => language,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.load();
+      language = 'fr';
+      controller.change(_value(controller, 'power_supply.enabled'), 'true');
+      await controller.save();
+
+      expect(store.loadLanguages, ['en']);
+      expect(store.saves.single.language, 'fr');
+    });
+
+    test('without one the backend answers in German, as before', () async {
+      final store = FakeInstallValuesStore();
+      final controller = _controller(store);
+
+      await controller.load();
+
+      expect(store.loadLanguages, ['']);
+    });
+
+    test('loading again keeps the unsaved changes', () async {
+      final store = FakeInstallValuesStore();
+      final controller = _controller(store);
+      await controller.load();
+      controller.change(_value(controller, 'reverse_gear.gpio_line'), '26');
+
+      await controller.load();
+
+      expect(controller.changeCount, 1);
+      expect(
+        controller.shownValue(_value(controller, 'reverse_gear.gpio_line')),
+        '26',
+      );
+    });
+  });
+
   group('from the backend', () {
     test('every field arrives as it is', () {
       final values = CarnineGrpcService.installValuesFrom(
