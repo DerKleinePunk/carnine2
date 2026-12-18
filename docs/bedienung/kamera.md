@@ -19,15 +19,16 @@ kommen aus der Kamera selbst.*
 
 ## Rückwärtsgang
 
-Liefert das Auto das Signal des Rückwärtsgangs (Eingang am Pi oder die
-Demo-Quelle, Einrichtung in [docs/07](../07-deployment.md#reversing-camera)),
+Liefert das Auto das Signal des Rückwärtsgangs (Eingang am Pi, eine
+Nachricht auf dem CAN-Bus oder die Demo-Quelle, Einrichtung in
+[docs/07](../07-deployment.md#reversing-camera)),
 schaltet die Oberfläche selbst um (#191):
 
 | Gang | Was passiert |
 |---|---|
 | **eingelegt** | Die Seite **Kamera** kommt, von jeder Seite aus. Offene Dialoge und die Bildschirmtastatur gehen dabei zu; was darin getippt war, ist weg. Musik, Route und Warteschlange bleiben. |
 | **heraus** | Sofort zurück auf die Seite von vorher. Hat man während der Rückwärtsfahrt selbst eine andere Seite gewählt, bleibt diese. |
-| **unbekannt** (Signal nicht lesbar) | Nichts wird umgeschaltet, auch nicht zurück. Auf der Seite Kamera steht oben „Rückwärtsgang: Signal fehlt“. |
+| **unbekannt** (Signal nicht lesbar, beim CAN-Bus auch: Nachricht bleibt aus) | Nichts wird umgeschaltet, auch nicht zurück. Auf der Seite Kamera steht oben „Rückwärtsgang: Signal fehlt“. |
 
 - War die Kamera schon offen, bleibt sie es auch nach dem Herausnehmen.
 - Die Kamera wird durch den Rückwärtsgang nicht als letzte Seite gemerkt:

@@ -1,9 +1,11 @@
 # 24 – CAN Adapter (MCP2515 on SPI0)
 
-**Status:** preparation only (2026-09-27). No CAN adapter is planned for
-now, and nothing in carnine2 talks CAN yet. This page fixes the pins so
-that nothing else takes them, and collects what is needed to bring up
-`can0` once an adapter is chosen. Open points are marked **TODO**. They
+**Status:** preparation (2026-09-27). No CAN adapter is chosen yet. Since
+#137 (535b827, 2026-12-18) the backend can read the reverse gear from one
+CAN message on any SocketCAN interface, see
+[Reverse gear from CAN](#reverse-gear-from-can); nothing else in carnine2
+talks CAN yet. This page fixes the pins so that nothing else takes them,
+and collects what is needed to bring up `can0` once an adapter is chosen. Open points are marked **TODO**. They
 depend on the car and on the module bought for it, so they are found out
 before fitting, not guessed here.
 
@@ -168,10 +170,36 @@ candump can0
 `cansend` frame format: `<can_id>#<data>`, e.g. `123#DEADBEEF`
 (usage text of `cansend`).
 
+Without any adapter, a virtual interface `vcan0` does for the software.
+`resources/tools/can/vcan-test.sh` creates one in a user and network
+namespace of its own and runs the backend's CAN tests against it, without
+root; CI does the same with `sudo` on every push.
+
+## Reverse gear from CAN
+
+`[reverse_gear] source = "can"` (#137) reads the gear from a bit field of
+one message: `data[can_byte] & can_mask == can_value` means in. Interface,
+identifier (11 or 29 bit), byte, mask, value and the timeout come from the
+configuration, because they depend on the car; configuration and rules in
+[07 – Reversing camera](07-deployment.md#reversing-camera).
+
+- The backend opens a raw SocketCAN socket on `can_interface` (default
+  `can0`) with a kernel filter on the identifier. It does not set the bit
+  rate or bring the interface up; that is done as in
+  [Bringing up can0](#bringing-up-can0).
+- No message for `timeout_ms` (default 500 ms) makes the gear unknown,
+  never out.
+- It only listens; it never sends on the bus.
+
+**TODO (vehicle-dependent, find out before fitting):** which message
+carries the reverse gear in the car, in which byte and bits, and how often
+it comes (the timeout must be longer than its interval). `candump` in
+listen-only mode while putting the gear in and out shows it.
+
 ## Reverse gear input (GPIO 26)
 
-Until the car's CAN bus is read, the reverse gear comes from a GPIO input
-(#137; Michael fixed GPIO 26 on 2026-11-20). The backend side is in place,
+Where the car's CAN bus is not read, the reverse gear comes from a GPIO
+input (#137; Michael fixed GPIO 26 on 2026-11-20). The backend side is in place,
 configured with `[reverse_gear]` (see
 [07 – Reversing camera](07-deployment.md#reversing-camera)).
 

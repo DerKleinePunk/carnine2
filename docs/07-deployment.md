@@ -32,7 +32,9 @@ The deployment architecture emphasizes reliability and minimal resource consumpt
   - The panel ships a cloned EDID whose timings the vc4 driver rejects; an
     EDID override keeps it on full KMS at its native mode, see
     [22 – Waveshare 1024x600 Display under Full KMS](22-waveshare-display-1024x600.md)
-- **CAN Interface** (planned, no CAN code in the backend yet):
+- **CAN Interface** (optional; the backend reads only the reverse gear from
+  one CAN message so far, #137, see [Reversing camera](#reversing-camera);
+  no telemetry yet):
   • Adapter: MCP2515 (SPI) or isolated CAN HAT (e.g. PiCAN 2, Kvaser)
   • Protocol: CAN 2.0B, 500 kbps or 1 Mbps (vehicle‑specific)
   • Connection: SPI bus or USB
@@ -725,9 +727,9 @@ none. `SaveCameraSettings` refuses a device outside `/dev/video*` and
 configuration has no effect on a field the database already holds; save that
 field again instead.
 
-**Reverse gear (#137, backend since 907f85b).** The backend reads the
-reverse gear from a GPIO input or, for trying without a car, from a demo
-source; the CAN source follows once the car's CAN adapter is known. The
+**Reverse gear (#137, backend since 907f85b, CAN since 535b827).** The
+backend reads the reverse gear from a GPIO input, from a bit field of a CAN
+message or, for trying without a car, from a demo source. The
 frontend shows the camera page while the gear is in and goes back to the
 page from before when it is out (#191, user guide
 [Kamera](bedienung/kamera.md#rückwärtsgang)). Set it in
@@ -737,7 +739,7 @@ the backend):
 
 ```toml
 [reverse_gear]
-source = "gpio"          # "none" (default), "gpio" or "demo"
+source = "gpio"          # "none" (default), "gpio", "can" or "demo"
 gpio_line = 26           # GPIO 26 = header pin 37; no default
 # gpio_chip = "/dev/gpiochip0"
 # active_low = true      # low while the gear is in (optocoupler to ground)
@@ -745,7 +747,43 @@ gpio_line = 26           # GPIO 26 = header pin 37; no default
 # debounce_ms = 50       # 0 to 1000, done by the kernel; 0 turns it off
 ```
 
-- `source = "can"` is refused at start with a message saying why.
+From the car's CAN bus instead (the values are made up; which message,
+byte and bits carry the gear depends on the car):
+
+```toml
+[reverse_gear]
+source = "can"
+# can_interface = "can0" # a SocketCAN interface, brought up beforehand (docs/24)
+can_id = 0x123           # identifier of the message; no default
+# can_extended = false   # true for a 29-bit identifier
+can_byte = 2             # 0 to 7; no default
+can_mask = 0x01          # the bits of can_byte that hold the gear, not 0
+can_value = 0x01         # data[can_byte] & can_mask == can_value: gear in
+# timeout_ms = 500       # 50 to 10000: no message this long, gear unknown
+# debounce_ms = 50       # here done by the backend: a change counts once it stood this long
+```
+
+- The CAN source reads classic CAN frames over SocketCAN. The kernel
+  filters on the identifier, so the backend sees only that one message.
+  `data[can_byte] & can_mask == can_value` means in, any other value out.
+  The values are checked at start: an identifier too large for 11 bits
+  (without `can_extended`), a `can_value` with bits outside `can_mask` or
+  a missing value is refused at start with a message saying which.
+- A message that stops coming makes the gear `UNKNOWN` after `timeout_ms`,
+  never `OUT`: a pulled plug must not look like a car going forward. The
+  first message after `UNKNOWN` counts at once; after that a change counts
+  once it has stood for `debounce_ms`. A message too short for `can_byte`
+  is ignored and logged once per opening of the interface.
+- The backend does not set up the interface. Bit rate and `ip link set
+  can0 up` belong to the system ([docs/24](24-can-adapter-mcp2515.md#bringing-up-can0)).
+  An interface that is missing or down makes the gear `UNKNOWN`; the
+  backend tries again every 5 s.
+- `GetReverseGear` names the source `REVERSE_GEAR_SOURCE_CAN` (#396).
+- Test without a car: `resources/tools/can/vcan-test.sh` runs the
+  backend's CAN tests against a `vcan0` in a user namespace of its own, no
+  root needed (the kernel module `vcan` must be there; once `sudo modprobe
+  vcan` if not). CI runs them on every push.
+- All values can also be set on the expert page (heading "Rückwärtsgang").
 - `gpio_line` has no default because it depends on the wiring; GPIO 26
   (pin 37) is the input planned for the car (wiring and levels in
   [docs/24](24-can-adapter-mcp2515.md#reverse-gear-input-gpio-26)). The backend
@@ -765,8 +803,9 @@ media_grpc_client <endpoint> reverse-gear-stream     # status, then each change
 media_grpc_client <endpoint> set-reverse-gear in     # in|out|unknown, demo only
 ```
 
-Tested so far in WSL (demo source, and a GPIO source without a chip), not
-yet on a Pi with a real switch.
+Tested so far in WSL (demo source, a GPIO source without a chip, and the
+CAN source against `vcan0`), not yet on a Pi with a real switch or a real
+CAN bus (#137 stays open for that).
 
 #### Switches over MQTT
 

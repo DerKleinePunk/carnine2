@@ -3,7 +3,7 @@
 The CarPC system runs as a standalone unit inside the vehicle. Its primary actors include:
 
 * **Driver/Passenger** – interacts with the touchscreen UI for navigation, media, and settings.
-* **Vehicle** – switches the system on and off through the ignition (via the power supply AuPrV1_1); later provides sensor data via the CAN bus (planned, not implemented).
+* **Vehicle** – switches the system on and off through the ignition (via the power supply AuPrV1_1); can report the reverse gear in a CAN message (#137); further sensor data via the CAN bus is planned, not implemented.
 * **GPS mouse** – provides position and time over NMEA.
 * **MQTT broker** (optional, #134) – a broker in the car's LAN with home automation devices behind it (lights, pumps, awnings); the backend switches them as controls and can announce its own controls there (ADR-040). The backend connects to it, it opens no port of its own for this.
 * **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. Update servers and streaming sources over Wi‑Fi or tethering are possible later. The one optional exception today: traffic messages for German motorways from the Autobahn GmbH API (no account), off until the user turns it on; the frontend then fetches them through local_map every 5 minutes while a route is active (#179).
@@ -13,7 +13,7 @@ Scope of this documentation is limited to the software architecture; hardware de
 The system consists of two main blocks:
 
 * **Flutter frontend** – UI layer running in a Linux window with access to touchscreen input.
-* **Rust backend** – headless service handling business logic, media playback, navigation, data storage, and the power supply link (CAN communication is planned).
+* **Rust backend** – headless service handling business logic, media playback, navigation, data storage, and the power supply link (on the CAN bus only the reverse gear so far).
 
 Interaction between the two uses gRPC over a local socket (Unix domain socket or TCP loopback) to enable strongly‑typed messages and better performance.
 

@@ -10,6 +10,7 @@ the ideas that have no issue yet. What is built is described in the ADRs
 | Topic | Where it is described |
 |---|---|
 | Reversing camera, reverse gear from GPIO | ADR-036, [07](07-deployment.md) |
+| Reverse gear from CAN (#137; in `feature/backend`, not released yet, no car test yet) | ADR-036, [24](24-can-adapter-mcp2515.md#reverse-gear-from-can) |
 | Spoken turn announcements, lane hints | ADR-025, [26](26-turn-announcements.md) |
 | Music from the phone (A2DP, AVRCP) | ADR-029, [28](28-music-from-phone.md) |
 | Switches and sliders, IO board, case fan, backlight | ADR-030, [06](06-runtime.md) scenario 5 |
@@ -43,8 +44,7 @@ the power-cycle test of #36 is done.
 
 ## Later (issues without a release)
 
-- **Vehicle:** reverse gear from CAN (#137, built on
-  `feature/reverse-gear-can`), CAN telemetry once the car's adapter is known
+- **Vehicle:** CAN telemetry once the car's adapter is known
   ([24](24-can-adapter-mcp2515.md)), the start page with vehicle status (#94)
 - **Home automation:** the rest of #134: TLS to the broker, the
   `ControlDriver` trait, more kinds of control (push buttons, readings)

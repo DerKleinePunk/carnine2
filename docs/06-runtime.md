@@ -352,8 +352,9 @@ stop starts the 5-second fallback timer for `getty@tty1` (Scenario 1).
 ### Scenario 8: Reverse Gear Shows the Camera
 
 1. At start the backend opens the reverse gear source from `[reverse_gear]`:
-   a GPIO input (e.g. an optocoupler on the reversing light), the demo
-   source, or none (`src/backend/src/reverse_gear.rs`).
+   a GPIO input (e.g. an optocoupler on the reversing light), one CAN
+   message (`reverse_gear_can.rs`, #137), the demo source, or none
+   (`src/backend/src/reverse_gear.rs`).
 2. The frontend follows `SystemService.StreamReverseGear`, which starts with
    the status and then sends every change: `IN`, `OUT` or `UNKNOWN`.
 3. `IN`: the frontend remembers the open page and shows the camera page
@@ -362,9 +363,10 @@ stop starts the 5-second fallback timer for `getty@tty1` (Scenario 1).
    picture itself; no video passes through gRPC.
 4. `OUT`: the frontend goes back to the remembered page, unless the driver
    chose another page meanwhile.
-5. `UNKNOWN` (a source is set up but the line cannot be read): the frontend
-   switches nothing, and the camera page says that the signal is missing. The
-   backend tries the line again every 5 s.
+5. `UNKNOWN` (a source is set up but the line or CAN interface cannot be
+   read, or the CAN message has not come for `timeout_ms`): the frontend
+   switches nothing, and the camera page says that the signal is missing.
+   The backend tries the line or interface again every 5 s.
 
 With the demo source, `SetReverseGear` sets the gear (for WSL and the trade
 fair); with any other source it answers `FAILED_PRECONDITION`, so no client
