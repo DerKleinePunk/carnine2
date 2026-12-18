@@ -587,8 +587,29 @@ impl<B: Bluez> Manager<B> {
             return Err(BluetoothError::Limit(self.settings.max_paired_devices));
         }
         let seconds = self.settings.pairing_window.as_secs() as u32;
-        self.call("registering the agent", self.bluez.register_agent())
-            .await?;
+        // A registration left over makes BlueZ refuse a new one
+        // (AlreadyExists) until bluetoothd restarts: the adapter went away
+        // with the window open, RegisterAgent went through but not
+        // RequestDefaultAgent, or unregistering failed. So drop it first;
+        // that there is none is the normal case (#367).
+        if let Err(error) = self
+            .call(
+                "unregistering a leftover agent",
+                self.bluez.unregister_agent(),
+            )
+            .await
+        {
+            debug!(error = %format!("{error:#}"), "bluetooth: no agent left over");
+        }
+        if let Err(error) = self
+            .call("registering the agent", self.bluez.register_agent())
+            .await
+        {
+            let _ = self
+                .call("unregistering the agent", self.bluez.unregister_agent())
+                .await;
+            return Err(error.into());
+        }
         if let Err(error) = self
             .call(
                 "opening pairing",
@@ -817,24 +838,61 @@ impl<B: Bluez> Manager<B> {
                 if self.connected.as_deref() == Some(address.as_str()) {
                     return;
                 }
-                let device = self.name_of(&address).await;
-                info!(%address, %device, "bluetooth: phone connected");
-                self.connected = Some(address.clone());
-                if self.saved.last_device.as_deref() != Some(address.as_str()) {
-                    self.saved.last_device = Some(address);
-                    self.persist();
-                }
-                self.emit(BluetoothEvent::DeviceConnected { device });
+                // Only a paired phone counts; a device BlueZ merely knows
+                // gets no audio and sets nothing (#365).
+                let Some(phone) = self.paired_device(&address).await else {
+                    debug!(%address, "bluetooth: a device that is not paired connected, ignored");
+                    return;
+                };
+                self.show_connected(phone);
             }
             BluezSignal::Disconnected { address } => {
-                if self.connected.as_deref() == Some(address.as_str()) {
-                    self.connected = None;
+                // Only the phone shown is reported gone; another one still
+                // connected takes its place (#365).
+                if self.connected.as_deref() != Some(address.as_str()) {
+                    debug!(%address, "bluetooth: a device not shown disconnected");
+                    return;
                 }
-                let device = self.name_of(&address).await;
+                self.connected = None;
+                let devices = self.devices().await.unwrap_or_default();
+                let device = devices
+                    .iter()
+                    .find(|known| known.address == address)
+                    .map(|known| known.name.clone())
+                    .unwrap_or_else(|| address.clone());
                 info!(%address, %device, "bluetooth: phone disconnected");
                 self.emit(BluetoothEvent::DeviceDisconnected { device });
+                if let Some(still) = devices
+                    .into_iter()
+                    .find(|known| known.paired && known.connected && known.address != address)
+                {
+                    self.show_connected(still);
+                }
             }
         }
+    }
+}
+
+impl<B: Bluez> Manager<B> {
+    /// The device at `address` if it is paired.
+    async fn paired_device(&self, address: &str) -> Option<DeviceInfo> {
+        self.devices()
+            .await
+            .ok()?
+            .into_iter()
+            .find(|device| device.address == address && device.paired)
+    }
+
+    /// Shows `phone` as the connected one and remembers it for the next
+    /// start.
+    fn show_connected(&mut self, phone: DeviceInfo) {
+        info!(address = %phone.address, device = %phone.name, "bluetooth: phone connected");
+        self.connected = Some(phone.address.clone());
+        if self.saved.last_device.as_deref() != Some(phone.address.as_str()) {
+            self.saved.last_device = Some(phone.address);
+            self.persist();
+        }
+        self.emit(BluetoothEvent::DeviceConnected { device: phone.name });
     }
 }
 

@@ -28,6 +28,8 @@ struct FakeState {
     busy: u32,
     /// A call whose name starts with the prefix fails this many times.
     fail_times: Option<(&'static str, u32)>,
+    /// RegisterAgent goes through but RequestDefaultAgent fails (#367).
+    half_register: bool,
 }
 
 #[derive(Clone, Default)]
@@ -52,6 +54,14 @@ impl FakeBluez {
             trusted: paired,
             connected: false,
         });
+    }
+
+    fn set_connected(&self, address: &str, connected: bool) {
+        self.state()
+            .devices
+            .iter_mut()
+            .filter(|device| device.address == address)
+            .for_each(|device| device.connected = connected);
     }
 
     fn calls(&self) -> Vec<String> {
@@ -120,12 +130,24 @@ impl Bluez for FakeBluez {
     }
     async fn register_agent(&self) -> Result<()> {
         self.enter("register agent".into()).await?;
-        self.state().agent = true;
+        let mut state = self.state();
+        // Like BlueZ: one registration per agent path.
+        if state.agent {
+            bail!("org.bluez.Error.AlreadyExists");
+        }
+        state.agent = true;
+        if state.half_register {
+            bail!("RequestDefaultAgent failed");
+        }
         Ok(())
     }
     async fn unregister_agent(&self) -> Result<()> {
         self.enter("unregister agent".into()).await?;
-        self.state().agent = false;
+        let mut state = self.state();
+        if !state.agent {
+            bail!("org.bluez.Error.DoesNotExist");
+        }
+        state.agent = false;
         Ok(())
     }
     async fn devices(&self) -> Result<Vec<DeviceInfo>> {
@@ -735,6 +757,109 @@ async fn connected_phones_are_reported_and_remembered() {
     }));
 }
 
+impl Rig {
+    async fn shown(&self) -> Option<String> {
+        self.handle.status().await.unwrap().connected_device
+    }
+
+    fn last_saved(&self) -> Option<String> {
+        self.saved
+            .lock()
+            .unwrap()
+            .last()
+            .and_then(|saved| saved.last_device.clone())
+    }
+
+    async fn phone_comes(&self, address: &str) {
+        self.fake.set_connected(address, true);
+        self.signal(BluezSignal::Connected {
+            address: address.into(),
+        })
+        .await;
+    }
+
+    async fn phone_goes(&self, address: &str) {
+        self.fake.set_connected(address, false);
+        self.signal(BluezSignal::Disconnected {
+            address: address.into(),
+        })
+        .await;
+    }
+}
+
+/// #365: two paired phones, the second leaves; the first one still plays
+/// and is shown and remembered again.
+#[tokio::test(start_paused = true)]
+async fn a_second_phone_leaving_shows_the_first_again() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Pixel", true);
+    rig.phone_comes(PHONE).await;
+    rig.phone_comes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("Pixel"));
+    assert_eq!(rig.last_saved().as_deref(), Some(OTHER));
+    rig.drain();
+
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("A55"));
+    assert_eq!(rig.last_saved().as_deref(), Some(PHONE));
+    assert_eq!(
+        rig.drain(),
+        [
+            BluetoothEvent::DeviceDisconnected {
+                device: "Pixel".into()
+            },
+            BluetoothEvent::DeviceConnected {
+                device: "A55".into()
+            },
+        ]
+    );
+}
+
+/// #365: the phone not shown leaving changes nothing on the screen.
+#[tokio::test(start_paused = true)]
+async fn a_phone_not_shown_leaving_keeps_the_shown_one() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Pixel", true);
+    rig.phone_comes(PHONE).await;
+    rig.phone_comes(OTHER).await;
+    rig.drain();
+
+    rig.phone_goes(PHONE).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("Pixel"));
+    assert_eq!(rig.last_saved().as_deref(), Some(OTHER));
+    assert_eq!(rig.drain(), []);
+}
+
+/// #365: a device BlueZ knows but that is not paired sets nothing.
+#[tokio::test(start_paused = true)]
+async fn a_device_that_is_not_paired_is_no_connected_phone() {
+    let mut rig = rig().await;
+    rig.fake.add_device(OTHER, "Fremd", false);
+    let saves = rig.saved.lock().unwrap().len();
+    rig.phone_comes(OTHER).await;
+    assert_eq!(rig.shown().await, None);
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.drain(), []);
+    assert_eq!(rig.saved.lock().unwrap().len(), saves, "nothing saved");
+}
+
+/// #365: a stranger does not replace the phone shown.
+#[tokio::test(start_paused = true)]
+async fn a_device_that_is_not_paired_does_not_replace_the_phone() {
+    let mut rig = rig().await;
+    rig.fake.add_device(PHONE, "A55", true);
+    rig.fake.add_device(OTHER, "Fremd", false);
+    rig.phone_comes(PHONE).await;
+    rig.drain();
+    rig.phone_comes(OTHER).await;
+    rig.phone_goes(OTHER).await;
+    assert_eq!(rig.shown().await.as_deref(), Some("A55"));
+    assert_eq!(rig.last_saved().as_deref(), Some(PHONE));
+    assert_eq!(rig.drain(), []);
+}
+
 #[tokio::test(start_paused = true)]
 async fn without_an_adapter_nothing_breaks() {
     let mut rig = rig_with(FakeBluez::default(), true, Saved::default()).await;
@@ -822,6 +947,42 @@ async fn a_hanging_bluetoothd_gets_an_error_in_time() {
     assert!(!rig.fake.state().window_open);
     // The manager still answers.
     rig.handle.status().await.unwrap();
+}
+
+/// #367: the adapter goes away with the window open while bluetoothd
+/// stays; the agent stays registered there.
+#[tokio::test(start_paused = true)]
+async fn pairing_opens_again_after_the_adapter_left_with_the_window_open() {
+    let rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.signal(BluezSignal::AdapterRemoved).await;
+    assert!(rig.fake.state().agent, "still registered in bluetoothd");
+    rig.signal(BluezSignal::AdapterAdded).await;
+    rig.handle.start_pairing().await.unwrap();
+    assert!(rig.fake.state().agent);
+}
+
+/// #367: RegisterAgent went through, RequestDefaultAgent did not.
+#[tokio::test(start_paused = true)]
+async fn a_half_registered_agent_does_not_block_the_next_window() {
+    let rig = rig().await;
+    rig.fake.state().half_register = true;
+    assert!(rig.handle.start_pairing().await.is_err());
+    assert!(!rig.fake.state().agent, "unregistered on the error path");
+    rig.fake.state().half_register = false;
+    rig.handle.start_pairing().await.unwrap();
+}
+
+/// #367: unregistering failed when the window closed.
+#[tokio::test(start_paused = true)]
+async fn a_failed_unregister_does_not_block_the_next_window() {
+    let rig = rig().await;
+    rig.handle.start_pairing().await.unwrap();
+    rig.fake.state().fail = Some("unregister agent");
+    rig.handle.cancel_pairing().await.unwrap();
+    assert!(rig.fake.state().agent);
+    rig.fake.state().fail = None;
+    rig.handle.start_pairing().await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]
