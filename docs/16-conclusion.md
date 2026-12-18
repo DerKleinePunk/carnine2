@@ -4,10 +4,11 @@ The documented architecture defines a clear split between a Flutter frontend and
 
 The project has a strong architecture baseline across solution strategy, runtime behavior, deployment planning, quality goals, and risk management. UI/UX governance is explicitly anchored in Stitch and linked to the implementation workflow.
 
-The system runs on the target hardware: Debian packages and SD-card images are built with scripts (`build_pi.sh`, `deploy_pi.sh`, the debos recipe), CI checks lint, tests and an arm64 build on every pull request and reports test coverage (backend 89.8 %, frontend 88.1 % of lines, 2026-11-15), and the API contract lives in `src/proto/carnine.proto`. Open priorities are:
-- CAN integration (adapter depends on the vehicle, docs/23)
+The system runs on the target hardware: Debian packages and SD-card images are built with scripts (`build_pi.sh`, `deploy_pi.sh`, the debos recipe), CI checks lint, tests and an arm64 build on every pull request and reports test coverage (backend 89.6 %, frontend 90.4 % of lines, 2026-12-18 at 4882437), and the API contract lives in `src/proto/carnine.proto`. Since then music from the phone (0.24.0), switches over MQTT and updates on request (both in `feature/backend` for 0.25.0) have been built. Open priorities are (December 2026):
+- The motherboard as power supply in the car, and the device tests that go with it (docs/23)
+- CAN telemetry, once the car's adapter is known (docs/24)
+- The page for updates in the settings (#20) and the first signed release over GitHub
 - Automated tests on the device (today the device checks are done by hand)
-- OTA updates
 
 ## Next Documentation Steps
 

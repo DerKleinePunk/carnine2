@@ -32,11 +32,11 @@
 ## Nice-to-Haves
 
 ### User Experience
-- [ ] Add contextual degraded-mode UX when backend features are partially unavailable
+- [ ] Add contextual degraded-mode UX when backend features are partially unavailable (partly there: connection banner, hints for a missing audio output, greyed-out controls)
 - [ ] Add startup diagnostics screen for connectivity and service readiness
 
 ### Developer Experience
-- [ ] Add one-command developer bootstrap scripts per platform
+- [ ] Add one-command developer bootstrap scripts per platform (Linux desktop done: `run_linux.sh`, 07 §3.5)
 - [ ] Add local contract-check command to validate generated RPC stubs
 
 ### Monitoring & Observability

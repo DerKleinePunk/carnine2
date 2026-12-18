@@ -15,8 +15,8 @@ Neither `vc4-fkms-v3d` nor the `hdmi_cvt` / `hdmi_mode` lines are needed.
 Firmware KMS (`vc4-fkms-v3d`) does not offer atomic modeset, overlay planes and
 explicit sync in the same way full KMS does. The ivi-homescreen runtime
 evaluated in [19 – ivi-homescreen Evaluation](19-ivi-homescreen-evaluation.md)
-uses its `drm-kms-egl` backend on exactly those features. Staying on full KMS
-keeps that option open.
+uses its `drm-kms-egl` backend on exactly those features. Since ADR-020 the
+frontend runs under ivi-homescreen, so full KMS is required, not an option.
 
 ## The problem
 
@@ -242,8 +242,8 @@ What follows from the EDID:
   sink and announces no audio, which matches a panel without speakers.
   Sound belongs on the jack ([Ton über die Klinke](bedienung/ton-klinke.md),
   or the `waveshare-jack` image).
-- **The image currently forces the 7H's timings on the 7C.** With
-  `display:waveshare-1024x600` it sends 50.25 MHz and a total of 1344 x 625
+- **Before 0.11.0 the image forced the 7H's timings on the 7C.** With
+  `display:waveshare-1024x600` it sent 50.25 MHz and a total of 1344 x 625
   instead of the 7C's own 49 MHz and 1312 x 624, and the opposite vertical
   sync polarity. The tester reports a flickering picture on the 7C; whether
   these timings are the cause is open.
@@ -264,6 +264,15 @@ explains.
 
 Not captured yet: `/sys/class/drm/card*-HDMI-A-1/modes`, `fb0` and `dmesg`
 from that Pi (see "Verification after boot").
+
+## Brightness
+
+The panel itself has no brightness control the Pi can reach. A 7H modified
+for it (a resistor out, its pad to GPIO 19) takes the backlight from the
+Pi's PWM channel 1; the settings set it then (`[display.backlight]`,
+`SystemService.Get/SetDisplayBrightness`, never below 10 %). No test unit is
+modified yet; details in [07](07-deployment.md#peripherals-and-interfaces) and
+[29](29-deployment-notes.md#case-fan-and-display-backlight-pwm).
 
 ## Touch input
 

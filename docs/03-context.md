@@ -5,6 +5,10 @@ The CarPC system runs as a standalone unit inside the vehicle. Its primary actor
 * **Driver/Passenger** – interacts with the touchscreen UI for navigation, media, and settings.
 * **Vehicle** – switches the system on and off through the ignition (via the power supply AuPrV1_1); can report the reverse gear in a CAN message (#137); further sensor data via the CAN bus is planned, not implemented.
 * **GPS mouse** – provides position and time over NMEA.
+* **Phone** – plays its music into the car PC over Bluetooth (A2DP, AVRCP) after pairing by code comparison; its hotspot can give the device a network (docs/28).
+* **Reversing camera** – a USB grabber or USB camera, shown while the reverse gear is in (V4L2, read by the frontend).
+* **IO board and fans** – relays over I²C (MCP23017), case fans and display backlight over PWM, switched by the backend.
+* **Vehicle power supply** – AuPrV1_1 or the motherboard on a serial line; it watches the backend's sign of life and the ignition (docs/23).
 * **MQTT broker** (optional, #134) – a broker in the car's LAN with home automation devices behind it (lights, pumps, awnings); the backend switches them as controls and can announce its own controls there (ADR-040). The backend connects to it, it opens no port of its own for this.
 * **External services** – none are needed while driving: maps (MBTiles) and routing (Valhalla) run on the device. From 0.25.0 the device can check GitHub for a signed release and install it on request, over Wi‑Fi or a phone's hotspot (#148, ADR-027); streaming sources are possible later. The one optional exception today: traffic messages for German motorways from the Autobahn GmbH API (no account), off until the user turns it on; the frontend then fetches them through local_map every 5 minutes while a route is active (#179).
 
@@ -13,7 +17,7 @@ Scope of this documentation is limited to the software architecture; hardware de
 The system consists of two main blocks:
 
 * **Flutter frontend** – UI layer running in a Linux window with access to touchscreen input.
-* **Rust backend** – headless service handling business logic, media playback, navigation, data storage, and the power supply link (on the CAN bus only the reverse gear so far).
+* **Rust backend** – headless service handling business logic, media playback, navigation with spoken announcements, Bluetooth, the switches, data storage, updates and the power supply link (on the CAN bus only the reverse gear so far).
 
 Interaction between the two uses gRPC over a local socket (Unix domain socket or TCP loopback) to enable strongly‑typed messages and better performance.
 
