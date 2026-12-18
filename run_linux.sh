@@ -273,7 +273,6 @@ cover_cache_dir = "$DEV_DIR/covers"
 
 [audio]
 volume_state_path = "$DEV_DIR/audio-volume"
-navigation_interrupt = "pause_music"
 
 [logging]
 directory = "$DEV_DIR/logs"

@@ -174,9 +174,6 @@ rescan_on_start = true
 resume_mode = "restore_paused"
 cover_cache_dir = "$DEV_DIR/covers"
 
-[audio]
-navigation_interrupt = "pause_music"
-
 [logging]
 directory = "$DEV_DIR/logs"
 level = "info"
