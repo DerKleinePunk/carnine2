@@ -159,7 +159,7 @@ interface). There are no teams.
 | **Protobuf Code Generation** | Done: `build.rs` generates the code from `src/proto` | Medium | Low | Done |
 | **Async Runtime Tuning** | `tokio` config (thread pools, timers) not optimized for RPi4 | Medium | Medium | Medium |
 | **Configuration Management** | Done: TOML with `config.d` drop-ins and `CARNINE_*` overrides | Medium | Low | Done |
-| **CAN (ADR-006)** | ADR-006 decided CAN over RS232 with a custom driver; the hardware planned now is an MCP2515 on SPI0 with SocketCAN ([24](24-can-adapter-mcp2515.md)). The ADR and the plan are not reconciled | Medium | Low | Medium |
+| **CAN (ADR-006)** | ADR-006 decided CAN over RS232 with a custom driver; the reverse gear from CAN (#137) uses SocketCAN, like the MCP2515 planned on SPI0 ([24](24-can-adapter-mcp2515.md)). ADR-006 is marked superseded; a new ADR for CAN telemetry is still missing | Low | Low | Low |
 | **Voice Input (ADR-024)** | Decided, not built; waits for the microphone | Low | High | Low |
 | **Guidance Stream** | `StreamGuidance` is only reserved in the contract; route progress lives in the frontend's map library | Low | Medium | Low |
 

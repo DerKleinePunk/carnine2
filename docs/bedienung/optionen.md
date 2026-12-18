@@ -339,17 +339,24 @@ Seitenmenü fragen „Änderungen verwerfen?“. **Abbrechen** bleibt auf der Se
 Kamera ohne Frage, die Änderungen sind dann weg. Im Messe-Modus springt die
 Oberfläche nicht zur Karte, solange Änderungen offen sind.
 
-**Welche Werte das Backend nennt** (Stand 0.22.0; kommt im Backend einer dazu,
+**Welche Werte das Backend nennt** (Stand 0.22.0, CAN-Werte seit #137; kommt im Backend einer dazu,
 erscheint er ohne Änderung der Oberfläche):
 
 | Überschrift | Schlüssel | Bezeichnung |
 |---|---|---|
-| Rückwärtsgang | `reverse_gear.source` | Quelle (keine, GPIO-Eingang, Vorführung über gRPC) |
+| Rückwärtsgang | `reverse_gear.source` | Quelle (keine, GPIO-Eingang, CAN-Nachricht, Vorführung über gRPC) |
 | | `reverse_gear.gpio_chip` | GPIO-Chip |
 | | `reverse_gear.gpio_line` | GPIO-Leitung (0 bis 511) |
 | | `reverse_gear.active_low` | Aktiv bei Masse |
 | | `reverse_gear.bias` | Widerstand |
 | | `reverse_gear.debounce_ms` | Entprellen (ms) |
+| | `reverse_gear.can_interface` | CAN-Schnittstelle |
+| | `reverse_gear.can_id` | CAN-ID (dezimal, z. B. 291 für 0x123) |
+| | `reverse_gear.can_extended` | Erweiterte ID |
+| | `reverse_gear.can_byte` | Datenbyte (0 bis 7) |
+| | `reverse_gear.can_mask` | Bitmaske (dezimal) |
+| | `reverse_gear.can_value` | Wert für eingelegt (dezimal) |
+| | `reverse_gear.timeout_ms` | Zeitlimit (ms) |
 | Tonausgabe | `audio.output_card` | Ausgang (Soundkarte) |
 | | `audio.mixer_control` | Lautstärkeregler |
 | | `audio.channels` | Kanäle (2, 4, 6) |

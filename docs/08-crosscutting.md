@@ -26,13 +26,13 @@ This section describes architectural principles, patterns, and technologies that
 What the backend does when a part fails, as built:
 - **Audio output**: `RetryingAudioEngine` keeps the backend running without a sound card and reports `AUDIO_OUTPUT_UNAVAILABLE`/`AVAILABLE` (#56)
 - **Power supply**: the backend sends its sign of life (`+`) while it runs; if it stops, the supply cuts the Pi after about 3 s. A line that vanished or failed is opened again every 3 s. `POWEROFF` from the supply shuts the Pi down; `$` tells the supply when the Pi is about to power off (docs/23)
-- **IO board and GPIO**: a MCP23017 that does not answer, or the reverse gear line, is tried again every 5 s; the current values go onto the chip when it is back
+- **IO board, GPIO and CAN**: a MCP23017 that does not answer, the reverse gear line or its CAN interface is tried again every 5 s; a CAN message that stops coming makes the gear unknown, never out; the current values go onto the chip when it is back
 - **MQTT broker** (#134): the connection is tried again after 1 s, then with growing waits up to 30 s; meanwhile the MQTT controls are unavailable. A reconnect sends nothing to the devices, it only subscribes again (ADR-040)
 - **Optional parts**: Bluetooth, the voice and the power supply can be missing; the backend runs on without them and reports them as unavailable
 - **Configuration**: a `99-ui.toml` from the expert page that would not start the backend is left out at start, so the car PC still comes up (the rest of the configuration still has to be valid)
 - **Frontend gRPC calls**: retries in fixed steps (for `ReportUiReady`: 250 ms, 500 ms, 1 s, then every 2 s); streams are opened again after a backend restart
 - **Power interruptions**: state that must survive (playlists, resume, settings) is in SQLite; the hard power loss itself is a risk (11)
-- **CAN Bus** (planned): no CAN connection exists yet
+- **CAN Bus**: only the reverse gear is read so far (above); telemetry is planned
 
 ## 8.3 Security
 
@@ -69,7 +69,7 @@ What the backend does when a part fails, as built:
 ### Inter-Process Communication
 - **gRPC**: Primary IPC between frontend/backend; protobuf for type safety
 - **Unix Domain Sockets**: Local communication for security and performance
-- **CAN Bus** (planned): Vehicle data via socketcan. `CarnineService.GetCanData` exists in the contract but returns a fixed placeholder value; bitrate and adapter depend on the vehicle
+- **CAN Bus**: SocketCAN, raw socket with a kernel filter; today only the reverse gear (#137, ADR-036), the backend only listens. Vehicle telemetry is planned: `CarnineService.GetCanData` exists in the contract but returns a fixed placeholder value; bitrate and adapter depend on the vehicle
 
 ### External Interfaces
 - **Map tiles**: read locally from MBTiles, no network needed
@@ -117,7 +117,7 @@ What the backend does when a part fails, as built:
 
 ### Integration Testing
 - **End-to-End** (planned): Automated tests on target hardware. Today the checks on the Pi are done by hand and recorded in the pull request or issue
-- **CAN Simulation** (planned): Virtual CAN interfaces for testing without real vehicle
+- **CAN Simulation**: the reverse gear's CAN tests run against a virtual `vcan0` (`resources/tools/can/vcan-test.sh`, in a user namespace without root; in CI with `sudo`)
 
 ### Continuous Integration
 - **Build Pipeline**: GitHub Actions (`.github/workflows/ci.yml`): backend `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`; frontend `flutter analyze` and `flutter test`; shellcheck and tests for the image scripts, the package checksums, the frontend package (start order and boot logo handover, ADR-026) and the trade fair setup; the tests of the demo tools, the ivi-homescreen SBOM script and the speech trial tools (Python); a native arm64 release build; an SBOM of our own dependencies (`Cargo.lock`, `pubspec.lock`) with syft, checked with grype, which fails only on a Critical finding that has a fix (#41, accepted findings in `.grype.yaml`)

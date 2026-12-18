@@ -161,9 +161,11 @@ placeholder.
 
 ## ADR-006: CAN-Bus Integration - Direct RS232 via Custom Driver
 
-**Status:** Accepted, not implemented. `GetCanData` returns a fixed placeholder
-value; the pins prepared since for an MCP2515 on SPI0 (docs/24) point to
-SocketCAN, so this decision has to be revisited before the CAN work starts.
+**Status:** Superseded in practice, not yet replaced by a new ADR. The
+first CAN code, the reverse gear (#137, ADR-036), uses SocketCAN, not
+RS232, and the pins prepared for an MCP2515 on SPI0 (docs/24) point the
+same way. `GetCanData` still returns a fixed placeholder value. A decision
+for CAN telemetry replaces this one when that work starts.
 
 **Context:**
 Vehicle provides diagnostic and telemetry data over CAN-bus interface. System needs low-latency access to this data with minimal dependencies.
@@ -1751,18 +1753,23 @@ empty the sections its message did not carry.
 ## ADR-036: Reverse Gear as One Status, Camera Picture in the Frontend
 
 **Status:** Accepted; GPIO and demo source implemented (907f85b,
-2026-11-20), CAN source open (#137). Camera settings #79.
+2026-11-20), CAN source implemented (#137, PR #393, 535b827, 2026-12-18;
+tested against `vcan`, not yet on a car). Camera settings #79.
 
 **Context:**
 In reverse the screen should show the reversing camera at once and go back
 afterwards. Where the signal comes from depends on the car: a reversing
-light through an optocoupler on a GPIO, later CAN.
+light through an optocoupler on a GPIO, or a message on the car's CAN bus.
 
 **Decision:**
 - The backend turns every source into one status `IN`/`OUT`/`UNKNOWN`
   (`SystemService.Get/StreamReverseGear`). `[reverse_gear] source` chooses
-  `gpio`, `demo` or `none`; `can` is refused until the adapter is known. A
-  line that cannot be read is `UNKNOWN`, never `OUT`.
+  `gpio`, `can`, `demo` or `none`. A line or CAN interface that cannot be
+  read, or a CAN message that stops coming, is `UNKNOWN`, never `OUT`.
+- The CAN source reads one bit field of one message over SocketCAN
+  (`data[can_byte] & can_mask == can_value`), all of it from the
+  configuration, and never sends on the bus. Setting up the interface (bit
+  rate) is left to the system.
 - The frontend switches to the camera page while the gear is in. The picture
   comes from the `video_grabber` platform view, which reads the V4L2 device
   itself; the backend only keeps the camera settings (`CameraService`) and
@@ -1776,6 +1783,8 @@ light through an optocoupler on a GPIO, later CAN.
 **Consequences:**
 - `SetReverseGear` works only with the demo source, so no client can
   overrule the car.
+- Which CAN message carries the gear has to be found out per car
+  ([24](24-can-adapter-mcp2515.md#reverse-gear-from-can)).
 - Some old webcams (`gspca`) freeze the Pi and are not supported.
 
 **References:** [07 – Deployment](07-deployment.md) (camera, reverse gear),
