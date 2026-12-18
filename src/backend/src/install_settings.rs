@@ -82,6 +82,7 @@ pub const SCHEMA: &[Setting] = &[
             choices: &[
                 ("none", "keine"),
                 ("gpio", "GPIO-Eingang"),
+                ("can", "CAN-Nachricht"),
                 ("demo", "Vorführung (über gRPC)"),
             ],
             numeric: false,
@@ -147,6 +148,91 @@ pub const SCHEMA: &[Setting] = &[
             unit: "ms",
         },
         default: "50",
+        optional: false,
+    },
+    Setting {
+        key: "reverse_gear.can_interface",
+        group: GROUP_REVERSE,
+        label: "CAN-Schnittstelle",
+        help: "Netzwerkschnittstelle des CAN-Adapters, z. B. can0.",
+        kind: Kind::Text { max_len: 15 },
+        default: "can0",
+        optional: false,
+    },
+    Setting {
+        key: "reverse_gear.can_id",
+        group: GROUP_REVERSE,
+        label: "CAN-ID",
+        help: "Kennung der Nachricht mit dem Rückwärtsgang, dezimal (z. B. 291 für 0x123). \
+               Hängt vom Fahrzeug ab. Nötig bei Quelle CAN.",
+        kind: Kind::Integer {
+            min: 0,
+            max: 0x1FFF_FFFF,
+            unit: "",
+        },
+        default: "",
+        optional: true,
+    },
+    Setting {
+        key: "reverse_gear.can_extended",
+        group: GROUP_REVERSE,
+        label: "Erweiterte ID",
+        help: "Die Kennung hat 29 Bit statt 11.",
+        kind: Kind::Bool,
+        default: "false",
+        optional: false,
+    },
+    Setting {
+        key: "reverse_gear.can_byte",
+        group: GROUP_REVERSE,
+        label: "Datenbyte",
+        help: "Byte der Nachricht (0 bis 7), in dem der Gang steht. Nötig bei Quelle CAN.",
+        kind: Kind::Integer {
+            min: 0,
+            max: 7,
+            unit: "",
+        },
+        default: "",
+        optional: true,
+    },
+    Setting {
+        key: "reverse_gear.can_mask",
+        group: GROUP_REVERSE,
+        label: "Bitmaske",
+        help: "Bits des Datenbytes, die zählen, dezimal (z. B. 1 für Bit 0). Nötig bei Quelle CAN.",
+        kind: Kind::Integer {
+            min: 1,
+            max: 255,
+            unit: "",
+        },
+        default: "",
+        optional: true,
+    },
+    Setting {
+        key: "reverse_gear.can_value",
+        group: GROUP_REVERSE,
+        label: "Wert für eingelegt",
+        help: "Datenbyte UND Bitmaske gleich diesem Wert: Der Gang ist drin. Dezimal. \
+               Nötig bei Quelle CAN.",
+        kind: Kind::Integer {
+            min: 0,
+            max: 255,
+            unit: "",
+        },
+        default: "",
+        optional: true,
+    },
+    Setting {
+        key: "reverse_gear.timeout_ms",
+        group: GROUP_REVERSE,
+        label: "Zeitlimit",
+        help: "Kommt die Nachricht so lange nicht, ist der Gang unbekannt.",
+        kind: Kind::Integer {
+            min: config::MIN_REVERSE_GEAR_TIMEOUT_MS as i64,
+            max: config::MAX_REVERSE_GEAR_TIMEOUT_MS as i64,
+            unit: "ms",
+        },
+        default: "500",
         optional: false,
     },
     Setting {
@@ -587,6 +673,13 @@ mod tests {
             "reverse_gear.active_low" => "false",
             "reverse_gear.bias" => "pull_down",
             "reverse_gear.debounce_ms" => "20",
+            "reverse_gear.can_interface" => "can1",
+            "reverse_gear.can_id" => "291",
+            "reverse_gear.can_extended" => "true",
+            "reverse_gear.can_byte" => "2",
+            "reverse_gear.can_mask" => "1",
+            "reverse_gear.can_value" => "1",
+            "reverse_gear.timeout_ms" => "800",
             "audio.output_card" => "Headphones",
             "audio.mixer_control" => "Speaker",
             "audio.channels" => "6",
@@ -764,7 +857,12 @@ mod tests {
             ("reverse_gear.debounce_ms", "1001"),
             ("reverse_gear.debounce_ms", "-1"),
             ("reverse_gear.debounce_ms", "zwanzig"),
-            ("reverse_gear.source", "can"),
+            ("reverse_gear.source", "usb"),
+            ("reverse_gear.can_id", "0x123"),
+            ("reverse_gear.can_byte", "8"),
+            ("reverse_gear.can_mask", "0"),
+            ("reverse_gear.can_interface", "a-very-long-name0"),
+            ("reverse_gear.timeout_ms", "49"),
             ("audio.channels", "5"),
             ("audio.output_card", "hw:0"),
             ("audio.mixer_control", ""),
@@ -776,6 +874,48 @@ mod tests {
             );
         }
         assert!(!directory.join("config.d/99-ui.toml").exists());
+    }
+
+    #[test]
+    fn the_can_source_is_saved_only_with_its_message() {
+        let directory = directory("can");
+        let config_path = directory.join("config.toml");
+        let ui = directory.join("config.d/99-ui.toml");
+        // The source alone does not start: the message is missing.
+        let error = save(
+            &config_path,
+            &[change("reverse_gear.source", "can")],
+            no_env,
+        )
+        .unwrap_err();
+        assert!(matches!(error, SaveError::Rejected(_)), "{error:?}");
+        assert!(error.message().contains("can_id"), "{}", error.message());
+        assert!(!ui.exists());
+        // A value outside the mask is caught by the configuration's own check.
+        let mut changes = vec![
+            change("reverse_gear.source", "can"),
+            change("reverse_gear.can_id", "291"),
+            change("reverse_gear.can_byte", "2"),
+            change("reverse_gear.can_mask", "1"),
+            change("reverse_gear.can_value", "2"),
+        ];
+        let error = save(&config_path, &changes, no_env).unwrap_err();
+        assert!(
+            error.message().contains("outside can_mask"),
+            "{}",
+            error.message()
+        );
+        // With the whole message it is written and loads.
+        changes[4] = change("reverse_gear.can_value", "1");
+        save(&config_path, &changes, no_env).expect("a complete CAN source saves");
+        let written: toml::Table = toml::from_str(&fs::read_to_string(&ui).unwrap()).unwrap();
+        let config = Config::with_ui_drop_in(&config_path, &written, no_env).unwrap();
+        assert_eq!(config.reverse_gear.source, config::ReverseGearSource::Can);
+        assert_eq!(config.reverse_gear.can_id, Some(0x123));
+        assert_eq!(config.reverse_gear.can_byte, Some(2));
+        assert_eq!(config.reverse_gear.can_mask, Some(1));
+        assert_eq!(config.reverse_gear.can_value, Some(1));
+        assert_eq!(config.reverse_gear.can_interface, "can0");
     }
 
     #[test]

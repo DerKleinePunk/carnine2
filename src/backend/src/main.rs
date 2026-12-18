@@ -40,11 +40,15 @@ mod exit_password;
 mod install_settings;
 mod licenses;
 mod media_player;
+mod mqtt;
+mod mqtt_discovery;
+mod mqtt_foreign;
 mod navigation;
 mod power_supply;
 #[cfg(test)]
 mod queue_playback_tests;
 mod reverse_gear;
+mod reverse_gear_can;
 mod serial_line;
 mod server_transport;
 mod size_capped_log;
@@ -2315,6 +2319,13 @@ async fn run() -> Result<()> {
             }
         });
     }
+    // Controls with chip "mqtt" talk to the broker of [mqtt] (#134); the
+    // connection retries on its own and greys them out while it is gone.
+    let mqtt = mqtt::start(
+        &configuration.mqtt,
+        Arc::clone(&control_hub),
+        mqtt::Retry::default(),
+    );
     // Controls with boost_on_overheat (the case fan) follow the CPU overheat
     // warning (#70): full while it is on, their own value again after.
     {
@@ -2501,6 +2512,10 @@ async fn run() -> Result<()> {
             }
             audio_volume.shutdown();
             control_hub.shut_down();
+            // Announced controls show "offline" at the broker, not stale.
+            if let Some(mqtt) = &mqtt {
+                mqtt.go_offline();
+            }
             // Open streams end with UNAVAILABLE, so the server need not wait
             // for the frontend to hang up (it never does by itself).
             stream_stop.stop();
@@ -2736,6 +2751,7 @@ mod tests {
             voice: Default::default(),
             reverse_gear: Default::default(),
             bluetooth: Default::default(),
+            mqtt: Default::default(),
             ui_drop_in_error: None,
         }
     }

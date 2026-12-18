@@ -139,7 +139,7 @@ warm_metrics_interval_seconds = 5
 
 # Reverse gear (#137): the camera page comes up while it is in. Off unless a
 # source is set, e.g. in /etc/carnine/config.d/40-reverse-gear.toml. source is
-# "none", "gpio" or "demo" ("can" follows with the CAN adapter). "demo" is set
+# "none", "gpio", "can" or "demo". "demo" is set
 # over gRPC for WSL and the trade fair (CLI: set-reverse-gear in|out|unknown;
 # reverse-gear, reverse-gear-stream show it for every source).
 # [reverse_gear]
@@ -155,6 +155,22 @@ warm_metrics_interval_seconds = 5
 # bias = "pull_up"
 # The kernel ignores changes shorter than this; 0 to 1000, 0 turns it off.
 # debounce_ms = 50
+#
+# source = "can": one bit field of a CAN message on a SocketCAN interface
+# (docs/24). Which message, byte and bits depends on the car; the values
+# below are made up. data[can_byte] & can_mask == can_value means in,
+# anything else out; no matching message for timeout_ms makes the gear
+# unknown, never out. debounce_ms above applies too (a change counts once it
+# has stood that long). Test without a car: resources/tools/can/vcan-test.sh.
+# can_interface = "can0"
+# can_id = 0x123
+# true for a 29-bit identifier.
+# can_extended = false
+# can_byte = 2
+# can_mask = 0x01
+# can_value = 0x01
+# 50 to 10000.
+# timeout_ms = 500
 
 # The password "Beenden" in the options asks for (#51), as an Argon2id hash
 # only; this one is the factory default. SystemService.SetExitPassword (CLI:
@@ -208,6 +224,60 @@ hash = "$argon2id$v=19$m=19456,t=2,p=1$Y2FybmluZS1leGl0LXB3$O+DjYmFGfVSWu+fkiM29
 # channel = 0
 # min_level = 30
 # boost_on_overheat = true
+
+# chip "mqtt" switches a device at an MQTT broker (Tasmota, Shelly, ESPHome,
+# Home Assistant, Node-RED ...), #134. The broker is set once in [mqtt]; the
+# backend connects only when a control uses it, tries again on its own and
+# greys the mqtt controls out while the broker is gone. A switch sends
+# payload_on/payload_off ("ON"/"OFF" unless given) to topic, a slider its
+# level 0-100 as a number. With state_topic what the device reports there is
+# the state on the page (a switch also understands 1/0, true/false, on/off;
+# a slider a number). Topics are plain, without + or #. Nothing is sent at
+# start-up, on a reconnect or when the backend exits, so a restart never
+# switches off what someone else switched on; restore = true (off unless
+# given, also for sliders) sends the last value on the first connect.
+# Plain MQTT 3.1.1 over TCP, no TLS: a broker in the car's LAN. broker is
+# "mqtt://host:port", "host:port" or "host" (port 1883). client_id is
+# "carnine-<hostname>" unless given; username/password only if the broker
+# wants them (the password is never written back out). keep_alive_seconds
+# 30 unless given (5-3600).
+# publish_controls = true (off unless given) announces our own controls (not
+# the mqtt ones, not the backlight) to Home Assistant by MQTT discovery under
+# discovery_prefix ("homeassistant"): a switch as "switch" ON/OFF, a slider
+# as "number" 0-100. They live under base_topic ("carnine/<client id>"):
+# <base>/<id>/set takes commands (they go through the same rules as a touch;
+# retained commands are ignored), <base>/<id>/state and .../availability
+# carry the state, <base>/availability is the device (last will "offline",
+# also on exit). Only ids of a-z, 0-9, _ and - are announced.
+# Instead of topics by hand, discovery_id takes a device someone else
+# announces by Home Assistant MQTT discovery (#134 A): the backend reads
+# <discovery_prefix>/.../config and takes the one whose unique_id (or object
+# id) it is. Switches fit a "switch" or "light", sliders a "number" (0-100 is
+# its min-max) or a light with brightness (also schema "json"). Such a
+# control is available while the broker is there and the device says it is
+# online (its availability; without one, always); until its first report the
+# page shows the last known value. Tapping sends, the page follows the
+# device's report. With "step" a number gets only values on its steps.
+# A value_template is read only as a plain path ({{ value_json.a.b }}); for
+# anything more give state_path = "a.b". No restore for them.
+# [mqtt]
+# broker = "mqtt://192.168.2.47:1883"
+# publish_controls = true
+#
+# [[controls]]
+# id = "outdoor_light"
+# name = "Außenlicht"
+# type = "switch"
+# chip = "mqtt"
+# discovery_id = "example_outdoor_light"
+#
+# [[controls]]
+# id = "awning_light"
+# name = "Markisenlicht"
+# type = "switch"
+# chip = "mqtt"
+# topic = "cmnd/markise/POWER"
+# state_topic = "stat/markise/POWER"
 
 # The display backlight over PWM channel 1 (GPIO 19), only for a display
 # modified for it (Waveshare 7H: a resistor out, its pad to GPIO 19). The

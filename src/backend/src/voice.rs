@@ -61,6 +61,11 @@ const FIXED_TEXTS_WAIT: std::time::Duration = std::time::Duration::from_secs(20)
 #[cfg(test)]
 const FIXED_TEXTS_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
 
+/// How long dropping the voice waits for its thread to put the voice away.
+/// A sentence being synthesized is finished first (about a second on a
+/// Pi 4); a voice stuck longer is left behind so the backend still stops.
+const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 enum Command {
     Prepare(Vec<String>),
     /// The fixed texts, sent whenever the voice is switched on.
@@ -123,6 +128,8 @@ pub struct Voice {
     shared: Arc<Shared>,
     announced: AtomicU64,
     fixed_texts: Vec<String>,
+    /// Disconnects once the voice thread ended and put the voice away.
+    thread_ended: Mutex<Receiver<()>>,
 }
 
 impl Voice {
@@ -150,9 +157,12 @@ impl Voice {
         });
         let thread_shared = Arc::clone(&shared);
         let thread_enabled = Arc::clone(&enabled);
+        let (ended_sender, thread_ended) = mpsc::channel::<()>();
         thread::Builder::new()
             .name("carnine-voice".to_string())
             .spawn(move || {
+                // Declared first, dropped last: after the synthesizer.
+                let _ended = ended_sender;
                 if let Some(cpu) = cpu {
                     let _ = pin_to_cpu(cpu);
                 }
@@ -184,6 +194,7 @@ impl Voice {
             shared,
             announced: AtomicU64::new(0),
             fixed_texts,
+            thread_ended: Mutex::new(thread_ended),
         };
         if voice.enabled() {
             voice.send_fixed_texts();
@@ -253,6 +264,37 @@ impl Voice {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .send(command);
+    }
+}
+
+impl Drop for Voice {
+    /// Ends the voice thread and waits (up to `STOP_WAIT`) until it put the
+    /// voice away. Unwaited, the thread tore sherpa-onnx down while the
+    /// process was already running onnxruntime's static destructors at exit:
+    /// SEGV on stopping, after hours of running (2026-12-16/17).
+    fn drop(&mut self) {
+        // Replacing the sender drops the only one: the thread sees the
+        // channel closed once it finished what it is doing.
+        let (closed, _) = mpsc::channel();
+        drop(std::mem::replace(
+            self.commands
+                .get_mut()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+            closed,
+        ));
+        let thread_ended = self
+            .thread_ended
+            .get_mut()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match thread_ended.recv_timeout(STOP_WAIT) {
+            Err(RecvTimeoutError::Disconnected) => {}
+            Ok(()) | Err(RecvTimeoutError::Timeout) => {
+                warn!(
+                    wait_ms = STOP_WAIT.as_millis() as u64,
+                    "the voice thread did not end in time"
+                );
+            }
+        }
     }
 }
 
@@ -841,10 +883,19 @@ pub mod sherpa {
                 bail!("{} lacks tokens.txt or espeak-ng-data", voice_dir.display());
             }
             let library_path = library_dir.join(LIBRARY);
+            // RTLD_NODELETE: the library (and onnxruntime with it) stays
+            // loaded until the process ends. Unloaded while the process
+            // exits, its static destructors ran on code already unmapped.
             // SAFETY: loading runs the library's initialisers; it is the
             // sherpa-onnx release we package.
-            let library = unsafe { libloading::Library::new(&library_path) }
-                .with_context(|| format!("cannot load {}", library_path.display()))?;
+            let library: libloading::Library = unsafe {
+                libloading::os::unix::Library::open(
+                    Some(&library_path),
+                    libc::RTLD_NOW | libc::RTLD_LOCAL | libc::RTLD_NODELETE,
+                )
+            }
+            .with_context(|| format!("cannot load {}", library_path.display()))?
+            .into();
             // SAFETY: the symbols have these signatures in v1.13.8.
             let (create, destroy, generate, destroy_audio) = unsafe {
                 (
@@ -1346,6 +1397,67 @@ mod tests {
         voice.prepare(vec!["a".into()]);
         voice.announce("b".into(), AnnouncementPriority::Maneuver);
         assert!(played.recv_timeout(Duration::from_millis(300)).is_err());
+    }
+
+    /// Takes 300 ms to be put away, like sherpa-onnx after hours of running.
+    struct SlowToDrop {
+        dropped: Arc<AtomicBool>,
+    }
+
+    impl Synthesizer for SlowToDrop {
+        fn synthesize(&mut self, _text: &str) -> Result<Speech> {
+            anyhow::bail!("not needed")
+        }
+    }
+
+    impl Drop for SlowToDrop {
+        fn drop(&mut self) {
+            thread::sleep(Duration::from_millis(300));
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn dropping_the_voice_waits_until_its_thread_put_the_voice_away() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let thread_dropped = Arc::clone(&dropped);
+        let (loaded_sender, loaded) = mpsc::channel();
+        let voice = Voice::start(
+            Box::new(move || {
+                let _ = loaded_sender.send(());
+                Ok(Box::new(SlowToDrop {
+                    dropped: thread_dropped,
+                }) as Box<dyn Synthesizer>)
+            }),
+            std::env::temp_dir().join("carnine-voice-drop"),
+            None,
+            false,
+            Vec::new(),
+            Box::new(|_, _| {}),
+        );
+        loaded.recv_timeout(Duration::from_secs(5)).unwrap();
+        let started = std::time::Instant::now();
+        drop(voice);
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "the voice thread was still putting the voice away"
+        );
+        assert!(started.elapsed() < STOP_WAIT);
+    }
+
+    #[test]
+    fn dropping_a_voice_that_did_not_load_returns_at_once() {
+        let voice = Voice::start(
+            Box::new(|| anyhow::bail!("no voice")),
+            std::env::temp_dir().join("carnine-voice-none-drop"),
+            None,
+            false,
+            Vec::new(),
+            Box::new(|_, _| {}),
+        );
+        let started = std::time::Instant::now();
+        drop(voice);
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 
     fn voice_control(

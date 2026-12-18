@@ -112,6 +112,17 @@ jobs:
         working-directory: src/backend
         run: cargo llvm-cov --lcov --output-path lcov.info
 
+      # The CAN source of the reverse gear (#137) against a real vcan
+      # interface; the test is #[ignore]d in the plain run because it needs
+      # the interface. User namespaces are restricted on the runner, so the
+      # interface is set up with sudo instead of the script's namespace.
+      - name: CAN tests against vcan
+        run: |
+          sudo modprobe vcan
+          sudo ip link add vcan0 type vcan
+          sudo ip link set vcan0 up
+          CARNINE_VCAN=vcan0 resources/tools/can/vcan-test.sh
+
       - name: Coverage summary
         run: |
           mkdir -p coverage

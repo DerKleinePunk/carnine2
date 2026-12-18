@@ -50,6 +50,10 @@ pub struct Config {
     /// driver switches it on in the options.
     #[serde(default)]
     pub bluetooth: BluetoothConfig,
+    /// Optional: the MQTT broker for controls with chip "mqtt" (#134).
+    /// Without a broker no connection is made.
+    #[serde(default)]
+    pub mqtt: MqttConfig,
     /// Why `config.d/99-ui.toml` (the expert page, #138) was left out at
     /// start; `None` when it was used or is not there. Never in a file.
     #[serde(skip)]
@@ -270,7 +274,8 @@ pub struct ControlConfig {
     /// "switch" or "slider".
     #[serde(rename = "type")]
     pub kind: String,
-    /// "mcp23017", "pwm" or "demo" (keeps what is set, for WSL and tests).
+    /// "mcp23017", "pwm", "mqtt" or "demo" (keeps what is set, for WSL and
+    /// tests).
     #[serde(default)]
     pub chip: String,
     /// I2C bus device, /dev/i2c-1 unless given.
@@ -317,9 +322,181 @@ pub struct ControlConfig {
     /// own value when it clears; e.g. the case fan. Off unless given.
     #[serde(default)]
     pub boost_on_overheat: Option<bool>,
+    /// chip "mqtt": topic the value is sent to ("ON"/"OFF" or 0-100).
+    #[serde(default)]
+    pub topic: Option<String>,
+    /// chip "mqtt": topic the device reports its state on; the page shows
+    /// what comes there. Without it the page shows what was sent last.
+    #[serde(default)]
+    pub state_topic: Option<String>,
+    /// chip "mqtt", switches: what is sent for on, "ON" unless given.
+    #[serde(default)]
+    pub payload_on: Option<String>,
+    /// chip "mqtt", switches: what is sent for off, "OFF" unless given.
+    #[serde(default)]
+    pub payload_off: Option<String>,
+    /// chip "mqtt": take topics and payloads from the Home Assistant
+    /// discovery config with this unique_id (or object id) instead of
+    /// topic/state_topic/payload_on/payload_off (#134 A).
+    #[serde(default)]
+    pub discovery_id: Option<String>,
+    /// chip "mqtt" with discovery_id: path to the state in a JSON report
+    /// ("Status.Alarm"), for a value_template that is more than a path.
+    #[serde(default)]
+    pub state_path: Option<String>,
     /// Set only for the entry built from `[display.backlight]`.
     #[serde(skip)]
     pub backlight: bool,
+}
+
+/// `[mqtt]`: the broker the controls with chip "mqtt" talk to (#134). The
+/// password is never written back out (expert page, logs).
+#[derive(Clone, Default, Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct MqttConfig {
+    /// "mqtt://host:port", "host:port" or "host" (port 1883 unless given).
+    /// Unset: no connection, the mqtt controls stay unavailable.
+    pub broker: Option<String>,
+    /// Client id at the broker; "carnine-<hostname>" unless given. Two
+    /// clients with the same id throw each other out.
+    pub client_id: Option<String>,
+    pub username: Option<String>,
+    #[serde(skip_serializing)]
+    pub password: Option<String>,
+    /// Seconds between pings; 30 unless given.
+    pub keep_alive_seconds: Option<u64>,
+    /// Announce our own controls (not the mqtt ones, not the backlight)
+    /// with Home Assistant MQTT discovery and take commands for them
+    /// (#134 B). Off unless given.
+    pub publish_controls: bool,
+    /// Topic the announced controls live under: `<base>/<id>/set`,
+    /// `.../state`, `.../availability` and `<base>/availability`;
+    /// "carnine/<node>" unless given (node: the client id in a-z, 0-9, _).
+    pub base_topic: Option<String>,
+    /// Discovery prefix of Home Assistant, "homeassistant" unless given.
+    pub discovery_prefix: Option<String>,
+}
+
+impl std::fmt::Debug for MqttConfig {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MqttConfig")
+            .field("broker", &self.broker)
+            .field("client_id", &self.client_id)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "<hidden>"))
+            .field("keep_alive_seconds", &self.keep_alive_seconds)
+            .field("publish_controls", &self.publish_controls)
+            .field("base_topic", &self.base_topic)
+            .field("discovery_prefix", &self.discovery_prefix)
+            .finish()
+    }
+}
+
+/// Port of an MQTT broker unless `[mqtt] broker` names one.
+pub const MQTT_DEFAULT_PORT: u16 = 1883;
+
+/// Host and port of `broker`: "mqtt://host:port", "tcp://host:port",
+/// "host:port" or "host" (port 1883), IPv6 in brackets.
+pub fn broker_address(broker: &str) -> Result<(String, u16), String> {
+    let text = broker.trim();
+    let rest = match text.split_once("://") {
+        Some(("mqtt" | "tcp", rest)) => rest,
+        Some((scheme, _)) => {
+            return Err(format!(
+                "{scheme}:// is not supported, only mqtt:// (no TLS)"
+            ))
+        }
+        None => text,
+    };
+    let rest = rest.trim_end_matches('/');
+    let (host, port) = if let Some(bracketed) = rest.strip_prefix('[') {
+        let (host, after) = bracketed
+            .split_once(']')
+            .ok_or("an IPv6 address without ]")?;
+        match after {
+            "" => (host, None),
+            port => (
+                host,
+                Some(port.strip_prefix(':').ok_or("expected :port after ]")?),
+            ),
+        }
+    } else {
+        match rest.rsplit_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (rest, None),
+        }
+    };
+    if host.is_empty() {
+        return Err("no host".to_owned());
+    }
+    if host.contains(['/', '@', ' ', ':']) && !rest.starts_with('[') {
+        return Err(format!("{host:?} is not a host name or address"));
+    }
+    let port = match port {
+        None => MQTT_DEFAULT_PORT,
+        Some(port) => port
+            .parse::<u16>()
+            .ok()
+            .filter(|port| *port != 0)
+            .ok_or_else(|| format!("port {port:?} is not 1-65535"))?,
+    };
+    Ok((host.to_owned(), port))
+}
+
+/// A topic others are put under: not empty, no `+`/`#`/NUL, no `/` at
+/// either end, no empty level, at most 200 bytes.
+pub fn check_topic_prefix(topic: &str) -> Result<(), String> {
+    if topic.is_empty() || topic.len() > 200 {
+        return Err("must be 1-200 bytes".to_owned());
+    }
+    if topic.contains(['+', '#', '\0']) {
+        return Err("no + or # in it".to_owned());
+    }
+    if topic.split('/').any(str::is_empty) {
+        return Err("no / at the start or end and no //".to_owned());
+    }
+    Ok(())
+}
+
+/// Keep-alive `[mqtt]` accepts, in seconds.
+pub const MQTT_KEEP_ALIVE_SECONDS: std::ops::RangeInclusive<u64> = 5..=3600;
+
+impl MqttConfig {
+    fn validate(&self) -> Result<()> {
+        if let Some(broker) = &self.broker {
+            broker_address(broker)
+                .map_err(|reason| anyhow::anyhow!("mqtt.broker {broker:?}: {reason}"))?;
+        }
+        if let Some(id) = &self.client_id {
+            if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_graphic()) {
+                anyhow::bail!("mqtt.client_id must be 1-64 visible ASCII characters: {id:?}");
+            }
+        }
+        if self.password.is_some() && self.username.is_none() {
+            anyhow::bail!("mqtt.password needs mqtt.username");
+        }
+        if let Some(seconds) = self
+            .keep_alive_seconds
+            .filter(|seconds| !MQTT_KEEP_ALIVE_SECONDS.contains(seconds))
+        {
+            anyhow::bail!(
+                "mqtt.keep_alive_seconds must be between {} and {}, not {seconds}",
+                MQTT_KEEP_ALIVE_SECONDS.start(),
+                MQTT_KEEP_ALIVE_SECONDS.end()
+            );
+        }
+        for (key, topic) in [
+            ("base_topic", &self.base_topic),
+            ("discovery_prefix", &self.discovery_prefix),
+        ] {
+            if let Some(topic) = topic {
+                check_topic_prefix(topic)
+                    .map_err(|reason| anyhow::anyhow!("mqtt.{key} {topic:?}: {reason}"))?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The password "Beenden" asks for (#51), as an Argon2id hash only. The
@@ -714,8 +891,7 @@ pub enum ReverseGearSource {
     Gpio,
     /// Set over gRPC (`SetReverseGear`), for WSL and the trade fair.
     Demo,
-    /// A CAN message. Not built yet: it waits for the CAN adapter of the
-    /// car, so `validate` refuses it.
+    /// One bit field of a CAN message on a SocketCAN interface.
     Can,
 }
 
@@ -747,7 +923,31 @@ pub struct ReverseGearConfig {
     /// pulls it to ground.
     pub active_low: bool,
     pub bias: GpioBias,
+    /// SocketCAN interface, e.g. `can0` (MCP2515, docs/24).
+    pub can_interface: String,
+    /// Identifier of the message that carries the gear. No default: it
+    /// depends on the car, so `source = "can"` needs it.
+    pub can_id: Option<u32>,
+    /// `can_id` is a 29-bit extended identifier.
+    pub can_extended: bool,
+    /// Data byte (0..7) that holds the gear.
+    pub can_byte: Option<u8>,
+    /// Bits of `can_byte` that matter.
+    pub can_mask: Option<u8>,
+    /// `can_byte & can_mask == can_value` means the gear is in.
+    pub can_value: Option<u8>,
+    /// No matching message for this long makes the gear unknown.
+    pub timeout_ms: u32,
 }
+
+/// Bounds of `reverse_gear.timeout_ms`: below that a normal gap between two
+/// messages would already count as lost, above it a pulled plug is noticed
+/// too late.
+pub const MIN_REVERSE_GEAR_TIMEOUT_MS: u32 = 50;
+pub const MAX_REVERSE_GEAR_TIMEOUT_MS: u32 = 10_000;
+
+/// Longest network interface name Linux takes (IFNAMSIZ minus the NUL).
+const MAX_INTERFACE_NAME: usize = 15;
 
 /// Longest debounce `[reverse_gear]` accepts; anything slower would make the
 /// camera page come late.
@@ -762,6 +962,13 @@ impl Default for ReverseGearConfig {
             gpio_line: None,
             active_low: true,
             bias: GpioBias::PullUp,
+            can_interface: "can0".to_string(),
+            can_id: None,
+            can_extended: false,
+            can_byte: None,
+            can_mask: None,
+            can_value: None,
+            timeout_ms: 500,
         }
     }
 }
@@ -788,11 +995,75 @@ impl ReverseGearConfig {
                 }
                 Ok(())
             }
-            ReverseGearSource::Can => anyhow::bail!(
-                "reverse_gear.source = \"can\" is not supported yet; it comes with the \
-                 CAN adapter (#137). Use \"gpio\" or \"none\""
-            ),
+            ReverseGearSource::Can => self.validate_can(),
         }
+    }
+
+    fn validate_can(&self) -> Result<()> {
+        let name = &self.can_interface;
+        if name.is_empty()
+            || name.len() > MAX_INTERFACE_NAME
+            || name.contains(['/', '\0'])
+            || name.chars().any(char::is_whitespace)
+        {
+            anyhow::bail!(
+                "reverse_gear.can_interface must be a network interface name of 1 to \
+                 {MAX_INTERFACE_NAME} characters, e.g. \"can0\", not {name:?}"
+            );
+        }
+        let Some(id) = self.can_id else {
+            anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_id \
+                 (the identifier of the message, it depends on the car)"
+            );
+        };
+        let (max_id, kind) = if self.can_extended {
+            (0x1FFF_FFFF, "an extended (29-bit)")
+        } else {
+            (0x7FF, "a standard (11-bit)")
+        };
+        if id > max_id {
+            anyhow::bail!(
+                "reverse_gear.can_id {id:#X} is too large for {kind} identifier \
+                 (at most {max_id:#X}; set can_extended = true for 29 bits)"
+            );
+        }
+        match self.can_byte {
+            None => {
+                anyhow::bail!("reverse_gear.source = \"can\" needs reverse_gear.can_byte (0 to 7)")
+            }
+            Some(byte) if byte > 7 => {
+                anyhow::bail!("reverse_gear.can_byte must be between 0 and 7, not {byte}")
+            }
+            Some(_) => {}
+        }
+        let mask = match self.can_mask {
+            None | Some(0) => anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_mask, the bits of \
+                 can_byte that hold the gear (not 0)"
+            ),
+            Some(mask) => mask,
+        };
+        let Some(value) = self.can_value else {
+            anyhow::bail!(
+                "reverse_gear.source = \"can\" needs reverse_gear.can_value \
+                 (can_byte & can_mask == can_value means the gear is in)"
+            );
+        };
+        if value & !mask != 0 {
+            anyhow::bail!(
+                "reverse_gear.can_value {value:#04X} has bits outside can_mask {mask:#04X}, \
+                 so the gear could never be in"
+            );
+        }
+        if !(MIN_REVERSE_GEAR_TIMEOUT_MS..=MAX_REVERSE_GEAR_TIMEOUT_MS).contains(&self.timeout_ms) {
+            anyhow::bail!(
+                "reverse_gear.timeout_ms must be between {MIN_REVERSE_GEAR_TIMEOUT_MS} and \
+                 {MAX_REVERSE_GEAR_TIMEOUT_MS}, not {}",
+                self.timeout_ms
+            );
+        }
+        Ok(())
     }
 }
 
@@ -943,6 +1214,7 @@ impl Config {
         }
         self.reverse_gear.validate()?;
         self.bluetooth.validate()?;
+        self.mqtt.validate()?;
         Ok(())
     }
 
@@ -1242,6 +1514,75 @@ mod tests {
         assert!(example.starts_with("[bluetooth]"), "the example is there");
         let config: Config = toml::from_str(&format!("{base}\n{example}")).expect("example parses");
         assert_eq!(config.bluetooth, super::BluetoothConfig::default());
+    }
+
+    #[test]
+    fn mqtt_is_off_by_default_and_its_example_matches() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let config: Config = toml::from_str(&base).unwrap();
+        assert!(config.mqtt.broker.is_none());
+        assert!(!config.controls.iter().any(|control| control.chip == "mqtt"));
+
+        let example: String = base
+            .lines()
+            .skip_while(|line| *line != "# [mqtt]")
+            .take_while(|line| line.starts_with('#'))
+            .map(|line| line.trim_start_matches('#').trim_start().to_string() + "\n")
+            .collect();
+        assert!(example.starts_with("[mqtt]"), "the example is there");
+        let config: Config = toml::from_str(&format!("{base}\n{example}")).expect("example parses");
+        config.validate().unwrap();
+        assert_eq!(
+            config.mqtt.broker.as_deref(),
+            Some("mqtt://192.168.2.47:1883")
+        );
+        assert!(config.mqtt.publish_controls);
+        let discovered = &config.controls[config.controls.len() - 2];
+        assert_eq!(
+            discovered.discovery_id.as_deref(),
+            Some("example_outdoor_light")
+        );
+        crate::controls::Control::from_config(discovered).expect("the discovery example is valid");
+        let control = config.controls.last().expect("the example control");
+        assert_eq!(control.chip, "mqtt");
+        assert_eq!(control.state_topic.as_deref(), Some("stat/markise/POWER"));
+        crate::controls::Control::from_config(control).expect("the example control is valid");
+    }
+
+    #[test]
+    fn mqtt_settings_are_checked() {
+        let base = std::fs::read_to_string("../../resources/config/carnine.toml").unwrap();
+        let with = |section: &str| -> Config {
+            toml::from_str(&format!("{base}\n[mqtt]\n{section}\n")).expect("parses")
+        };
+        with("broker = \"broker.local\"\nclient_id = \"jeep\"\nusername = \"car\"\npassword = \"x\"\nkeep_alive_seconds = 5")
+            .validate()
+            .unwrap();
+        with("username = \"car\"").validate().unwrap();
+        let published = with(
+            "publish_controls = true\nbase_topic = \"womo/carnine\"\ndiscovery_prefix = \"ha\"",
+        );
+        published.validate().unwrap();
+        assert!(published.mqtt.publish_controls);
+        assert!(!with("").mqtt.publish_controls, "off unless given");
+        for (broken, says) in [
+            ("base_topic = \"\"", "base_topic"),
+            ("base_topic = \"carnine/\"", "base_topic"),
+            ("base_topic = \"/carnine\"", "base_topic"),
+            ("base_topic = \"car//nine\"", "base_topic"),
+            ("base_topic = \"carnine/+\"", "base_topic"),
+            ("discovery_prefix = \"home#\"", "discovery_prefix"),
+            ("broker = \"mqtts://broker\"", "only mqtt://"),
+            ("broker = \"broker:99999\"", "not 1-65535"),
+            ("client_id = \"\"", "client_id"),
+            ("client_id = \"mit leerzeichen\"", "client_id"),
+            ("password = \"x\"", "needs mqtt.username"),
+            ("keep_alive_seconds = 4", "keep_alive_seconds"),
+            ("keep_alive_seconds = 3601", "keep_alive_seconds"),
+        ] {
+            let error = with(broken).validate().unwrap_err().to_string();
+            assert!(error.contains(says), "{broken}: {error}");
+        }
     }
 
     #[test]
@@ -1634,10 +1975,10 @@ mod tests {
         config.reverse_gear.debounce_ms = 0;
         assert!(config.validate().is_ok());
 
-        // CAN waits for the adapter and says so.
+        // CAN needs the message: id, byte, mask and value depend on the car.
         config.reverse_gear.source = ReverseGearSource::Can;
         let error = config.validate().unwrap_err().to_string();
-        assert!(error.contains("not supported yet"), "{error}");
+        assert!(error.contains("can_id"), "{error}");
 
         let section: ReverseGearConfig = toml::from_str(
             "source = \"gpio\"\ngpio_line = 26\nbias = \"pull_down\"\nactive_low = false",
@@ -1661,6 +2002,76 @@ mod tests {
         let none: ReverseGearConfig =
             toml::from_str("bias = \"none\"").expect("drop-in should parse");
         assert_eq!(none.bias, GpioBias::None);
+    }
+
+    #[test]
+    fn the_can_source_checks_every_value_it_needs() {
+        use super::{ReverseGearConfig, ReverseGearSource};
+        // Made-up message: id 0x123, bit 0 of byte 2.
+        let valid = ReverseGearConfig {
+            source: ReverseGearSource::Can,
+            can_id: Some(0x123),
+            can_byte: Some(2),
+            can_mask: Some(0x01),
+            can_value: Some(0x01),
+            ..ReverseGearConfig::default()
+        };
+        assert!(valid.validate().is_ok());
+        assert_eq!(valid.can_interface, "can0");
+        assert_eq!(valid.timeout_ms, 500);
+
+        let fails = |change: &dyn Fn(&mut ReverseGearConfig), needle: &str| {
+            let mut config = valid.clone();
+            change(&mut config);
+            let error = config.validate().expect_err(needle).to_string();
+            assert!(error.contains(needle), "{needle}: {error}");
+        };
+        fails(&|c| c.can_id = None, "can_id");
+        fails(&|c| c.can_id = Some(0x800), "too large");
+        fails(&|c| c.can_byte = None, "can_byte");
+        fails(&|c| c.can_byte = Some(8), "between 0 and 7");
+        fails(&|c| c.can_mask = None, "can_mask");
+        fails(&|c| c.can_mask = Some(0), "can_mask");
+        fails(&|c| c.can_value = None, "can_value");
+        fails(&|c| c.can_value = Some(0x02), "outside can_mask");
+        fails(&|c| c.can_interface = String::new(), "can_interface");
+        fails(&|c| c.can_interface = "can0 ".to_string(), "can_interface");
+        fails(
+            &|c| c.can_interface = "a-very-long-name0".to_string(),
+            "can_interface",
+        );
+        fails(&|c| c.timeout_ms = 49, "timeout_ms");
+        fails(&|c| c.timeout_ms = 10_001, "timeout_ms");
+
+        // 29 bits only with can_extended; the value 0 with a mask is "bit clear".
+        let mut config = valid.clone();
+        config.can_id = Some(0x1FFF_FFFF);
+        assert!(config.validate().is_err());
+        config.can_extended = true;
+        assert!(config.validate().is_ok());
+        config.can_id = Some(0x2000_0000);
+        assert!(config.validate().is_err());
+        let mut config = valid.clone();
+        config.can_value = Some(0);
+        config.timeout_ms = 50;
+        assert!(config.validate().is_ok());
+        config.timeout_ms = 10_000;
+        assert!(config.validate().is_ok());
+
+        // Hex literals as a drop-in writes them.
+        let section: ReverseGearConfig = toml::from_str(
+            "source = \"can\"\ncan_interface = \"vcan0\"\ncan_id = 0x123\ncan_byte = 2\n\
+             can_mask = 0x0C\ncan_value = 0x04\ntimeout_ms = 1000",
+        )
+        .expect("drop-in should parse");
+        assert_eq!(section.source, ReverseGearSource::Can);
+        assert_eq!(section.can_interface, "vcan0");
+        assert_eq!(section.can_id, Some(0x123));
+        assert_eq!(section.can_mask, Some(0x0C));
+        assert_eq!(section.can_value, Some(0x04));
+        assert_eq!(section.timeout_ms, 1000);
+        assert!(!section.can_extended);
+        assert!(section.validate().is_ok());
     }
 
     #[test]

@@ -27,10 +27,9 @@ beschrieben.
 
 **Experten-Seite** (**Optionen → System →
 Experten**, siehe [Optionen](optionen.md#experten)): Für die vier Boxen bei
-**Ausgang** **Vorgabe des Systems** lassen. Ab CarNine 0.24.0 spielt eine
-dort gewählte Karte (z. B. die Klinke) wirklich auf dieser Karte, also nicht
-mehr über die vier Boxen. Bis 0.23.0 lief die Musik dann weiter über den
-Kodierer, aber der Lautstärkeregler in carnine2 tat nichts mehr. **Die
+**Ausgang** **Vorgabe des Systems** lassen. Wählt man dort eine andere
+Karte (z. B. die Klinke), kommt der Ton dort heraus und nicht mehr über die
+vier Boxen. **Die
 Lautstärke** gilt für alle Karten gemeinsam: Nach einem Wechsel zurück auf
 die vier Boxen steht sie auf dem Wert, der zuletzt eingestellt war, vor der
 Endstufe also erst leise anfangen. **Kanäle** und **Pegel hinten**

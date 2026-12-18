@@ -1,6 +1,6 @@
 # Ideas & Roadmap
 
-As of December 2026 (after 0.23.0, before 0.24.0). Work that is decided is
+As of December 2026 (0.24.0). Work that is decided is
 an issue on GitHub with a milestone; this page gives the overview and keeps
 the ideas that have no issue yet. What is built is described in the ADRs
 ([09](09-architecture-decisions.md)) and the topic documents, not here.
