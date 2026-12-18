@@ -1492,6 +1492,8 @@ impl MediaPlayer {
             .get(target_index)
             .cloned()
             .with_context(|| format!("queue index out of range: {target_index}"))?;
+        // Like every other start: the last source started wins (#357).
+        self.yield_phone();
         let started_playback = self.start_engine(&next_path, None)?;
         *self
             .playback
@@ -2311,6 +2313,49 @@ mod tests {
         assert!(levels.take().is_empty());
         assert_eq!(levels.player.state(), "playing");
         assert_eq!(levels.player.phone_address(), None);
+    }
+
+    // #357: Next, Previous, a queue entry and restart went through
+    // start_at_index, which did not quiet the phone: both played mixed.
+    #[test]
+    fn switching_tracks_in_the_queue_quiets_the_phone_too() {
+        let levels = Levels::new();
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let record = Arc::clone(&asked);
+        levels
+            .player
+            .set_phone_remote(Box::new(RecordingRemote(record)));
+        levels
+            .player
+            .play_playlist(
+                3,
+                vec![
+                    (31, "/music/one.mp3".to_string()),
+                    (32, "/music/two.mp3".to_string()),
+                ],
+                Some(31),
+                0,
+                "auto-play",
+            )
+            .unwrap();
+
+        for (command, parameters) in [
+            ("next", ""),
+            ("previous", ""),
+            ("queue-entry", "1"),
+            ("restart", ""),
+        ] {
+            levels
+                .player
+                .start_phone(phone_start(true), PHONE, "Pixel")
+                .unwrap();
+            asked.lock().unwrap().clear();
+
+            levels.player.execute(command, parameters).unwrap();
+
+            assert_eq!(levels.player.phone_address(), None, "{command}");
+            assert_eq!(*asked.lock().unwrap(), [format!("stop {PHONE}")], "{command}");
+        }
     }
 
     #[test]
